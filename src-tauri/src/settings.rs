@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{Map, Value};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const CHANGED_EVENT: &str = "settings://changed";
 pub const SETTINGS_LABEL: &str = "settings";
@@ -89,9 +89,8 @@ const SIZE: (f64, f64) = (860.0, 620.0);
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
-        win.unminimize()?;
-        win.show()?;
-        return win.set_focus();
+        bring_to_front(&win);
+        return Ok(());
     }
     // Callers are sync commands / tray / single-instance handlers on the main
     // thread, where building a webview deadlocks on Windows (WebView2 needs the
@@ -117,7 +116,54 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .additional_browser_args(crate::memory::BROWSER_ARGS)
         .build()?;
     crate::memory::trim_when_minimized(&win);
-    Ok(())
+    // Built off the main thread; activate it from there (the window's thread).
+    let target = win.clone();
+    win.run_on_main_thread(move || bring_to_front(&target))
+}
+
+/// Restore, show and activate the window, even when the app isn't the
+/// foreground app (the island never takes the focus, so Windows' foreground
+/// lock would otherwise leave settings behind other windows or minimized).
+fn bring_to_front(win: &WebviewWindow) {
+    let _ = win.unminimize();
+    let _ = win.show();
+    #[cfg(windows)]
+    if let Ok(hwnd) = win.hwnd() {
+        force_foreground(windows::Win32::Foundation::HWND(hwnd.0));
+    }
+    let _ = win.set_focus();
+}
+
+/// `SetForegroundWindow` is refused to a process that isn't in the foreground.
+/// Sharing the input state with the current foreground thread lifts that.
+#[cfg(windows)]
+fn force_foreground(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, SW_RESTORE,
+        SetForegroundWindow, ShowWindow,
+    };
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let current = GetCurrentThreadId();
+        let fg = GetForegroundWindow();
+        let fg_thread = if fg.is_invalid() {
+            0
+        } else {
+            GetWindowThreadProcessId(fg, None)
+        };
+        let attach = fg_thread != 0 && fg_thread != current;
+        if attach {
+            let _ = AttachThreadInput(current, fg_thread, true);
+        }
+        let _ = BringWindowToTop(hwnd);
+        let _ = SetForegroundWindow(hwnd);
+        if attach {
+            let _ = AttachThreadInput(current, fg_thread, false);
+        }
+    }
 }
 
 const REPO_URL: &str = "https://github.com/HeyyCzer/windows-island";

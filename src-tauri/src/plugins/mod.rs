@@ -327,7 +327,11 @@ pub async fn plugin_install(
 }
 
 /// The package is what the index announced and the user agreed to.
-fn check_package(manifest: &Manifest, listing: &Listing, approved: &[String]) -> Result<(), String> {
+fn check_package(
+    manifest: &Manifest,
+    listing: &Listing,
+    approved: &[String],
+) -> Result<(), String> {
     if manifest.id != listing.id || manifest.version != listing.version {
         return Err(format!(
             "the package is {} {}, the index says {} {}",
