@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "sdkVersion": 1,
-  "version": "1.1.9",
+  "version": "1.2.1",
   "plugins": [
     {
       "id": "com.island.status-ring",
@@ -1425,6 +1425,60 @@
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
       "sha256": "3615640540ba3d1d2d5e1efe6db7492a67fed3771ec0d4536fd083003122ed0b",
       "packageSize": 35843
+    },
+    {
+      "id": "com.island.uniscout",
+      "name": "UniScout",
+      "version": "1.0.0",
+      "description": "Browse public UK university courses, save a local watchlist, and open the official UniScout Offer Tracker.",
+      "author": {
+        "name": "Island Community"
+      },
+      "category": "productivity",
+      "icon": "Compass",
+      "accentColor": "#7DD3FC",
+      "homepage": "https://uniscout.uk/",
+      "tags": [
+        "UCAS",
+        "Courses",
+        "Watchlist"
+      ],
+      "settings": [
+        {
+          "key": "entryYear",
+          "label": "Watchlist entry year",
+          "type": "number",
+          "default": 2027
+        },
+        {
+          "key": "defaultPage",
+          "label": "Default page",
+          "type": "select",
+          "default": "search",
+          "options": [
+            {
+              "label": "Search",
+              "value": "search"
+            },
+            {
+              "label": "My Choices",
+              "value": "choices"
+            }
+          ]
+        }
+      ],
+      "expandedSize": {
+        "width": 550,
+        "height": 320
+      },
+      "sdkVersion": 1,
+      "permissions": [
+        "在灵动岛窗口执行代码",
+        "使用宿主提供的界面与系统接口"
+      ],
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.uniscout.island-plugin.json",
+      "sha256": "22e9d4ac8e54db09e6d682db608e934886ac6c93437277d38cb984344517251c",
+      "packageSize": 42360
     },
     {
       "id": "com.study.start",

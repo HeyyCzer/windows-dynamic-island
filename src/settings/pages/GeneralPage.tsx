@@ -22,6 +22,7 @@ import {
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
+import { ExpandedDuration } from "../components/ExpandedDuration";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
@@ -59,6 +60,9 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			<Card>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
+			</Card>
+			<Card>
+				<ExpandedDuration />
 			</Card>
 			<Card>
 				<NumberSettingRow def={sizeSettings.width} value={readNumberSetting(values, sizeSettings.width)} unit="%" />

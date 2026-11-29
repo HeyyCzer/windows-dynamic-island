@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { useAppearance } from "../core/appearance";
-import { useTauriEvent } from "../core/bridge";
+import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
@@ -64,6 +64,14 @@ export function Island() {
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
+	const [taskbarCenter, setTaskbarCenter] = useState<number | null>(null);
+	useTauriEvent<number | null>("island://taskbar-center", setTaskbarCenter);
+	useEffect(() => {
+		if (isTauri)
+			void command<number | null>("island_taskbar_center")
+				.then(setTaskbarCenter)
+				.catch(() => {});
+	}, []);
 	const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
 	useEffect(() => {
 		const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -81,7 +89,8 @@ export function Island() {
 	const windows = look.style === "windows";
 	const v = variantOf(look);
 	const effectiveTop = Math.min(v.top + topMargin, Math.max(0, viewport.height - 64));
-	const attachedNotch = !windows && effectiveTop === 0;
+	const taskbarAligned = taskbarCenter !== null;
+	const attachedNotch = !taskbarAligned && !windows && effectiveTop === 0;
 	useSyncLocale();
 	useIslandFileDrop(ctl);
 
@@ -197,7 +206,7 @@ export function Island() {
 		widthPercent: big ? 100 : readNumberSetting(s, sizeSettings.width),
 		heightPercent: big ? 100 : readNumberSetting(s, sizeSettings.height),
 		maxWidth: viewport.width - 24 - (attachedNotch ? 3 * baseGeometry.ear : 0) - ambientLeftExtra - minimumSideSpace,
-		maxHeight: viewport.height - effectiveTop,
+		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
 		attachedNotch,
 		extraWidth: secondaryTask && !macCompact ? SECONDARY_TASK_WIDTH : 0,
 	});
@@ -300,7 +309,7 @@ export function Island() {
 		},
 		side: separatedRects,
 	};
-	useHitRects(islandLook.blurEffect, windows);
+	useHitRects(islandLook.blurEffect, !attachedNotch);
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const hideMacCompact = macCompact && macCompactHidden;
@@ -356,6 +365,7 @@ export function Island() {
 				{/* Scale into the tray and spring back out when the island is hidden or restored. */}
 				<motion.div
 					className="pointer-events-none relative flex origin-center justify-center"
+					style={taskbarAligned ? { top: taskbarCenter, translate: `0 max(-50%, ${-taskbarCenter}px)` } : undefined}
 					initial={false}
 					aria-hidden={hideMacCompact || undefined}
 					animate={swallowed || hideMacCompact ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
@@ -371,10 +381,22 @@ export function Island() {
 						data-hit-module={mode === "compact" ? primary?.module.id : undefined}
 						data-blur={islandLook.blurEffect !== "none"}
 						{...ctl.domHover}
-						style={{ ...drag.style, marginTop: effectiveTop }}
+						style={{
+							...drag.style,
+							marginTop: taskbarAligned ? 0 : effectiveTop,
+							transformOrigin: taskbarAligned ? "50% 50%" : drag.style.transformOrigin,
+						}}
 						onPointerDown={drag.onPointerDown}
 						onClickCapture={drag.onClickCapture}
 						onUpdate={drag.onShellUpdate}
+						onAnimationStart={ctl.onExpansionStart}
+						onAnimationComplete={ctl.onExpansionComplete}
+						onPointerDownCapture={big ? ctl.onPanelPointerDown : undefined}
+						onWheelCapture={ctl.onPanelInteraction}
+						onKeyDownCapture={(event) => {
+							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
+							else ctl.onPanelInteraction();
+						}}
 						onWheel={ctl.onWheel}
 						initial={false}
 						animate={{

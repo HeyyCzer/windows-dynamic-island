@@ -1,4 +1,4 @@
-import { LayoutGridIcon, SettingsIcon } from "lucide-react";
+import { ChevronUpIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
 import { type CSSProperties, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
 import { tv } from "tailwind-variants";
@@ -50,6 +50,7 @@ export function Tabs({
 	entries,
 	current,
 	onSelect,
+	onCollapse,
 	onReorder,
 	iconsOnly,
 	bottom,
@@ -61,7 +62,8 @@ export function Tabs({
 }: {
 	entries: ModuleEntry[];
 	current: string | null;
-	onSelect: (id: string) => void;
+	onSelect: (id: string, fromHover?: boolean) => void;
+	onCollapse: () => void;
 	onReorder?: (ids: string[]) => void;
 	iconsOnly: boolean;
 	/** Below the content (Windows Island): centered. */
@@ -116,7 +118,7 @@ export function Tabs({
 			const next = latest.current;
 			if (next.hoverDelayMs !== hoverDelayMs || dragging.current || next.current === id) return;
 			if (id !== LAUNCHER && !next.entries.some((entry) => entry.module.id === id)) return;
-			next.onSelect(id);
+			next.onSelect(id, true);
 		}, hoverDelayMs);
 	};
 	const pill = (
@@ -257,6 +259,15 @@ export function Tabs({
 					>
 						<SettingsIcon size={16} />
 					</motion.button>
+					<button
+						type="button"
+						className={s.gear()}
+						title={t("settings.collapseIsland")}
+						aria-label={t("settings.collapseIsland")}
+						onClick={onCollapse}
+					>
+						<ChevronUpIcon size={16} />
+					</button>
 				</div>
 				{status && <div className="grid size-7.5 shrink-0 place-items-center">{status}</div>}
 			</div>

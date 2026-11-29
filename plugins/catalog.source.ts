@@ -2,6 +2,24 @@ import type { PluginManifest } from "../src/core/plugins/types";
 
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
+		id: "com.island.uniscout",
+		name: "UniScout",
+		version: "1.0.0",
+		description: "Browse public UK university courses, save a local watchlist, and open the official UniScout Offer Tracker.",
+		author: { name: "Island Community" },
+		category: "productivity",
+		icon: "Compass",
+		accentColor: "#7DD3FC",
+		homepage: "https://uniscout.uk/",
+		tags: ["UCAS", "Courses", "Watchlist"],
+		settings: [
+			{ key: "entryYear", label: "Watchlist entry year", type: "number", default: 2027 },
+			{ key: "defaultPage", label: "Default page", type: "select", default: "search",
+				options: [{ label: "Search", value: "search" }, { label: "My Choices", value: "choices" }] },
+		],
+		expandedSize: { width: 550, height: 320 },
+	},
+	{
 		id: "com.island.status-ring",
 		sdkVersion: 2,
 		name: "环形状态栏",

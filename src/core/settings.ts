@@ -210,6 +210,36 @@ export function inOrder<T>(items: T[], idOf: (item: T) => string, order: string[
 	return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
+export const expandedDuration = {
+	key: "island.expandedDuration",
+	label: "settings.expandedDuration",
+	default: 3,
+	min: 1,
+	max: 30,
+} satisfies NumberSettingDef;
+
+export const neverAutoCollapse = {
+	key: "island.neverAutoCollapse",
+	label: "settings.neverAutoCollapse",
+	default: false,
+} satisfies SettingDef;
+
+export const collapseManualExpansion = {
+	key: "island.collapseManualExpansion",
+	label: "settings.collapseManualExpansion",
+	default: false,
+} satisfies SettingDef;
+
+export function expandedDurationOverride(id: string): NumberSettingDef {
+	return { ...expandedDuration, key: `module.${id}.expandedDuration`, min: -1, default: 0 };
+}
+
+export function getExpandedDuration(values: Values, id: string | undefined): number | null {
+	const override = id ? readNumberSetting(values, expandedDurationOverride(id)) : 0;
+	if (override === -1 || (override === 0 && readSetting(values, neverAutoCollapse))) return null;
+	return override > 0 ? override : readNumberSetting(values, expandedDuration);
+}
+
 /** Where the island goes after being dragged along the top edge. */
 export const positionSettings = {
 	returnToCenter: {

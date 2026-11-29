@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const HOVER_IN_DELAY = 220;
-const HOVER_OUT_DELAY = 200;
-/**
- * A resize can move the island away from a stationary pointer. Give the user
- * time to follow the panel in that case.
- */
-const RESIZE_GRACE_MS = 2000;
-const RESIZE_OUT_DELAY = 1200;
 
 interface Options {
 	/** Entering expands the island; when off, only a click does. */
@@ -20,10 +13,7 @@ interface Options {
  * Whether the island is expanded, as driven by the pointer (the Rust hit-test
  * thread inside Tauri, DOM events in the browser), clicks and shortcuts.
  *
- * Leaving always collapses, after a short delay. Dragging the island
- * (`lockHover`) and holds (`keepOpen`: typing a question, dragging files in)
- * keep it open wherever the pointer goes; the pointer's last state applies
- * once every reason to stay open has ended.
+ * Pointer presence and holds pause the shared auto-collapse timer.
  */
 export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	const [open, setOpen] = useState(false);
@@ -35,11 +25,14 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	const pointerInside = useRef(false);
 	const locked = useRef(false);
 	const holds = useRef(new Set<string>());
-	const resizedAt = useRef(0);
+	const [blocked, setBlocked] = useState(false);
+	const updateBlocked = useCallback(() => {
+		setBlocked(pointerInside.current || locked.current || holds.current.size > 0);
+	}, []);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
 
-	const transition = useCallback((inside: boolean, delay = inside ? HOVER_IN_DELAY : HOVER_OUT_DELAY) => {
+	const transition = useCallback((inside: boolean, delay = 0) => {
 		window.clearTimeout(timer.current);
 		// Back in before the island closed (or out before it opened): nothing to do.
 		if (inside === openRef.current) return;
@@ -55,44 +48,43 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	}, []);
 
 	const onPointer = useCallback(
-		(inside: boolean, cursorMoved = true) => {
+		(inside: boolean) => {
 			pointerInside.current = inside;
+			updateBlocked();
+			if (!inside) window.clearTimeout(timer.current);
 			if (locked.current || holds.current.size > 0) return;
-			const resizedAway = !inside && !cursorMoved && Date.now() - resizedAt.current < RESIZE_GRACE_MS;
-			if (!inside || latest.current.expandOnHover) transition(inside, resizedAway ? RESIZE_OUT_DELAY : undefined);
-			else window.clearTimeout(timer.current);
+			if (inside && latest.current.expandOnHover) transition(true, HOVER_IN_DELAY);
 		},
-		[transition],
+		[transition, updateBlocked],
 	);
 
-	const lockHover = useCallback((on: boolean) => {
-		locked.current = on;
-		if (on) window.clearTimeout(timer.current);
-	}, []);
+	const lockHover = useCallback(
+		(on: boolean) => {
+			locked.current = on;
+			if (on) window.clearTimeout(timer.current);
+			updateBlocked();
+		},
+		[updateBlocked],
+	);
 
 	const keepOpen = useCallback(
 		(on: boolean, reason = "default") => {
 			if (on) holds.current.add(reason);
 			else holds.current.delete(reason);
 			if (holds.current.size > 0) window.clearTimeout(timer.current);
-			else if (!pointerInside.current) transition(false);
+			updateBlocked();
 		},
-		[transition],
+		[updateBlocked],
 	);
 
-	/** The island is about to change size: give the pointer time to follow. */
-	const expectResize = useCallback(() => {
-		resizedAt.current = Date.now();
-	}, []);
-
 	const expand = useCallback(() => {
-		resizedAt.current = Date.now();
 		transition(true, 0);
 	}, [transition]);
 	const collapse = useCallback(() => {
 		holds.current.clear();
+		updateBlocked();
 		transition(false, 0);
-	}, [transition]);
+	}, [transition, updateBlocked]);
 
-	return { open, expand, collapse, onPointer, keepOpen, lockHover, expectResize };
+	return { open, blocked, expand, collapse, onPointer, keepOpen, lockHover };
 }

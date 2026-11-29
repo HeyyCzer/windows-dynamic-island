@@ -90,6 +90,12 @@
       label: "Avoid fullscreen apps",
       desc: "Moves the island to another monitor while a fullscreen app (game, video, presentation) would hide it.",
     },
+    expandedDuration: "Expanded display duration",
+    collapseIsland: "Collapse island",
+    neverAutoCollapse: "Never auto collapse",
+    collapseManualExpansion: "Auto collapse after manual opening",
+    inheritDuration: "Use global duration",
+    customDuration: "Custom duration",
     returnToCenter: {
       label: "Return to center",
       desc: "Drag the island left or right along the top. When off, it stays where you drop it.",

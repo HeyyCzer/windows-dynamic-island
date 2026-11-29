@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ModuleEntry } from "./types";
 
-const PEEK_DURATION = 3800;
-
 /**
  * Briefly shows a module when it reports new activity (its `activityKey`
  * changes), or on demand with `peek`.
  */
 export function usePeek(entries: ModuleEntry[]) {
-	const [peekId, setPeekId] = useState<string | null>(null);
-	const timer = useRef<number | undefined>(undefined);
+	const [request, setRequest] = useState<{ id: string } | null>(null);
 
 	const peek = useCallback((moduleId: string) => {
-		setPeekId(moduleId);
-		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(() => setPeekId(null), PEEK_DURATION);
+		setRequest({ id: moduleId });
 	}, []);
 
 	const endPeek = useCallback(() => {
-		window.clearTimeout(timer.current);
-		setPeekId(null);
+		setRequest(null);
 	}, []);
-
-	useEffect(() => () => window.clearTimeout(timer.current), []);
 
 	const lastKeys = useRef(new Map<string, string | undefined>());
 	const keySignature = entries.map((e) => `${e.module.id}=${e.view.activityKey ?? ""}`).join("|");
@@ -36,5 +28,5 @@ export function usePeek(entries: ModuleEntry[]) {
 		}
 	}, [keySignature]);
 
-	return { peekId, peek, endPeek };
+	return { peekId: request?.id ?? null, request, peek, endPeek };
 }

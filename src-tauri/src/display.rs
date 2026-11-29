@@ -11,13 +11,14 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::window::{ISLAND_LABEL, STRIP_HEIGHT};
 
 /// `"primary"` or the id of a monitor from [`list_monitors`].
 pub const MONITOR_KEY: &str = "island.monitor";
 pub const AVOID_MAXIMIZED_KEY: &str = "island.avoidMaximized";
+const TASKBAR_EVENT: &str = "island://taskbar-center";
 const PRIMARY: &str = "primary";
 
 /// A monitor as the settings page shows it.
@@ -140,17 +141,93 @@ pub fn place(win: &WebviewWindow) -> tauri::Result<()> {
     }
 }
 
+/// CSS coordinates within the island overlay, on its current monitor.
+#[tauri::command]
+pub fn island_taskbar_center(win: WebviewWindow) -> Option<f64> {
+    taskbar_center(&win)
+}
+
+#[cfg(windows)]
+fn taskbar_center(win: &WebviewWindow) -> Option<f64> {
+    use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetClassNameW, GetWindowRect, IsWindowVisible,
+    };
+    use windows::core::BOOL;
+
+    struct Scan {
+        screen: RECT,
+        center: Option<f64>,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> BOOL {
+        let scan = unsafe { &mut *(param.0 as *mut Scan) };
+        unsafe {
+            let mut class = [0u16; 32];
+            let len = GetClassNameW(hwnd, &mut class) as usize;
+            let primary = windows::core::w!("Shell_TrayWnd");
+            let secondary = windows::core::w!("Shell_SecondaryTrayWnd");
+            if (&class[..len] != primary.as_wide() && &class[..len] != secondary.as_wide())
+                || !IsWindowVisible(hwnd).as_bool()
+            {
+                return true.into();
+            }
+            let mut rect = RECT::default();
+            let screen = scan.screen;
+            if GetWindowRect(hwnd, &mut rect).is_ok()
+                && rect.left < screen.right
+                && rect.right > screen.left
+                && rect.top <= screen.top
+                && rect.bottom > screen.top
+                && rect.right - rect.left > rect.bottom - rect.top
+            {
+                scan.center = Some((f64::from(screen.top) + f64::from(rect.bottom)) / 2.0);
+                return false.into();
+            }
+        }
+        true.into()
+    }
+    let monitor = win.current_monitor().ok().flatten()?;
+    let origin = win.inner_position().ok()?;
+    let scale = win.scale_factor().ok()?;
+    let pos = monitor.position();
+    let size = monitor.size();
+    let mut scan = Scan {
+        screen: RECT {
+            left: pos.x,
+            top: pos.y,
+            right: pos.x + size.width as i32,
+            bottom: pos.y + size.height as i32,
+        },
+        center: None,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM(&raw mut scan as isize));
+    }
+    scan.center.map(|center| (center - f64::from(origin.y)) / scale)
+}
+
+#[cfg(not(windows))]
+fn taskbar_center(_: &WebviewWindow) -> Option<f64> {
+    None
+}
+
 /// Follows setting, monitor and (optionally) maximized-window changes.
 pub fn spawn_placement(app: AppHandle) {
     std::thread::spawn(move || {
         // A new target must hold for two checks in a row, so dragging a window
         // across monitors or a quick maximize/restore doesn't bounce the island.
         let mut pending: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> = None;
+        let mut previous_center = None;
         loop {
             std::thread::sleep(Duration::from_millis(400));
             let Some(win) = app.get_webview_window(ISLAND_LABEL) else {
                 continue;
             };
+            let center = taskbar_center(&win);
+            if previous_center != Some(center) {
+                previous_center = Some(center);
+                let _ = app.emit_to(ISLAND_LABEL, TASKBAR_EVENT, center);
+            }
             // Never pull the island away from under the cursor.
             if crate::window::is_interacting(&app) {
                 pending = None;

@@ -104,6 +104,7 @@ const sdkPlugin: BunPlugin = {
 	},
 };
 const entries: Record<string, string> = {
+	"com.island.uniscout": "UniScoutWidget",
 	"com.island.status-ring": "StatusRingWidget",
 	"com.island.smooth-tabs": "SmoothTabsWidget",
 	"com.island.pomodoro": "PomodoroWidget",

@@ -81,6 +81,12 @@
       label: "Evitar apps em tela cheia",
       desc: "Leva a ilha para outro monitor enquanto um app em tela cheia (jogo, vídeo, apresentação) a esconderia.",
     },
+    expandedDuration: "Duração da exibição expandida",
+    collapseIsland: "Recolher a ilha",
+    neverAutoCollapse: "Nunca recolher automaticamente",
+    collapseManualExpansion: "Recolher após abertura manual",
+    inheritDuration: "Usar duração global",
+    customDuration: "Duração personalizada",
     returnToCenter: {
       label: "Voltar ao centro",
       desc: "Arraste a ilha para a esquerda ou direita no topo. Desligado: ela fica onde você soltar.",

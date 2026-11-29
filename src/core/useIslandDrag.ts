@@ -48,7 +48,7 @@ interface Options {
  * squash & stretch deformation driven by its speed. Returns motion values for
  * the shell's `style` plus the pointer handlers.
  *
- * `x` is the offset from the center the user chose; what's rendered is that
+ * `x` is the offset from the screen center; what's rendered is that
  * offset clamped to the screen for the island's current (animated) width, so
  * expanding next to an edge grows inward instead of off-screen.
  */
@@ -62,11 +62,11 @@ export function useIslandDrag({
 }: Options) {
 	const settings = useSettings();
 	const returnToCenter = readSetting(settings, positionSettings.returnToCenter);
-	const returnDelay = readNumberSetting(settings, { ...positionSettings.returnDelay, min: 1, max: 3600 });
-	const home = readHorizontalOffset(settings);
+	const returnDelay = readNumberSetting(settings, positionSettings.returnDelay);
+	const savedOffset = readHorizontalOffset(settings);
 
-	const target = useMotionValue(home);
-	const x = useSpring(target, follow);
+	const target = useRef(savedOffset);
+	const x = useSpring(savedOffset, follow);
 	const liveWidth = useMotionValue(width);
 	const stageWidth = useMotionValue(typeof window === "undefined" ? 0 : window.innerWidth);
 	const left = useMotionValue(leftExtra);
@@ -118,7 +118,7 @@ export function useIslandDrag({
 	// Back to rest once the glide settles.
 	const dragging = useRef(false);
 	useMotionValueEvent(x, "change", (v) => {
-		if (!dragging.current && moving.get() && Math.abs(v - target.get()) < 0.5 && Math.abs(x.getVelocity()) < 20) {
+		if (!dragging.current && moving.get() && Math.abs(v - target.current) < 0.5 && Math.abs(x.getVelocity()) < 20) {
 			moving.set(0);
 		}
 	});
@@ -130,34 +130,42 @@ export function useIslandDrag({
 		(to: number) => {
 			// Start from what's on screen, which may be clamped narrower than `x`.
 			if (!moving.get()) x.jump(groupOffset.get());
-			moving.set(1);
-			target.set(to);
-			setParked(to !== home);
+			target.current = to;
+			moving.set(x.get() === to ? 0 : 1);
+			x.set(to);
 		},
-		[home, moving, x, groupOffset, target],
+		[moving, x, groupOffset],
 	);
 
-	const returnHome = useCallback(() => {
-		glideTo(home);
-	}, [glideTo, home]);
-	useTauriEvent("island://recenter", () => {
+	const recenter = useCallback(() => {
+		setParked(false);
 		glideTo(0);
+	}, [glideTo]);
+	useTauriEvent("island://recenter", () => {
+		recenter();
 		setSetting(positionSettings.horizontalOffset, 0);
 	});
+
+	const wasReturning = useRef(returnToCenter);
+	useEffect(() => {
+		if (returnToCenter && !wasReturning.current) setParked(target.current !== 0);
+		wasReturning.current = returnToCenter;
+	}, [returnToCenter]);
 
 	// Return to the middle after a while (only once collapsed).
 	const [isDragging, setIsDragging] = useState(false);
 	useEffect(() => {
 		if (!returnToCenter || !parked || isDragging || !canReturn) return;
-		const id = window.setTimeout(returnHome, returnDelay * 1000);
+		const id = window.setTimeout(recenter, returnDelay * 1000);
 		return () => window.clearTimeout(id);
-	}, [returnToCenter, returnDelay, parked, isDragging, canReturn, returnHome]);
+	}, [returnToCenter, returnDelay, parked, isDragging, canReturn, recenter]);
 
-	// Staying put: restore the saved spot (on launch, or changed by another window).
+	// An explicit position change in Settings takes precedence over a pending return.
 	useEffect(() => {
-		if (dragging.current || Math.abs(home - target.get()) < 0.5) return;
-		glideTo(home);
-	}, [home, glideTo, target]);
+		if (dragging.current || savedOffset === target.current) return;
+		setParked(false);
+		glideTo(savedOffset);
+	}, [savedOffset, glideTo]);
 
 	// --- pointer -----------------------------------------------------------------
 	const suppressClick = useRef(false);
@@ -203,7 +211,7 @@ export function useIslandDrag({
 				lastX = ev.clientX;
 				lastT = now;
 				const { min, max } = limits(liveWidth.get());
-				target.set(rubber(origin + dx, min, max));
+				x.set(rubber(origin + dx, min, max));
 			};
 
 			const end = (ev: globalThis.PointerEvent) => {
@@ -227,13 +235,10 @@ export function useIslandDrag({
 
 				const { min, max } = limits(liveWidth.get());
 				const to = clamp(origin + (lastX - startX) + speed * FLING, min, max);
-				const snapTarget = returnToCenter ? home : 0;
-				const visibleSnap = clamp(snapTarget, min, max);
-				const nearSnap = Math.abs(to - visibleSnap) < CENTER_SNAP;
-				const destination = nearSnap ? snapTarget : to;
-				target.set(destination);
-				setParked(returnToCenter && !nearSnap);
-				if (!returnToCenter) setSetting(positionSettings.horizontalOffset, Math.round(destination));
+				const destination = Math.abs(to) < CENTER_SNAP ? 0 : Math.round(to);
+				glideTo(destination);
+				setParked(destination !== 0);
+				if (!returnToCenter) setSetting(positionSettings.horizontalOffset, destination);
 
 				// The click that follows pointerup must not expand / press buttons.
 				suppressClick.current = true;
@@ -244,7 +249,7 @@ export function useIslandDrag({
 			window.addEventListener("pointerup", end);
 			window.addEventListener("pointercancel", end);
 		},
-		[home, limits, liveWidth, moving, groupOffset, returnToCenter, target, x],
+		[limits, liveWidth, moving, groupOffset, returnToCenter, glideTo, x],
 	);
 
 	const onClickCapture = useCallback((e: MouseEvent) => {

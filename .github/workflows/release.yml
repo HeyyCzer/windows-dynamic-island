@@ -37,6 +37,25 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Validate frontend
+        run: |
+          bun run lint
+          bun run build
+          bun test
+
+      - name: Validate Windows backend
+        working-directory: src-tauri
+        run: |
+          cargo clippy --locked -- -D warnings
+          cargo test --locked --lib
+
+      - name: Build marketplace packages
+        run: |
+          bun run plugins:build --only=com.island.timer
+          bun run plugins:build --only=com.island.pomodoro
+          bun run plugins:build --only=com.island.festive-island
+          bun run plugins:build --only=com.island.uniscout
+
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
       # are left out of the first list, being off the first-parent line).
@@ -151,13 +170,7 @@ jobs:
           Compress-Archive -Path $dir -DestinationPath $zip
           gh release upload "v$version" $zip --clobber
 
-      - name: Build marketplace packages
-        run: |
-          bun run plugins:build --only=com.island.timer
-          bun run plugins:build --only=com.island.pomodoro
-          bun run plugins:build --only=com.island.festive-island
-
       - name: Publish marketplace packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/catalog.json --clobber
+        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/catalog.json --clobber

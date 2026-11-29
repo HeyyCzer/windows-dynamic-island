@@ -6,6 +6,7 @@ import { useInstalledPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, setSetting } from "../../core/settings";
 import type { IslandModule } from "../../core/types";
 import { useAllModules } from "../../modules";
+import { ExpandedDuration } from "../components/ExpandedDuration";
 import { BackLink, Title } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { ShortcutRow } from "../components/ShortcutRow";
@@ -48,6 +49,7 @@ function ModuleSettings({ module, values }: { module: IslandModule; values: Reco
 				<Row label={t("layout.place")} desc={t("layout.placeDesc")} disabled={!enabled}>
 					<PlacementSelect moduleId={module.id} disabled={!enabled} />
 				</Row>
+				<ExpandedDuration moduleId={module.id} />
 			</Card>
 			<motion.div
 				className="flex flex-col gap-3.5"

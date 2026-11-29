@@ -6,6 +6,7 @@ mod file_drop;
 mod hub;
 mod i18n;
 mod navopath;
+mod uniscout;
 mod pip;
 mod portable;
 mod plugins;
@@ -105,6 +106,7 @@ pub fn run() {
             window::focus_island,
             window::restore_focus,
             display::list_monitors,
+            display::island_taskbar_center,
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,
@@ -116,6 +118,7 @@ pub fn run() {
             settings::everything_query,
             blur::set_blur_rect,
             navopath::navopath_mcp_request,
+            uniscout::uniscout_courses,
             vpn::vpn_request,
             capture_privacy::capture_privacy,
             plugins::plugin_catalog,
