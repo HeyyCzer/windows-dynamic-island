@@ -58,6 +58,7 @@ await alias("src/core/island.ts", "Island");
 await alias("src/core/i18n.ts", "I18n");
 await alias("src/core/settings.ts", "Settings");
 await alias("src/core/plugins/registry.tsx", "Registry");
+await alias("src/core/plugins/activity.ts", "Activity");
 for (const [file, scope] of [
 	["button", "Buttons"],
 	["card", "Cards"],
@@ -125,6 +126,7 @@ const entries: Record<string, string> = {
 	"com.island.desktop-glass": "DesktopGlassWidget",
 	"com.island.mac-compact": "MacCompactWidget",
 	"com.island.festive-island": "FestiveIslandWidget",
+	"com.island.mini-games": "MiniGamesWidget",
 };
 const diagnosticNames: Record<string, string> = {
 	"com.island.navopath": "diagnoseNavoPath",

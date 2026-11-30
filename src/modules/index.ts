@@ -8,7 +8,6 @@ import { clipboardModule } from "./clipboard";
 import { clockModule } from "./clock";
 import { downloadsModule } from "./downloads";
 import { findModule } from "./find";
-import { miniGamesModule } from "./games";
 import { githubModule } from "./github";
 import { hydrationModule } from "./hydration";
 import { monitorModule } from "./monitor";
@@ -33,7 +32,6 @@ export const builtinModules: IslandModule[] = [
 	hydrationModule,
 	monitorModule,
 	clockModule,
-	miniGamesModule,
 ];
 
 /**

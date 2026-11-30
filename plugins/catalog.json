@@ -1549,6 +1549,58 @@
       "packageSize": 56086
     },
     {
+      "id": "com.island.mini-games",
+      "name": "Mini Games",
+      "titleKey": "games.title",
+      "version": "1.0.0",
+      "description": "Play six compact offline games inside Dynamic Island. Game access follows the global Parental Controls settings.",
+      "author": {
+        "name": "Island Community"
+      },
+      "category": "tools",
+      "icon": "Gamepad2",
+      "accentColor": "#A5B4FC",
+      "tags": [
+        "games",
+        "offline",
+        "arcade"
+      ],
+      "expandedSize": {
+        "width": 640,
+        "height": 330
+      },
+      "sdkVersion": 1,
+      "guide": {
+        "summary": "从插件市场单独安装的离线小游戏合集，游戏时间与访问限制由全局童锁设置统一管理。",
+        "steps": [
+          {
+            "title": "从插件市场安装",
+            "desc": "在插件市场安装并启用 Mini Games。未安装时，游戏面板不会加载到灵动岛。"
+          },
+          {
+            "title": "选择游戏并开始",
+            "desc": "打开 Mini Games 面板，选择游戏后点击 Start；游戏期间灵动岛会保持展开。"
+          },
+          {
+            "title": "配置童锁",
+            "desc": "在应用设置的 Parental Controls 中统一设置每日额度、允许时段、PIN 与专注期间的限制。"
+          }
+        ],
+        "features": [
+          "离线运行的六款轻量小游戏",
+          "可切换、暂停、重新开始并保存最高分",
+          "遵守全局游戏时长限制及 Pomodoro 专注规则"
+        ]
+      },
+      "permissions": [
+        "在灵动岛窗口执行代码",
+        "使用宿主提供的界面与系统接口"
+      ],
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mini-games.island-plugin.json",
+      "sha256": "6404d46376f4a1c58c32952405008ae57d0868fa500d3a7fdeb40ca4804dab82",
+      "packageSize": 53768
+    },
+    {
       "id": "com.study.start",
       "name": "学习启动",
       "version": "1.0.0",

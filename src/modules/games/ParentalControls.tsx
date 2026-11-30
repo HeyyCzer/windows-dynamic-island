@@ -3,7 +3,7 @@ import { Button } from "../../components/ui/button";
 import { NumberField, Select } from "../../components/ui/form";
 import { setSetting } from "../../core/settings";
 import { defaultParental, HISTORY_KEY, PARENTAL_KEY, type ParentalConfig, readUsage } from "./access";
-import { GAME_LIST } from "./engine";
+import { GAME_LIST } from "./catalog";
 
 const PIN_KEY = "games.parentalPin.v1";
 const ATTEMPTS_KEY = "games.parentalPinAttempts.v1";

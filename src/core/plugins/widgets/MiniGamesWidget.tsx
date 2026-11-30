@@ -1,10 +1,6 @@
-import { Gamepad2, Pause, Play, RotateCcw, Settings2, Star, X } from "lucide-react";
+import { Pause, Play, RotateCcw, Settings2, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "../../components/ui/button";
-import { useIsland } from "../../core/island";
-import { pluginActivities } from "../../core/plugins/activity";
-import { useSettings } from "../../core/settings";
-import type { IslandModule, ModuleView } from "../../core/types";
+import { Button } from "../../../components/ui/button";
 import {
 	accessProblem,
 	defaultParental,
@@ -14,11 +10,14 @@ import {
 	readUsage,
 	recordGameSecond,
 	recordGameStart,
-} from "./access";
+} from "../../../modules/games/access";
+import { GAME_LIST } from "../../../modules/games/catalog";
+import { useIsland } from "../../island";
+import { useSettings } from "../../settings";
+import { pluginActivities } from "../activity";
 import {
 	createWorld,
 	drawWorld,
-	GAME_LIST,
 	type GameId,
 	handleKey,
 	pauseWorld,
@@ -26,7 +25,7 @@ import {
 	startWorld,
 	stepWorld,
 	type World,
-} from "./engine";
+} from "../games/engine";
 
 const SCORES_KEY = "island.games.highscores.v1";
 const FAV_KEY = "island.games.favorites.v1";
@@ -80,70 +79,19 @@ function readConfig(value: unknown): ParentalConfig {
 	};
 }
 
-export const miniGamesModule: IslandModule = {
-	id: "mini-games",
-	title: "games.title",
-	settingsIcon: <Gamepad2 size={14} />,
-	enabledByDefault: false,
-	useView(): ModuleView {
-		const { active, selected, setSelected, setRunning, best } = useGameState();
-		const game = GAME_LIST.find((item) => item.id === selected) ?? GAME_LIST[0];
-		return {
-			active,
-			priority: active ? 32 : 0,
-			forceExpanded: active,
-			icon: <Gamepad2 size={15} />,
-			compact: active
-				? {
-						left: (
-							<span className="flex min-w-0 items-center gap-2 text-xs">
-								<Gamepad2 size={14} />
-								<span className="truncate">{game.title}</span>
-							</span>
-						),
-						right: <span className="text-[11px] tabular-nums text-emerald-200">Playing</span>,
-						width: 230,
-					}
-				: undefined,
-			expanded: (
-				<MiniGamesWidget selected={selected} setSelected={setSelected} setRunning={setRunning} currentBest={best} />
-			),
-			expandedSize: { width: 640, height: 330 },
-		};
-	},
-};
-
-function useGameState() {
-	const [selected, setSelected] = useState<GameId>("dino");
-	const [active, setIsActive] = useState(false);
-	const [best, setBest] = useState(() => readScores().dino ?? 0);
-	const changeGame = (id: GameId) => {
-		setSelected(id);
-		setBest(readScores()[id] ?? 0);
-		setIsActive(false);
-	};
-	return { active, selected, setSelected: changeGame, setRunning: setIsActive, best };
-}
-
-function MiniGamesWidget({
-	selected,
-	setSelected,
-	setRunning,
-	currentBest,
-}: {
-	selected: GameId;
-	setSelected: (id: GameId) => void;
-	setRunning: (value: boolean) => void;
-	currentBest: number;
-}) {
+export function MiniGamesWidget() {
+	const [selected, setSelectedState] = useState<GameId>("dino");
+	const [running, setRunning] = useState(false);
+	const [bestSeed] = useState(() => readScores().dino ?? 0);
+	const setSelected = (id: GameId) => setSelectedState(id);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	const world = useRef<World>(createWorld(selected, currentBest));
+	const world = useRef<World>(createWorld(selected, bestSeed));
 	const { keepOpen } = useIsland();
 	const settings = useSettings();
 	const activities = pluginActivities.use();
 	const [status, setStatus] = useState<World["status"]>("ready");
 	const [score, setScore] = useState(0);
-	const [best, setBest] = useState(currentBest);
+	const [best, setBest] = useState(bestSeed);
 	const [usage, setUsage] = useState<GameUsage>(readUsage);
 	const [sessionSeconds, setSessionSeconds] = useState(0);
 	const sessionRef = useRef(0);
@@ -167,6 +115,29 @@ function MiniGamesWidget({
 	);
 	const current = GAME_LIST.find((game) => game.id === selected) ?? GAME_LIST[0];
 	const accessError = accessProblem(config, usage, sessionSeconds, new Date(), focusActive);
+	useEffect(() => {
+		const game = GAME_LIST.find((item) => item.id === selected) ?? GAME_LIST[0];
+		(
+			globalThis as typeof globalThis & {
+				__ISLAND_PLUGIN_SDK__?: { setPluginActivity: (id: string, value: unknown) => void };
+			}
+		).__ISLAND_PLUGIN_SDK__?.setPluginActivity(
+			"com.island.mini-games",
+			running ? { active: true, priority: 32, left: game.title, right: "Playing" } : null,
+		);
+	}, [selected, running]);
+	useEffect(
+		() => () => {
+			pauseWorld(world.current);
+			keepOpen(false, "mini-games-running");
+			(
+				globalThis as typeof globalThis & {
+					__ISLAND_PLUGIN_SDK__?: { setPluginActivity: (id: string, value: unknown) => void };
+				}
+			).__ISLAND_PLUGIN_SDK__?.setPluginActivity("com.island.mini-games", null);
+		},
+		[keepOpen],
+	);
 
 	useEffect(() => {
 		world.current = createWorld(selected, readScores()[selected] ?? 0);
@@ -226,7 +197,7 @@ function MiniGamesWidget({
 			cancelAnimationFrame(frame);
 			observer.disconnect();
 		};
-	}, [selected, status, twoPlayer, wallWrap, keepOpen, setRunning]);
+	}, [selected, status, twoPlayer, wallWrap, keepOpen]);
 
 	useEffect(() => {
 		if (status !== "running") return;
@@ -255,7 +226,7 @@ function MiniGamesWidget({
 			window.clearInterval(interval);
 			window.removeEventListener("blur", onBlur);
 		};
-	}, [status, selected, config, focusActive, keepOpen, setRunning]);
+	}, [status, selected, config, focusActive, keepOpen]);
 
 	const start = () => {
 		if (accessError) return setError(accessError);

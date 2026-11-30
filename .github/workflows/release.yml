@@ -54,6 +54,7 @@ jobs:
           bun run plugins:build --only=com.island.timer
           bun run plugins:build --only=com.island.pomodoro
           bun run plugins:build --only=com.island.festive-island
+          bun run plugins:build --only=com.island.mini-games
           bun run plugins:build --only=com.island.uniscout
           bun run plugins:build --only=com.island.live-sports
 
@@ -174,4 +175,4 @@ jobs:
       - name: Publish marketplace packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/dist/com.island.live-sports.island-plugin.json plugins/catalog.json --clobber
+        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.mini-games.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/dist/com.island.live-sports.island-plugin.json plugins/catalog.json --clobber

@@ -2,6 +2,19 @@ import type { PluginManifest } from "../src/core/plugins/types";
 
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
+		id: "com.island.mini-games",
+		name: "Mini Games",
+		titleKey: "games.title",
+		version: "1.0.0",
+		description: "Play six compact offline games inside Dynamic Island. Game access follows the global Parental Controls settings.",
+		author: { name: "Island Community" },
+		category: "tools",
+		icon: "Gamepad2",
+		accentColor: "#A5B4FC",
+		tags: ["games", "offline", "arcade"],
+		expandedSize: { width: 640, height: 330 },
+	},
+	{
 		id: "com.island.live-sports",
 		name: "Live Sports",
 		version: "1.0.0",

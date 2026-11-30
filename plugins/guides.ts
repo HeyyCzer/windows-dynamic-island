@@ -1,6 +1,15 @@
 import type { PluginGuide } from "../src/core/plugins/types";
 
 export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
+	"com.island.mini-games": {
+		summary: "从插件市场单独安装的离线小游戏合集，游戏时间与访问限制由全局童锁设置统一管理。",
+		steps: [
+			{ title: "从插件市场安装", desc: "在插件市场安装并启用 Mini Games。未安装时，游戏面板不会加载到灵动岛。" },
+			{ title: "选择游戏并开始", desc: "打开 Mini Games 面板，选择游戏后点击 Start；游戏期间灵动岛会保持展开。" },
+			{ title: "配置童锁", desc: "在应用设置的 Parental Controls 中统一设置每日额度、允许时段、PIN 与专注期间的限制。" },
+		],
+		features: ["离线运行的六款轻量小游戏", "可切换、暂停、重新开始并保存最高分", "遵守全局游戏时长限制及 Pomodoro 专注规则"],
+	},
 	"com.island.status-ring": {
 		summary: "在黑色圆环中心显示状态图标，彩色刻度随 Wi-Fi 信号或电池电量更新。",
 		prerequisites: ["支持环形状态栏的 Windows 版灵动岛"],
