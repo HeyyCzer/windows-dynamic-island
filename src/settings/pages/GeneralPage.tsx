@@ -10,19 +10,19 @@ import { useInstalledPlugins } from "../../core/plugins/registry";
 import {
 	appearanceSettings,
 	generalSettings,
+	islandSizeSettings,
 	mainTaskCountSetting,
 	monitorSettings,
 	type NumberSettingDef,
 	positionSettings,
 	readHorizontalOffset,
+	readIslandSize,
 	readNumberSetting,
 	readSetting,
 	setSetting,
-	sizeSettings,
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
-import { ExpandedDuration } from "../components/ExpandedDuration";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
@@ -61,12 +61,17 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
+			{(["windows", "dynamic"] as const).map((mode) => (
+				<Card key={mode}>
+					<Row label={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")} />
+					{[false, true].map((expanded) => {
+						const defs = islandSizeSettings(mode, expanded);
+						const size = readIslandSize(values, mode, expanded);
+						return <SizeRows key={defs.width.key} defs={defs} size={size} />;
+					})}
+				</Card>
+			))}
 			<Card>
-				<ExpandedDuration />
-			</Card>
-			<Card>
-				<NumberSettingRow def={sizeSettings.width} value={readNumberSetting(values, sizeSettings.width)} unit="%" />
-				<NumberSettingRow def={sizeSettings.height} value={readNumberSetting(values, sizeSettings.height)} unit="%" />
 				<NumberSettingRow def={positionSettings.horizontalOffset} value={readHorizontalOffset(values)} unit="px" />
 				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
 				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />
@@ -77,6 +82,21 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					disabled={!readSetting(values, positionSettings.returnToCenter)}
 				/>
 			</Card>
+		</>
+	);
+}
+
+function SizeRows({
+	defs,
+	size,
+}: {
+	defs: ReturnType<typeof islandSizeSettings>;
+	size: ReturnType<typeof readIslandSize>;
+}) {
+	return (
+		<>
+			<NumberSettingRow def={defs.width} value={size.width} unit="%" />
+			<NumberSettingRow def={defs.height} value={size.height} unit="%" />
 		</>
 	);
 }

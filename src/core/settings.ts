@@ -210,36 +210,6 @@ export function inOrder<T>(items: T[], idOf: (item: T) => string, order: string[
 	return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
-export const expandedDuration = {
-	key: "island.expandedDuration",
-	label: "settings.expandedDuration",
-	default: 3,
-	min: 1,
-	max: 30,
-} satisfies NumberSettingDef;
-
-export const neverAutoCollapse = {
-	key: "island.neverAutoCollapse",
-	label: "settings.neverAutoCollapse",
-	default: false,
-} satisfies SettingDef;
-
-export const collapseManualExpansion = {
-	key: "island.collapseManualExpansion",
-	label: "settings.collapseManualExpansion",
-	default: false,
-} satisfies SettingDef;
-
-export function expandedDurationOverride(id: string): NumberSettingDef {
-	return { ...expandedDuration, key: `module.${id}.expandedDuration`, min: -1, default: 0 };
-}
-
-export function getExpandedDuration(values: Values, id: string | undefined): number | null {
-	const override = id ? readNumberSetting(values, expandedDurationOverride(id)) : 0;
-	if (override === -1 || (override === 0 && readSetting(values, neverAutoCollapse))) return null;
-	return override > 0 ? override : readNumberSetting(values, expandedDuration);
-}
-
 /** Where the island goes after being dragged along the top edge. */
 export const positionSettings = {
 	returnToCenter: {
@@ -281,7 +251,7 @@ export function topMarginSetting(style: IslandStyle): typeof positionSettings.to
 }
 
 /** Width and height of the island while it is collapsed. */
-export const sizeSettings = {
+const legacyCollapsedSize = {
 	width: {
 		key: "island.widthPercent",
 		label: "settings.islandWidth.label",
@@ -299,6 +269,30 @@ export const sizeSettings = {
 		max: 150,
 	} satisfies NumberSettingDef,
 };
+
+export function islandSizeSettings(style: IslandStyle, expanded: boolean) {
+	const prefix = `island.size.${style}.${expanded ? "expanded" : "collapsed"}`;
+	return {
+		width: {
+			...legacyCollapsedSize.width,
+			key: `${prefix}.widthPercent`,
+			...(expanded ? ({ label: "settings.expandedWidth", description: undefined } as const) : {}),
+		},
+		height: {
+			...legacyCollapsedSize.height,
+			key: `${prefix}.heightPercent`,
+			...(expanded ? ({ label: "settings.expandedHeight", description: undefined } as const) : {}),
+		},
+	};
+}
+
+/** Existing profiles keep their old collapsed size until each style is customized. */
+export function readIslandSize(values: Values, style: IslandStyle, expanded: boolean) {
+	const defs = islandSizeSettings(style, expanded);
+	const read = (axis: keyof typeof defs) =>
+		readNumberSetting(values, expanded || defs[axis].key in values ? defs[axis] : legacyCollapsedSize[axis]);
+	return { width: read("width"), height: read("height") };
+}
 
 /**
  * Which monitor the island lives on (applied by the backend, `display.rs`).

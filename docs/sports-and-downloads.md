@@ -5,7 +5,7 @@
 Install and enable **Live Sports** in Marketplace. Open **Following** to add
 Zhejiang Professional, the Chinese Super League, or another team, league, or
 individual match. The plug-in uses its existing background lifecycle, activity
-priority and per-module expanded display duration.
+priority and notification previews.
 
 The provider is TheSportsDB v1 with its documented public development key.
 MSN Sports documents account preferences in its consumer product, but no

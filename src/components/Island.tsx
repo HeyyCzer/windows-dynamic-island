@@ -12,8 +12,8 @@ import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
 import {
 	mainTaskCountSetting,
+	readIslandSize,
 	readNumberSetting,
-	sizeSettings,
 	taskCountSetting,
 	topMarginSetting,
 	useSettings,
@@ -199,13 +199,19 @@ export function Island() {
 		};
 	}, [macCompact, mode]);
 	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
+	const size = readIslandSize(s, look.style, big);
 	const ambientLeftExtra = resting ? ambientWidth(ctl.entries.filter((entry) => entry.view.ambient).length) : 0;
 	const minimumSideSpace =
 		separatedCapsulesActive && stableSideTasks.length > 0 ? SEPARATED_OVERFLOW_WIDTH + BUBBLE_GAP : 0;
 	const g = fitGeometry(baseGeometry, {
-		widthPercent: big ? 100 : readNumberSetting(s, sizeSettings.width),
-		heightPercent: big ? 100 : readNumberSetting(s, sizeSettings.height),
-		maxWidth: viewport.width - 24 - (attachedNotch ? 3 * baseGeometry.ear : 0) - ambientLeftExtra - minimumSideSpace,
+		widthPercent: size.width,
+		heightPercent: size.height,
+		maxWidth:
+			viewport.width -
+			24 -
+			(attachedNotch ? (3 * baseGeometry.ear * size.height) / 100 : 0) -
+			ambientLeftExtra -
+			minimumSideSpace,
 		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
 		attachedNotch,
 		extraWidth: secondaryTask && !macCompact ? SECONDARY_TASK_WIDTH : 0,
@@ -389,13 +395,8 @@ export function Island() {
 						onPointerDown={drag.onPointerDown}
 						onClickCapture={drag.onClickCapture}
 						onUpdate={drag.onShellUpdate}
-						onAnimationStart={ctl.onExpansionStart}
-						onAnimationComplete={ctl.onExpansionComplete}
-						onPointerDownCapture={big ? ctl.onPanelPointerDown : undefined}
-						onWheelCapture={ctl.onPanelInteraction}
-						onKeyDownCapture={(event) => {
+						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
-							else ctl.onPanelInteraction();
 						}}
 						onWheel={ctl.onWheel}
 						initial={false}

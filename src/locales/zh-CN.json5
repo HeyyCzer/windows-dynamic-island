@@ -97,12 +97,7 @@
       label: "避开全屏应用",
       desc: "当全屏应用（游戏、视频、演示文稿）可能遮挡灵动岛时，将其移至另一台显示器。",
     },
-    expandedDuration: "展开停留时长",
     collapseIsland: "收起灵动岛",
-    neverAutoCollapse: "始终展开",
-    collapseManualExpansion: "手动展开后也自动收起",
-    inheritDuration: "继承全局设置",
-    customDuration: "自定义时长",
     returnToCenter: {
       label: "返回屏幕居中",
       desc: "可沿屏幕顶部左右拖动灵动岛。关闭后，灵动岛将停留在拖放位置。",
@@ -111,6 +106,8 @@
       label: "返回延迟",
       desc: "拖动灵动岛后滑动回屏幕中央的等待秒数。",
     },
+    expandedWidth: "展开宽度",
+    expandedHeight: "展开高度",
     islandWidth: {
       label: "收起时的宽度",
       desc: "按默认宽度的百分比调整灵动岛或刘海收起时的宽度。",

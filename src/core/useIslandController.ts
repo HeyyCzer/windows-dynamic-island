@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } fr
 import { command, isTauri, useTauriEvent } from "./bridge";
 import { usePluginModuleEntries } from "./plugins/registry";
 import {
-	collapseManualExpansion,
 	generalSettings,
-	getExpandedDuration,
 	ISLAND_HIDDEN_KEY,
 	inOrder,
 	layoutSettings,
@@ -45,10 +43,7 @@ export function useIslandController(modules: IslandModule[]) {
 	const tabMemory = useTabMemory(attentionId);
 	const expandOnHover = readSetting(settings, generalSettings.expandOnHover);
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, request, peek, endPeek } = usePeek(entries);
-	const [manual, setManual] = useState(false);
-	const [settled, setSettled] = useState(false);
-	const [interaction, setInteraction] = useState(0);
+	const { peekId, peek, endPeek } = usePeek(entries);
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
@@ -90,21 +85,26 @@ export function useIslandController(modules: IslandModule[]) {
 	};
 
 	/** A tab picked by the user: the island may shrink away from the pointer. */
-	const selectTab = tabMemory.setTab;
+	const selectTab = useCallback(
+		(id: string | null) => {
+			hover.expectResize();
+			tabMemory.setTab(id);
+		},
+		[hover.expectResize, tabMemory.setTab],
+	);
 
 	const expand = useCallback(
 		(moduleId?: string) => {
-			setManual(true);
 			shortcutModule.current = null;
+			hover.keepOpen(false, "shortcut");
 			if (moduleId) tabMemory.openOn(moduleId);
 			endPeek();
 			hover.expand();
 		},
-		[tabMemory.openOn, endPeek, hover.expand],
+		[tabMemory.openOn, endPeek, hover.expand, hover.keepOpen],
 	);
 
 	const collapse = useCallback(() => {
-		setManual(false);
 		shortcutModule.current = null;
 		endPeek();
 		hover.collapse();
@@ -118,63 +118,25 @@ export function useIslandController(modules: IslandModule[]) {
 				return false;
 			}
 			shortcutModule.current = id;
-			setManual(true);
+			hover.keepOpen(true, "shortcut");
+
 			tabMemory.openOn(id);
 			endPeek();
 			hover.expand();
 			return true;
 		},
-		[collapse, hover.expand, tabMemory.openOn, endPeek, enabled],
+		[collapse, hover.keepOpen, hover.expand, tabMemory.openOn, endPeek, enabled],
 	);
 
 	// The pinned video went back to the island: show the player for a moment.
 	useTauriEvent("pip://return", () => peek("music"));
 	useTauriEvent<{ inside: boolean; cursorMoved: boolean; moduleId?: string | null }>(
 		"island://hover",
-		({ inside, moduleId }) => {
+		({ inside, cursorMoved, moduleId }) => {
 			if (inside && moduleId && expandOnHover) tabMemory.openOn(moduleId);
-			hover.onPointer(inside);
+			hover.onPointer(inside, cursorMoved);
 		},
 	);
-
-	const expanded = mode === "expanded" || mode === "peek";
-	const duration = getExpandedDuration(settings, focusedId ?? undefined);
-	const manualProtected = manual && !readSetting(settings, collapseManualExpansion);
-	const onExpansionStart = useCallback(() => setSettled(false), []);
-	const onExpansionComplete = useCallback(() => setSettled(true), []);
-	const onPanelInteraction = useCallback(() => setInteraction((value) => value + 1), []);
-	const onPanelPointerDown = useCallback(() => {
-		hover.keepOpen(true, "panel-pointer");
-	}, [hover.keepOpen]);
-	useEffect(() => {
-		const release = () => hover.keepOpen(false, "panel-pointer");
-		window.addEventListener("pointerup", release);
-		window.addEventListener("pointercancel", release);
-		window.addEventListener("blur", release);
-		return () => {
-			window.removeEventListener("pointerup", release);
-			window.removeEventListener("pointercancel", release);
-			window.removeEventListener("blur", release);
-		};
-	}, [hover.keepOpen]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: request and interaction restart the full wait
-	useEffect(() => {
-		if (!expanded || !settled || hover.blocked || forceExpanded || manualProtected || duration === null) return;
-		const timer = window.setTimeout(collapse, duration * 1000);
-		return () => window.clearTimeout(timer);
-	}, [
-		expanded,
-		settled,
-		hover.blocked,
-		forceExpanded,
-		manualProtected,
-		duration,
-		collapse,
-		focusedId,
-		request,
-		interaction,
-	]);
 
 	const onWheel = useWheelTabs(
 		mode === "expanded",
@@ -201,10 +163,6 @@ export function useIslandController(modules: IslandModule[]) {
 		collapse,
 		keepOpen: hover.keepOpen,
 		lockHover: hover.lockHover,
-		onExpansionStart,
-		onExpansionComplete,
-		onPanelInteraction,
-		onPanelPointerDown,
 		onWheel,
 		/** Browser-only hover handlers (Tauri uses the backend hit-test). */
 		domHover: isTauri ? {} : { onMouseEnter: () => hover.onPointer(true), onMouseLeave: () => hover.onPointer(false) },

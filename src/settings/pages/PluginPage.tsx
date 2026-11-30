@@ -34,7 +34,6 @@ import {
 } from "../../core/plugins/registry";
 import { diagnosePlugin, ExternalPluginConfigure } from "../../core/plugins/runtime";
 import type { PluginSettingField } from "../../core/plugins/types";
-import { ExpandedDuration } from "../components/ExpandedDuration";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { Toggle } from "../components/Toggle";
@@ -308,7 +307,6 @@ export function PluginPage({
 								<PlacementSelect moduleId={manifest.id} disabled={!plugin.enabled} />
 							</Row>
 						)}
-						{!isAppearancePlugin(manifest) && <ExpandedDuration moduleId={manifest.id} />}
 					</Card>
 
 					{/* Card 2: Parameters & Settings Form */}
