@@ -296,7 +296,7 @@ function NumberSettingRow({
 	useEffect(() => setDraft(String(value)), [value]);
 	const commit = () => {
 		const n = Number.parseFloat(draft);
-		if (!Number.isFinite(n) || n < def.min || n > def.max) {
+		if (!Number.isFinite(n) || n < def.min || (def.max !== undefined && n > def.max)) {
 			setDraft(String(value));
 			return;
 		}
@@ -329,7 +329,7 @@ function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>
 	useEffect(() => setDraft(String(value)), [value]);
 	const commit = (num?: number) => {
 		const n = num ?? Math.round(Number.parseFloat(draft));
-		if (Number.isFinite(n) && n >= def.min && n <= def.max) {
+		if (Number.isFinite(n) && n >= def.min && (def.max === undefined || n <= def.max)) {
 			setSetting(def, n);
 			setDraft(String(n));
 		} else {

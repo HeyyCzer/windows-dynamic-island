@@ -24,7 +24,7 @@ export interface SettingDef<T = boolean> {
 
 export interface NumberSettingDef extends SettingDef<number> {
 	min: number;
-	max: number;
+	max?: number;
 	step?: number;
 }
 
@@ -70,7 +70,7 @@ export function readSetting<T>(all: Values, def: SettingDef<T>): T {
 export function readNumberSetting(all: Values, def: NumberSettingDef): number {
 	const value = readSetting(all, def);
 	return typeof value === "number" && Number.isFinite(value)
-		? Math.min(def.max, Math.max(def.min, value))
+		? Math.min(def.max ?? Number.POSITIVE_INFINITY, Math.max(def.min, value))
 		: def.default;
 }
 
@@ -257,16 +257,14 @@ const legacyCollapsedSize = {
 		label: "settings.islandWidth.label",
 		description: "settings.islandWidth.desc",
 		default: 100,
-		min: 75,
-		max: 150,
+		min: 1,
 	} satisfies NumberSettingDef,
 	height: {
 		key: "island.heightPercent",
 		label: "settings.islandHeight.label",
 		description: "settings.islandHeight.desc",
 		default: 100,
-		min: 80,
-		max: 150,
+		min: 1,
 	} satisfies NumberSettingDef,
 };
 
