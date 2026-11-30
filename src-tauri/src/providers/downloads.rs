@@ -146,11 +146,10 @@ impl DownloadProvider {
                     (Some(current), Some(previous)) => u128::from(current.saturating_sub(previous)),
                     _ => elapsed.as_millis(),
                 };
-                row.speed = if interval == 0 {
-                    old.speed
-                } else {
-                    Some((u128::from(delta) * 1000 / interval).min(u128::from(u64::MAX)) as u64)
-                };
+                row.speed = (u128::from(delta) * 1000)
+                    .checked_div(interval)
+                    .map(|speed| speed.min(u128::from(u64::MAX)) as u64)
+                    .or(old.speed);
             }
             if !row.status.active()
                 && keep_history
