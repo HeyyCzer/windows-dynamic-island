@@ -22,6 +22,17 @@
     requiresHost: "Atualize o Island for Windows para uma versão compatível com o anel de status.",
     loading: "Lendo o status do sistema…",
   },
+  downloads: {
+    title: "Downloads",
+    bits: "Acompanhar Windows BITS",
+    speed: "Mostrar velocidade",
+    history: "Salvar histórico",
+    notifyStart: "Download iniciado",
+    notifyComplete: "Download concluído",
+    notifyFailed: "Falha no download",
+    autoExpand: "Expandir ao notificar",
+    compactAlerts: "Mostrar alertas compactos",
+  },
   settings: {
     subtitle: "Configurações",
     section: {

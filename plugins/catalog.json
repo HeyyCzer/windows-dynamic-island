@@ -1429,7 +1429,7 @@
     {
       "id": "com.island.uniscout",
       "name": "UniScout",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Browse public UK university courses, save a local watchlist, and open the official UniScout Offer Tracker.",
       "author": {
         "name": "Island Community"
@@ -1477,8 +1477,76 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.uniscout.island-plugin.json",
-      "sha256": "22e9d4ac8e54db09e6d682db608e934886ac6c93437277d38cb984344517251c",
-      "packageSize": 42360
+      "sha256": "41f73b69a07a34971408d060c9d12d68d9512b9f8339d49a6e727031e6aebc32",
+      "packageSize": 45563
+    },
+    {
+      "id": "com.island.live-sports",
+      "name": "Live Sports",
+      "version": "1.0.0",
+      "description": "Follow teams, leagues and matches using public schedules and scores from TheSportsDB.",
+      "author": {
+        "name": "Island Community"
+      },
+      "category": "tools",
+      "icon": "Activity",
+      "accentColor": "#7DD3FC",
+      "homepage": "https://www.thesportsdb.com",
+      "tags": [
+        "sports",
+        "scores",
+        "CSL"
+      ],
+      "settings": [
+        {
+          "key": "alerts",
+          "label": "Match alerts",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "expand",
+          "label": "Expand on match alerts",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "sound",
+          "label": "Play alert tone",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "quiet",
+          "label": "Do not disturb",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "rotate",
+          "label": "Rotate active matches",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "refreshMinutes",
+          "label": "Idle refresh interval (2–60 minutes)",
+          "type": "number",
+          "default": 5
+        }
+      ],
+      "expandedSize": {
+        "width": 575,
+        "height": 345
+      },
+      "sdkVersion": 1,
+      "permissions": [
+        "在灵动岛窗口执行代码",
+        "使用宿主提供的界面与系统接口"
+      ],
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
+      "sha256": "33ad76c23783f237b933a8c1ad97f55bc7cb12e6b278e5448452d35edbb31750",
+      "packageSize": 47715
     },
     {
       "id": "com.study.start",

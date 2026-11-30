@@ -1,25 +1,59 @@
 import { ExternalLinkIcon, GraduationCapIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input, Select } from "../../../components/ui/form";
-import { openExternal } from "../../bridge";
+import { command, openExternal } from "../../bridge";
+import { useIsland } from "../../island";
 import { type Course, clearUniScoutCache, courses, type School, schools, UNI_SCOUT } from "./uniscoutClient";
 
 type Choice = { id: string; name: string; university: string; year: number; url: string };
-const key = "island.uniscout.choices";
+type Search = { query: string; school: string; university?: string };
+const choicesKey = "island.uniscout.choices";
+const searchesKey = "island.uniscout.searches";
 const button =
 	"inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs hover:bg-white/15 disabled:opacity-50";
-function loadChoices(): Choice[] {
+function readList<T>(key: string, isItem: (item: unknown) => item is T, strict = false): T[] {
 	try {
 		const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-		return Array.isArray(saved)
-			? saved.filter((item) => typeof item?.id === "string" && typeof item.name === "string")
-			: [];
-	} catch {
+		return Array.isArray(saved) ? saved.filter(isItem) : [];
+	} catch (error) {
+		if (strict) throw error;
 		return [];
 	}
 }
 
+function isChoice(item: unknown): item is Choice {
+	return (
+		!!item &&
+		typeof item === "object" &&
+		"id" in item &&
+		typeof item.id === "string" &&
+		"name" in item &&
+		typeof item.name === "string"
+	);
+}
+
+function isSearch(item: unknown): item is Search {
+	return (
+		!!item &&
+		typeof item === "object" &&
+		"query" in item &&
+		typeof item.query === "string" &&
+		"school" in item &&
+		typeof item.school === "string" &&
+		/^(?:\d{1,16})?$/.test(item.school) &&
+		(!("university" in item) || typeof item.university === "string")
+	);
+}
+
+function sameSearch(a: Search, b: Search) {
+	return a.school === b.school && a.query.trim().toLowerCase() === b.query.trim().toLowerCase();
+}
+
 export function UniScoutWidget({ settings }: { settings: Record<string, unknown> }) {
+	const { keepOpen } = useIsland();
+	const searchInput = useRef<HTMLInputElement>(null);
+	const ownsKeyboard = useRef(false);
+	const focusRequest = useRef(0);
 	const year =
 		typeof settings.entryYear === "number" && settings.entryYear >= 2027 && settings.entryYear <= 2100
 			? Math.round(settings.entryYear)
@@ -27,7 +61,9 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 	const [tab, setTab] = useState(settings.defaultPage === "choices" ? "choices" : "search");
 	const [connected, setConnected] = useState(() => localStorage.getItem("island.uniscout.connected") === "true");
 	const [universities, setUniversities] = useState<School[]>([]);
-	const [choices, setChoices] = useState(loadChoices);
+	const [choices, setChoices] = useState(() => readList(choicesKey, isChoice));
+	const [savedSearches, setSavedSearches] = useState(() => readList(searchesKey, isSearch));
+	const [saveError, setSaveError] = useState("");
 	const [query, setQuery] = useState("");
 	const [school, setSchool] = useState("");
 	const [rows, setRows] = useState<Course[]>([]);
@@ -37,12 +73,42 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 	const [error, setError] = useState("");
 	const [lastSync, setLastSync] = useState(() => Number(localStorage.getItem("island.uniscout.lastSync") ?? 0));
 	const generation = useRef(0);
+	useEffect(() => {
+		const refresh = (event: StorageEvent) => {
+			if (event.key === choicesKey) setChoices(readList(choicesKey, isChoice));
+			if (event.key === searchesKey) setSavedSearches(readList(searchesKey, isSearch));
+		};
+		window.addEventListener("storage", refresh);
+		return () => window.removeEventListener("storage", refresh);
+	}, []);
 	useEffect(
 		() => () => {
 			generation.current += 1;
 		},
 		[],
 	);
+	useEffect(
+		() => () => {
+			keepOpen(false, "uniscout-search");
+			if (ownsKeyboard.current && document.hasFocus()) void command("restore_focus").catch(() => {});
+			ownsKeyboard.current = false;
+		},
+		[keepOpen],
+	);
+
+	const focusSearch = (input: HTMLInputElement) => {
+		const request = ++focusRequest.current;
+		keepOpen(true, "uniscout-search");
+		ownsKeyboard.current = true;
+		void command("focus_island")
+			.then(() => {
+				if (searchInput.current === input && focusRequest.current === request && document.activeElement !== input)
+					input.focus();
+			})
+			.catch((err: unknown) => {
+				if (searchInput.current === input && focusRequest.current === request) setError(String(err));
+			});
+	};
 
 	const synced = () => {
 		const now = Date.now();
@@ -68,7 +134,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 		}
 	};
 
-	const search = async (more = false) => {
+	const search = async (more = false, criteria = { query: query.trim(), school }) => {
 		if (busy) return;
 		const current = ++generation.current;
 		setBusy(true);
@@ -79,7 +145,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 			setOffset(0);
 		}
 		try {
-			const result = await courses(query.trim(), school, more ? offset : 0);
+			const result = await courses(criteria.query, criteria.school, more ? offset : 0);
 			if (current !== generation.current) return;
 			setRows((previous) => (more ? [...previous, ...result.courses] : result.courses));
 			setTotal(result.total);
@@ -91,18 +157,40 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 			if (current === generation.current) setBusy(false);
 		}
 	};
-	const save = (next: Choice[]) => {
-		localStorage.setItem(key, JSON.stringify(next));
-		setChoices(next);
+	const persist = <T,>(
+		key: string,
+		isItem: (item: unknown) => item is T,
+		update: (previous: T[]) => T[],
+		apply: (next: T[]) => void,
+	) => {
+		try {
+			const next = update(readList(key, isItem, true));
+			localStorage.setItem(key, JSON.stringify(next));
+			apply(next);
+			setSaveError("");
+		} catch {
+			setSaveError("UniScout could not save your changes on this device. Please try again.");
+		}
 	};
 	const add = (name: string, university: string, id: string, path: string) => {
 		const choice = { id: `${year}:${id}`, name, university, year, url: UNI_SCOUT + path };
-		if (!choices.some((entry) => entry.id === choice.id)) save([...choices, choice]);
+		persist(
+			choicesKey,
+			isChoice,
+			(previous) => (previous.some((entry) => entry.id === choice.id) ? previous : [...previous, choice]),
+			setChoices,
+		);
 	};
 	const selected = universities.find((entry) => entry.id === school);
+	const searchCriteria = {
+		query: query.trim(),
+		school,
+		university: selected?.name ?? savedSearches.find((entry) => entry.school === school)?.university,
+	};
+	const searchSaved = savedSearches.some((entry) => sameSearch(entry, searchCriteria));
 
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2.5 text-text">
+		<section data-no-drag className="flex h-full min-h-0 flex-col gap-2.5 text-text">
 			<header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
 				<div className="flex items-center gap-2 text-sm font-semibold">
 					<GraduationCapIcon size={18} className="text-sky-400" /> UniScout
@@ -163,12 +251,19 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 					}}
 				>
 					<Input
+						ref={searchInput}
 						className="min-w-36 flex-1"
 						aria-label="Course search"
 						maxLength={120}
 						placeholder="Course title or subject"
 						value={query}
-						disabled={busy}
+						readOnly={busy}
+						onPointerDown={(e) => focusSearch(e.currentTarget)}
+						onFocus={() => keepOpen(true, "uniscout-search")}
+						onBlur={() => {
+							focusRequest.current += 1;
+							keepOpen(false, "uniscout-search");
+						}}
 						onChange={(e) => {
 							setQuery(e.target.value);
 							setRows([]);
@@ -188,6 +283,11 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 						}}
 					>
 						<option value="">All universities</option>
+						{school && !selected && (
+							<option value={school}>
+								{savedSearches.find((entry) => entry.school === school)?.university ?? school}
+							</option>
+						)}
 						{universities.map((entry) => (
 							<option key={entry.id} value={entry.id}>
 								{entry.name}
@@ -196,6 +296,24 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 					</Select>
 					<button type="submit" className={button} disabled={busy}>
 						<SearchIcon size={14} /> Search
+					</button>
+					<button
+						type="button"
+						className={button}
+						disabled={(!query.trim() && !school) || searchSaved}
+						onClick={() =>
+							persist(
+								searchesKey,
+								isSearch,
+								(previous) =>
+									previous.some((entry) => sameSearch(entry, searchCriteria))
+										? previous
+										: [...previous, searchCriteria],
+								setSavedSearches,
+							)
+						}
+					>
+						{searchSaved ? "Search saved" : "Save search"}
 					</button>
 					{selected && (
 						<button
@@ -213,12 +331,17 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 					{error}
 				</p>
 			)}
+			{saveError && (
+				<p role="alert" className="text-xs text-red-400">
+					{saveError}
+				</p>
+			)}
 			{busy && (
 				<p role="status" className="text-xs text-text-dim">
 					Loading UniScout data…
 				</p>
 			)}
-			<div data-no-drag className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain pr-1">
+			<div data-scroll className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain pr-1">
 				{tab === "search" &&
 					(connected ? (
 						rows.map((course) => (
@@ -236,6 +359,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 										type="button"
 										className={button}
 										aria-label="Follow course"
+										aria-pressed={choices.some((entry) => entry.id === `${year}:${course.id}`)}
 										onClick={() =>
 											add(
 												course.display_title,
@@ -245,7 +369,14 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 											)
 										}
 									>
-										<StarIcon size={14} />
+										<StarIcon
+											size={14}
+											className={
+												choices.some((entry) => entry.id === `${year}:${course.id}`)
+													? "fill-current text-sky-400"
+													: undefined
+											}
+										/>
 									</button>
 									<button
 										type="button"
@@ -269,6 +400,47 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 						Load more · {total} results
 					</button>
 				)}
+				{tab === "choices" && savedSearches.length > 0 && (
+					<section aria-label="Saved searches" className="space-y-1.5">
+						<h3 className="text-xs font-semibold text-text-dim">Saved searches</h3>
+						{savedSearches.map((entry) => (
+							<div
+								key={JSON.stringify([entry.query, entry.school])}
+								className="flex items-center justify-between gap-2 rounded-lg bg-white/5 p-2"
+							>
+								<button
+									type="button"
+									className={button}
+									disabled={!connected || busy}
+									onClick={() => {
+										setQuery(entry.query);
+										setSchool(entry.school);
+										setTab("search");
+										void search(false, entry);
+									}}
+								>
+									<SearchIcon size={14} />
+									{[entry.query, entry.university || entry.school].filter(Boolean).join(" · ")}
+								</button>
+								<button
+									type="button"
+									className={button}
+									aria-label="Remove saved search"
+									onClick={() =>
+										persist(
+											searchesKey,
+											isSearch,
+											(previous) => previous.filter((item) => !sameSearch(item, entry)),
+											setSavedSearches,
+										)
+									}
+								>
+									<Trash2Icon size={14} />
+								</button>
+							</div>
+						))}
+					</section>
+				)}
 				{tab === "choices" &&
 					(choices.length ? (
 						choices.map((entry) => (
@@ -286,15 +458,22 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 									type="button"
 									className={button}
 									aria-label="Remove choice"
-									onClick={() => save(choices.filter((item) => item.id !== entry.id))}
+									onClick={() =>
+										persist(
+											choicesKey,
+											isChoice,
+											(previous) => previous.filter((item) => item.id !== entry.id),
+											setChoices,
+										)
+									}
 								>
 									<Trash2Icon size={14} />
 								</button>
 							</div>
 						))
-					) : (
+					) : savedSearches.length === 0 ? (
 						<p className="text-xs text-text-dim">Follow a course or university from Search.</p>
-					))}
+					) : null)}
 				{tab === "tracker" && (
 					<div className="space-y-2 text-xs text-text-dim">
 						<p>

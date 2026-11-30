@@ -55,6 +55,7 @@ jobs:
           bun run plugins:build --only=com.island.pomodoro
           bun run plugins:build --only=com.island.festive-island
           bun run plugins:build --only=com.island.uniscout
+          bun run plugins:build --only=com.island.live-sports
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
@@ -173,4 +174,4 @@ jobs:
       - name: Publish marketplace packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/catalog.json --clobber
+        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/dist/com.island.live-sports.island-plugin.json plugins/catalog.json --clobber

@@ -27,6 +27,17 @@
     requiresHost: "Update Island for Windows to a version that supports Status Ring.",
     loading: "Reading system status…",
   },
+  downloads: {
+    title: "Download Tracker",
+    bits: "Track Windows BITS",
+    speed: "Show download speed",
+    history: "Save download history",
+    notifyStart: "Download started",
+    notifyComplete: "Download completed",
+    notifyFailed: "Download failed",
+    autoExpand: "Expand on download alerts",
+    compactAlerts: "Show compact download alerts",
+  },
   settings: {
     subtitle: "Settings",
     // Sidebar groups

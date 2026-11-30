@@ -104,6 +104,7 @@ const sdkPlugin: BunPlugin = {
 	},
 };
 const entries: Record<string, string> = {
+	"com.island.live-sports": "LiveSportsWidget",
 	"com.island.uniscout": "UniScoutWidget",
 	"com.island.status-ring": "StatusRingWidget",
 	"com.island.smooth-tabs": "SmoothTabsWidget",
@@ -155,6 +156,8 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	};
 	const diagnose = diagnosticNames[source.id];
 	let background = "";
+	if (source.id === "com.island.live-sports")
+		background = "import {SportsBackground as Background} from '../../src/core/plugins/widgets/LiveSportsWidget';";
 	if (source.id === "com.island.vpn")
 		background = `import {useVpnMonitor} from '../../src/core/plugins/useVpn';import {useT} from '../../src/core/i18n';function Background({settings}){const value=useVpnMonitor(settings);const t=useT();const left=value.snapshot?.proxies[value.group]?.now||'VPN';const right=t(value.busy?'marketplace.widgets.vpn.testing':value.error?'marketplace.widgets.vpn.statusError':'marketplace.widgets.vpn.statusMonitoring');React.useEffect(()=>{sdk.setPluginActivity('${source.id}',{left,right});},[left,right]);return null;}`;
 	if (source.id === "com.island.pomodoro")

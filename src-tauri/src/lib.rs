@@ -2,11 +2,13 @@ mod autostart;
 mod blur;
 mod capture_privacy;
 mod display;
+pub mod download_bridge;
 mod file_drop;
 mod hub;
 mod i18n;
 mod navopath;
 mod uniscout;
+mod sports;
 mod pip;
 mod portable;
 mod plugins;
@@ -100,6 +102,8 @@ pub fn run() {
             status_ring::status_ring_taskbar,
             status_ring::status_ring_open_island,
             providers::provider_action,
+            download_bridge::download_connections,
+            download_bridge::configure_download_connection,
             window::set_hit_rects,
             window::set_dragging,
             window::is_fullscreen_active,
@@ -119,6 +123,7 @@ pub fn run() {
             blur::set_blur_rect,
             navopath::navopath_mcp_request,
             uniscout::uniscout_courses,
+            sports::sports_data,
             vpn::vpn_request,
             capture_privacy::capture_privacy,
             plugins::plugin_catalog,

@@ -2,9 +2,30 @@ import type { PluginManifest } from "../src/core/plugins/types";
 
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
+		id: "com.island.live-sports",
+		name: "Live Sports",
+		version: "1.0.0",
+		description: "Follow teams, leagues and matches using public schedules and scores from TheSportsDB.",
+		author: { name: "Island Community" },
+		category: "tools",
+		icon: "Activity",
+		accentColor: "#7DD3FC",
+		homepage: "https://www.thesportsdb.com",
+		tags: ["sports", "scores", "CSL"],
+		settings: [
+			{ key: "alerts", label: "Match alerts", type: "boolean", default: true },
+			{ key: "expand", label: "Expand on match alerts", type: "boolean", default: true },
+			{ key: "sound", label: "Play alert tone", type: "boolean", default: false },
+			{ key: "quiet", label: "Do not disturb", type: "boolean", default: false },
+			{ key: "rotate", label: "Rotate active matches", type: "boolean", default: true },
+			{ key: "refreshMinutes", label: "Idle refresh interval (2–60 minutes)", type: "number", default: 5 },
+		],
+		expandedSize: { width: 575, height: 345 },
+	},
+	{
 		id: "com.island.uniscout",
 		name: "UniScout",
-		version: "1.0.0",
+		version: "1.0.1",
 		description: "Browse public UK university courses, save a local watchlist, and open the official UniScout Offer Tracker.",
 		author: { name: "Island Community" },
 		category: "productivity",
