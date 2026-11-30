@@ -2,6 +2,7 @@ import { ExternalLinkIcon, GraduationCapIcon, SearchIcon, StarIcon, Trash2Icon }
 import { useEffect, useRef, useState } from "react";
 import { Input, Select } from "../../../components/ui/form";
 import { command, openExternal } from "../../bridge";
+import { useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { type Course, clearUniScoutCache, courses, type School, schools, UNI_SCOUT } from "./uniscoutClient";
 
@@ -50,6 +51,7 @@ function sameSearch(a: Search, b: Search) {
 }
 
 export function UniScoutWidget({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
 	const { keepOpen } = useIsland();
 	const searchInput = useRef<HTMLInputElement>(null);
 	const ownsKeyboard = useRef(false);
@@ -200,13 +202,15 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 				<div className="flex items-center gap-2 text-sm font-semibold">
 					<GraduationCapIcon size={18} className="text-sky-400" /> UniScout
 					<span className="text-xs font-normal text-text-dim">
-						{connected ? "Public course access" : "Disconnected"}
+						{connected ? t("pluginQuality.copy.publicCourseAccess") : t("pluginQuality.copy.disconnected")}
 					</span>
 				</div>
 				{connected ? (
 					<div className="flex flex-wrap gap-1">
 						<button type="button" className={button} disabled={busy} onClick={() => void connect()}>
-							{universities.length ? "Refresh universities" : "Load universities"}
+							{universities.length
+								? t("pluginQuality.copy.refreshUniversities")
+								: t("pluginQuality.copy.loadUniversities")}
 						</button>
 						<button
 							type="button"
@@ -227,20 +231,20 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 								localStorage.removeItem("island.uniscout.lastSync");
 							}}
 						>
-							Disconnect
+							{t("pluginQuality.copy.disconnect")}
 						</button>
 					</div>
 				) : (
 					<button type="button" className={button} disabled={busy} onClick={() => void connect()}>
-						Connect to UniScout
+						{t("pluginQuality.copy.connectToUniScout")}
 					</button>
 				)}
 			</header>
 			<nav className="flex flex-wrap items-center gap-1" aria-label="UniScout">
 				{[
-					["search", "Search"],
-					["choices", "My Choices"],
-					["tracker", "Offer Tracker"],
+					["search", t("pluginQuality.copy.search")],
+					["choices", t("pluginQuality.copy.myChoices")],
+					["tracker", t("pluginQuality.copy.offerTracker")],
 				].map(([id, label]) => (
 					<button key={id} type="button" aria-pressed={tab === id} className={button} onClick={() => setTab(id)}>
 						{label}
@@ -258,9 +262,9 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 					<Input
 						ref={searchInput}
 						className="min-w-36 flex-1"
-						aria-label="Course search"
+						aria-label={t("pluginQuality.copy.courseSearch")}
 						maxLength={120}
-						placeholder="Course title or subject"
+						placeholder={t("pluginQuality.copy.courseTitleOrSubject")}
 						value={query}
 						onPointerDown={(e) => focusSearch(e.currentTarget)}
 						onFocus={() => keepOpen(true, "uniscout-search")}
@@ -282,7 +286,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 						}}
 					/>
 					<Select
-						aria-label="University"
+						aria-label={t("pluginQuality.copy.university")}
 						value={school}
 						disabled={busy}
 						onChange={(e) => {
@@ -292,7 +296,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 							setOffset(0);
 						}}
 					>
-						<option value="">All universities</option>
+						<option value="">{t("pluginQuality.copy.allUniversities")}</option>
 						{school && !selected && (
 							<option value={school}>
 								{savedSearches.find((entry) => entry.school === school)?.university ?? school}
@@ -305,7 +309,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 						))}
 					</Select>
 					<button type="submit" className={button} disabled={busy}>
-						<SearchIcon size={14} /> Search
+						<SearchIcon size={14} /> {t("pluginQuality.copy.search")}
 					</button>
 					<button
 						type="button"
@@ -323,7 +327,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 							)
 						}
 					>
-						{searchSaved ? "Search saved" : "Save search"}
+						{searchSaved ? t("pluginQuality.copy.searchSaved") : t("pluginQuality.copy.saveSearch")}
 					</button>
 					{selected && (
 						<button
@@ -331,24 +335,24 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 							className={button}
 							onClick={() => add(selected.name, selected.name, `school:${selected.id}`, "/universities")}
 						>
-							Follow university
+							{t("pluginQuality.copy.followUniversity")}
 						</button>
 					)}
 				</form>
 			)}
 			{error && (
 				<p role="alert" className="text-xs text-red-400">
-					{error}
+					{t("pluginQuality.uniscoutError")}
 				</p>
 			)}
 			{saveError && (
 				<p role="alert" className="text-xs text-red-400">
-					{saveError}
+					{t("pluginQuality.settingsFailed")}
 				</p>
 			)}
 			{busy && (
 				<p role="status" className="text-xs text-text-dim">
-					Loading UniScout data…
+					{t("pluginQuality.copy.loadingUniScoutData")}
 				</p>
 			)}
 			<div data-scroll className="min-h-0 flex-1 space-y-2 overflow-auto overscroll-contain pr-1">
@@ -368,7 +372,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 									<button
 										type="button"
 										className={button}
-										aria-label="Follow course"
+										aria-label={t("pluginQuality.copy.followCourse")}
 										aria-pressed={choices.some((entry) => entry.id === `${year}:${course.id}`)}
 										onClick={() =>
 											add(
@@ -391,7 +395,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 									<button
 										type="button"
 										className={button}
-										aria-label="View course on UniScout"
+										aria-label={t("pluginQuality.copy.viewCourseOnUniScout")}
 										onClick={() => void openExternal(`${UNI_SCOUT}/course/${encodeURIComponent(course.id)}`)}
 									>
 										<ExternalLinkIcon size={14} />
@@ -400,19 +404,21 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 							</div>
 						))
 					) : (
-						<p className="text-xs text-text-dim">Connect to search public courses without an account.</p>
+						<p className="text-xs text-text-dim">
+							{t("pluginQuality.copy.connectToSearchPublicCoursesWithoutAnAccount")}
+						</p>
 					))}
 				{tab === "search" && offset > 0 && rows.length === 0 && (
-					<p className="text-xs text-text-dim">No courses found.</p>
+					<p className="text-xs text-text-dim">{t("pluginQuality.copy.noCoursesFound")}</p>
 				)}
 				{tab === "search" && offset < total && (
 					<button type="button" className={button} disabled={busy} onClick={() => void search(true)}>
-						Load more · {total} results
+						{t("pluginQuality.copy.loadMoreTotalResults", { total })}
 					</button>
 				)}
 				{tab === "choices" && savedSearches.length > 0 && (
-					<section aria-label="Saved searches" className="space-y-1.5">
-						<h3 className="text-xs font-semibold text-text-dim">Saved searches</h3>
+					<section aria-label={t("pluginQuality.copy.savedSearches")} className="space-y-1.5">
+						<h3 className="text-xs font-semibold text-text-dim">{t("pluginQuality.copy.savedSearches")}</h3>
 						{savedSearches.map((entry) => (
 							<div
 								key={JSON.stringify([entry.query, entry.school])}
@@ -435,7 +441,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 								<button
 									type="button"
 									className={button}
-									aria-label="Remove saved search"
+									aria-label={t("pluginQuality.copy.removeSavedSearch")}
 									onClick={() =>
 										persist(
 											searchesKey,
@@ -462,12 +468,12 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 										if (entry.url?.startsWith(`${UNI_SCOUT}/`)) void openExternal(entry.url);
 									}}
 								>
-									{entry.name} · {entry.year} Entry
+									{entry.name} · {t("pluginQuality.copy.yearEntry", { year: entry.year })}
 								</button>
 								<button
 									type="button"
 									className={button}
-									aria-label="Remove choice"
+									aria-label={t("pluginQuality.copy.removeChoice")}
 									onClick={() =>
 										persist(
 											choicesKey,
@@ -482,23 +488,26 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 							</div>
 						))
 					) : savedSearches.length === 0 ? (
-						<p className="text-xs text-text-dim">Follow a course or university from Search.</p>
+						<p className="text-xs text-text-dim">{t("pluginQuality.copy.followACourseOrUniversityFromSearch")}</p>
 					) : null)}
 				{tab === "tracker" && (
 					<div className="space-y-2 text-xs text-text-dim">
 						<p>
-							Sign in on UniScout to view community decisions and set up Offer Alerts. Alerts are sent at most once
-							every four hours.
+							{t(
+								"pluginQuality.copy.signInOnUniScoutToViewCommunityDecisionsAndSetUpOfferAlertsAlertsAreSentAtMostOnceEveryFourHours",
+							)}
 						</p>
-						<p>Entries are shared by applicants and cannot predict your own application outcome.</p>
+						<p>{t("pluginQuality.copy.entriesAreSharedByApplicantsAndCannotPredictYourOwnApplicationOutcome")}</p>
 						<button type="button" className={button} onClick={() => void openExternal(`${UNI_SCOUT}/offer-tracker`)}>
-							<ExternalLinkIcon size={14} /> Open Offer Tracker
+							<ExternalLinkIcon size={14} /> {t("pluginQuality.copy.openOfferTracker")}
 						</button>
 					</div>
 				)}
 			</div>
 			{lastSync > 0 && (
-				<p className="text-[11px] text-text-dim">Last course lookup · {new Date(lastSync).toLocaleString()}</p>
+				<p className="text-[11px] text-text-dim">
+					{t("pluginQuality.copy.lastCourseLookupTime", { time: new Date(lastSync).toLocaleString() })}
+				</p>
 			)}
 		</section>
 	);

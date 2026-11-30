@@ -24,6 +24,8 @@ import { useIsland } from "../../../core/island";
 import { moduleShortcutFocus } from "../../../core/shortcuts";
 import { type EverythingItem, formatEverythingDate, formatFileSize, queryEverything } from "../everythingClient";
 
+import { splitEverythingMatches } from "./everythingHighlight";
+
 type FilterType = "all" | "doc" | "pic" | "media" | "zip" | "app" | "folder";
 
 const FILTERS = [
@@ -95,30 +97,16 @@ function getFileIcon(name: string, type: "file" | "folder") {
 }
 
 function highlightMatch(text: string, query: string) {
-	const trimmed = query.trim();
-	if (!trimmed) return text;
-	const tokens = trimmed
-		.split(/\s+/)
-		.map((t) => t.replace(/^(ext|path|case|wholeword):[^\s]*/i, ""))
-		.filter(Boolean);
-	if (!tokens.length) return text;
-
-	try {
-		const pattern = new RegExp(`(${tokens.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
-		const parts = text.split(pattern);
-		return parts.map((part, i) =>
-			pattern.test(part) ? (
-				// biome-ignore lint/suspicious/noArrayIndexKey: pure presentational split
-				<span key={i} className="text-amber-300 font-bold bg-amber-400/20 rounded-xs px-0.5">
-					{part}
-				</span>
-			) : (
-				part
-			),
-		);
-	} catch {
-		return text;
-	}
+	return splitEverythingMatches(text, query).map((part, index) =>
+		index % 2 === 1 ? (
+			// biome-ignore lint/suspicious/noArrayIndexKey: pure presentational split
+			<span key={index} className="text-amber-300 font-bold bg-amber-400/20 rounded-xs px-0.5">
+				{part}
+			</span>
+		) : (
+			part
+		),
+	);
 }
 
 export function EverythingWidget({ settings }: { settings: Record<string, unknown> }) {
@@ -137,6 +125,7 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 
 	const port = Number(settings.httpPort || 8080);
 	const [query, setQuery] = useState("");
+	const [composing, setComposing] = useState(false);
 	const [activeFilter, setActiveFilter] = useState<FilterType>("all");
 	const [items, setItems] = useState<EverythingItem[]>([]);
 	const [totalResults, setTotalResults] = useState(0);
@@ -164,19 +153,23 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 	}, [activeFilter, query]);
 
 	useEffect(() => {
+		if (composing) return;
 		let active = true;
 		const effectiveQuery = buildSearchQuery();
-		queryEverything(effectiveQuery, port, 18, sortKey, sortAscending).then((res) => {
-			if (!active) return;
-			setIsConnected(res.ok);
-			setItems(res.items);
-			setTotalResults(res.total);
-			setSelectedIndex(0);
-		});
+		const timeout = window.setTimeout(() => {
+			void queryEverything(effectiveQuery, port, 18, sortKey, sortAscending).then((res) => {
+				if (!active) return;
+				setIsConnected(res.ok);
+				setItems(res.items);
+				setTotalResults(res.total);
+				setSelectedIndex(0);
+			});
+		}, 150);
 		return () => {
 			active = false;
+			window.clearTimeout(timeout);
 		};
-	}, [buildSearchQuery, port, sortKey, sortAscending]);
+	}, [buildSearchQuery, composing, port, sortKey, sortAscending]);
 
 	const getItemFullPath = (item: EverythingItem): string => {
 		if (!item.path) return item.name;
@@ -209,6 +202,10 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+		if (e.nativeEvent.isComposing || e.keyCode === 229) {
+			e.stopPropagation();
+			return;
+		}
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
 			e.stopPropagation();
@@ -279,6 +276,11 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 						ref={inputRef}
 						type="text"
 						value={query}
+						onCompositionStart={() => setComposing(true)}
+						onCompositionEnd={(event) => {
+							setQuery(event.currentTarget.value);
+							setComposing(false);
+						}}
 						onChange={(e) => setQuery(e.target.value)}
 						onFocus={() => island.keepOpen(true, "everything")}
 						onBlur={() => island.keepOpen(false, "everything")}
@@ -286,7 +288,13 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 							island.keepOpen(true, "everything");
 							command("focus_island");
 						}}
-						onKeyDown={handleKeyDown}
+						onKeyDown={(event) => {
+							if (composing) {
+								event.stopPropagation();
+								return;
+							}
+							handleKeyDown(event);
+						}}
 						placeholder={t("marketplace.widgets.everything.placeholder")}
 						className="min-w-0 flex-1 bg-transparent text-xs text-text placeholder:text-text-faint focus:outline-none"
 					/>

@@ -1,6 +1,8 @@
-import { emit, listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import { command, isTauri } from "../bridge";
+import { languageSetting, resolveLocale, translator } from "../i18n";
+import { getSetting } from "../settings";
 
 export type PomodoroMode = "work" | "break" | "longBreak";
 export interface PomodoroHistoryEntry {
@@ -55,7 +57,7 @@ const DEFAULT_POMODORO: PomodoroStoreState = {
 	history: [],
 };
 const STORAGE_KEY = "island_pomodoro_state";
-let pendingCatchupNotice = false;
+let revision = 0;
 let pomodoroState = loadPomodoro();
 const pomodoroListeners = new Set<() => void>();
 
@@ -84,38 +86,39 @@ function loadPomodoro(): PomodoroStoreState {
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) {
-			const saved = normalizePomodoro(JSON.parse(raw) as Partial<PomodoroStoreState>);
-			if (saved.isRunning && saved.targetEndTime) {
-				const remaining = Math.max(0, Math.ceil((saved.targetEndTime - Date.now()) / 1000));
-				if (remaining > 0) return { ...saved, timeLeft: remaining };
-				pendingCatchupNotice = true;
-				return advanceStage(saved, saved.autoStartNext, saved.targetEndTime);
-			}
-			return saved;
+			const saved = JSON.parse(raw);
+			revision = Number(saved.revision) || 0;
+			return normalizePomodoro(saved);
 		}
 	} catch {
 		/* initialize a clean session */
 	}
 	return DEFAULT_POMODORO;
 }
+let lastObserved: number | undefined;
 function savePomodoro() {
+	revision = Math.max(Date.now(), revision + 1);
+	const value = { ...pomodoroState, revision };
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(pomodoroState));
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
 	} catch {
 		/* keep current session in memory */
 	}
 	for (const cb of pomodoroListeners) cb();
 	if (isTauri) {
-		void emit("pomodoro://update", pomodoroState);
-		void command("set_setting", { key: "pomodoro.state", value: pomodoroState });
+		void command("set_setting", { key: "pomodoro.state", value }).catch(() => {});
 	}
 }
 let pomodoroAudio: AudioContext | null = null;
 function announceStage(mode: PomodoroMode, preferences = pomodoroState) {
-	const noticeKey = `island_pomodoro_notice_${preferences.stageKey}`;
+	const noticeKey = "island_pomodoro_last_notice";
 	try {
-		if (localStorage.getItem(noticeKey)) return;
-		localStorage.setItem(noticeKey, "1");
+		if (
+			localStorage.getItem(noticeKey) === preferences.stageKey ||
+			localStorage.getItem(`island_pomodoro_notice_${preferences.stageKey}`)
+		)
+			return;
+		localStorage.setItem(noticeKey, preferences.stageKey);
 	} catch {
 		/* in-memory guard below still protects this window */
 	}
@@ -153,29 +156,44 @@ function announceStage(mode: PomodoroMode, preferences = pomodoroState) {
 			/* notification can still be shown */
 		}
 	if (preferences.notificationEnabled && typeof Notification !== "undefined" && Notification.permission === "granted") {
-		const title = mode === "work" ? "专注时间" : mode === "longBreak" ? "长休息时间" : "短休息时间";
-		new Notification(title, {
-			body: mode === "work" ? "休息结束，可以开始下一轮专注。" : "专注阶段完成，记得休息一下。",
-		});
+		const t = translator(resolveLocale(getSetting?.(languageSetting) ?? languageSetting.default));
+		const title = t(
+			mode === "work"
+				? "pluginQuality.focus"
+				: mode === "longBreak"
+					? "pluginQuality.longBreak"
+					: "pluginQuality.shortBreak",
+		);
+		try {
+			new Notification(title, {
+				body: t(mode === "work" ? "pluginQuality.breakFinished" : "pluginQuality.focusFinished"),
+				tag: noticeKey,
+			});
+		} catch {
+			/* A notification failure does not undo the stage transition. */
+		}
 	}
 }
 function advanceStage(
 	source: PomodoroStoreState,
 	autoStart = source.autoStartNext,
 	now = Date.now(),
+	countRound = true,
 ): PomodoroStoreState {
 	let mode: PomodoroMode,
 		completedRounds = source.completedRounds,
 		history = source.history;
 	if (source.mode === "work") {
-		completedRounds += 1;
-		mode = completedRounds % source.longBreakEvery === 0 ? "longBreak" : "break";
+		if (countRound) completedRounds += 1;
+		mode = countRound && completedRounds % source.longBreakEvery === 0 ? "longBreak" : "break";
 		const elapsed =
 			source.focusAccumulatedSeconds +
 			(source.focusStartedAt ? Math.max(0, Math.floor((now - source.focusStartedAt) / 1000)) : 0);
 		const durationSeconds = Math.min(source.workDuration * 60, elapsed);
 		const startedAt = now - durationSeconds * 1000;
-		history = [...history, { startedAt, durationSeconds, task: source.task, rounds: completedRounds }].slice(-500);
+		if (durationSeconds > 0) {
+			history = [...history, { startedAt, durationSeconds, task: source.task, rounds: completedRounds }].slice(-500);
+		}
 	} else mode = "work";
 	const timeLeft = durationFor({ ...source, completedRounds }, mode);
 	return {
@@ -193,72 +211,80 @@ function advanceStage(
 	};
 }
 
+function acceptPomodoro(value: unknown) {
+	if (!value || typeof value !== "object") return;
+	const saved = value as Partial<PomodoroStoreState> & { revision?: number };
+	if ((saved.revision ?? 0) <= revision && revision) return;
+	revision = saved.revision ?? 0;
+	pomodoroState = normalizePomodoro(saved);
+	for (const listener of pomodoroListeners) listener();
+}
+let owners = 0;
+let stopBackground: (() => void) | undefined;
 export function startPomodoroBackground() {
-	let active = true;
-	const unlisteners: (() => void)[] = [];
-	if (pendingCatchupNotice) {
-		pendingCatchupNotice = false;
-		savePomodoro();
-		announceStage(pomodoroState.mode);
-	}
-	const timer = window.setInterval(() => {
-		if (!pomodoroState.isRunning || !pomodoroState.targetEndTime) return;
-		const remaining = Math.max(0, Math.ceil((pomodoroState.targetEndTime - Date.now()) / 1000));
-		if (remaining <= 0) {
-			const previousMode = pomodoroState.mode;
-			pomodoroState = advanceStage(pomodoroState, pomodoroState.autoStartNext, pomodoroState.targetEndTime);
-			savePomodoro();
-			announceStage(previousMode === "work" ? pomodoroState.mode : "work");
-		} else if (remaining !== pomodoroState.timeLeft) {
-			pomodoroState = { ...pomodoroState, timeLeft: remaining };
-			savePomodoro();
-		}
-	}, 500);
-	const onStorage = (event: StorageEvent) => {
-		if (event.key === STORAGE_KEY && event.newValue)
-			try {
-				pomodoroState = normalizePomodoro(JSON.parse(event.newValue));
-				for (const cb of pomodoroListeners) cb();
-			} catch {
-				/* ignore malformed updates */
-			}
-	};
-	window.addEventListener("storage", onStorage);
-	if (isTauri) {
-		void listen<Partial<PomodoroStoreState>>("pomodoro://update", (event) => {
-			if (active && event.payload) {
-				pomodoroState = normalizePomodoro(event.payload);
-				for (const cb of pomodoroListeners) cb();
-			}
-		}).then((stop) => {
-			if (active) unlisteners.push(stop);
-			else stop();
-		});
-		void listen<Record<string, unknown>>("settings://changed", (event) => {
-			const value = event.payload?.["pomodoro.state"];
-			if (active && value && typeof value === "object") {
-				pomodoroState = normalizePomodoro(value as Partial<PomodoroStoreState>);
-				for (const cb of pomodoroListeners) cb();
-			}
-		}).then((stop) => {
-			if (active) unlisteners.push(stop);
-			else stop();
-		});
-		void command<Record<string, unknown>>("get_settings")
-			.then((settings) => {
-				const value = settings?.["pomodoro.state"];
-				if (active && value && typeof value === "object") {
-					pomodoroState = normalizePomodoro(value as Partial<PomodoroStoreState>);
-					for (const cb of pomodoroListeners) cb();
+	if (++owners === 1) {
+		let active = true;
+		let ready = !isTauri;
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === STORAGE_KEY && event.newValue) {
+				try {
+					acceptPomodoro(JSON.parse(event.newValue));
+				} catch {
+					/* ignore invalid snapshots */
 				}
-			})
-			.catch(() => {});
+			}
+		};
+		window.addEventListener("storage", onStorage);
+		const tick = () => {
+			if (!ready || !pomodoroState.isRunning || !pomodoroState.targetEndTime) return;
+			const now = Date.now();
+			const remaining = Math.max(0, Math.ceil((pomodoroState.targetEndTime - now) / 1000));
+			if (!remaining) {
+				const completedAt = pomodoroState.targetEndTime;
+				pomodoroState = advanceStage(pomodoroState, pomodoroState.autoStartNext, completedAt);
+				if (pomodoroState.targetEndTime !== null && completedAt < now - 1000) {
+					const restDuration = durationFor(pomodoroState);
+					pomodoroState = {
+						...pomodoroState,
+						targetEndTime: now + restDuration * 1000,
+						focusStartedAt: pomodoroState.mode === "work" ? now : null,
+					};
+				}
+				savePomodoro();
+				announceStage(pomodoroState.mode);
+			} else if (remaining !== lastObserved) {
+				lastObserved = remaining;
+				for (const listener of pomodoroListeners) listener();
+			}
+		};
+		const timer = window.setInterval(tick, 500);
+		const subscription = isTauri
+			? listen<Record<string, unknown>>("settings://changed", (event) => {
+					if (active) acceptPomodoro(event.payload?.["pomodoro.state"]);
+				}).catch(() => undefined)
+			: undefined;
+		if (isTauri)
+			void command<Record<string, unknown>>("get_settings")
+				.then((settings) => {
+					if (active) acceptPomodoro(settings?.["pomodoro.state"]);
+				})
+				.catch(() => {})
+				.finally(() => {
+					if (active) {
+						ready = true;
+						tick();
+					}
+				});
+		else tick();
+		stopBackground = () => {
+			active = false;
+			window.clearInterval(timer);
+			window.removeEventListener("storage", onStorage);
+			void subscription?.then((stop) => stop?.());
+		};
 	}
 	return () => {
-		active = false;
-		clearInterval(timer);
-		window.removeEventListener("storage", onStorage);
-		for (const stop of unlisteners) stop();
+		if (--owners === 0) stopBackground?.();
 	};
 }
 
@@ -283,6 +309,10 @@ export function usePomodoroLive() {
 			hasStarted: true,
 			targetEndTime,
 			focusStartedAt: pomodoroState.mode === "work" ? now : null,
+			stageKey:
+				pomodoroState.stageKey === "initial" || !pomodoroState.stageKey.startsWith(`${pomodoroState.mode}:`)
+					? `${pomodoroState.mode}:${pomodoroState.completedRounds}:${now}`
+					: pomodoroState.stageKey,
 		};
 		savePomodoro();
 	}, []);
@@ -370,7 +400,7 @@ export function usePomodoroLive() {
 				notificationEnabled,
 				volume: reminderVolume,
 				soundTone,
-				timeLeft: pomodoroState.isRunning
+				timeLeft: pomodoroState.hasStarted
 					? pomodoroState.timeLeft
 					: durationFor({ ...pomodoroState, workDuration, breakDuration, longBreakDuration }),
 			};
@@ -393,6 +423,8 @@ export function usePomodoroLive() {
 						? Math.max(0, Math.ceil((pomodoroState.targetEndTime - Date.now()) / 1000))
 						: pomodoroState.timeLeft,
 			},
+			false,
+			Date.now(),
 			false,
 		);
 		savePomodoro();

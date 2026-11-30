@@ -59,7 +59,12 @@ export function MarketplacePage() {
 	const [importError, setImportError] = useState<string | null>(null);
 	const [importSuccess, setImportSuccess] = useState<string | null>(null);
 	const [updatingAll, setUpdatingAll] = useState(false);
-	const [updateSummary, setUpdateSummary] = useState<{ updated: number; failed: number } | null>(null);
+	const [updateSummary, setUpdateSummary] = useState<{
+		updated: number;
+		failed: PluginManifest[];
+		total: number;
+		current?: string;
+	} | null>(null);
 
 	const installed = useInstalledPlugins();
 	const { catalog, error: catalogError, loading: catalogLoading, refresh } = useCatalog();
@@ -73,9 +78,10 @@ export function MarketplacePage() {
 		setImportLoading(true);
 		try {
 			await installPlugin(manifest);
-			setImportSuccess(t("marketplace.ui.successInstalled", { name: manifest.name }));
+			setImportSuccess(t("marketplace.ui.successInstalled", { name: pluginText(t, manifest.titleKey, manifest.name) }));
 		} catch (err) {
-			if (err instanceof Error && err.message !== "已取消安装") setImportError(err.message);
+			if (!(err instanceof Error) || err.message !== "pluginInstallCancelled")
+				setImportError(t("pluginQuality.installFailed"));
 		} finally {
 			setImportLoading(false);
 		}
@@ -87,30 +93,42 @@ export function MarketplacePage() {
 		try {
 			await updatePlugin(manifest);
 			setImportSuccess(t("marketplace.ui.pluginUpdated", { name: pluginText(t, manifest.titleKey, manifest.name) }));
-		} catch (err) {
-			setImportError(err instanceof Error ? err.message : String(err));
+		} catch {
+			setImportError(t("pluginQuality.updateFailed"));
 		} finally {
 			setImportLoading(false);
 		}
 	};
 
-	const updateAll = async () => {
-		const pending = getPluginUpdates(getInstalledPlugins(), catalog);
+	const updateAll = async (retry?: PluginManifest[]) => {
+		if (updatingAll || importLoading) return;
+		const pending = getPluginUpdates(getInstalledPlugins(), catalog)
+			.map(({ manifest }) => manifest)
+			.filter((manifest) => !retry || retry.some((item) => item.id === manifest.id));
 		if (!pending.length) return;
 		setUpdatingAll(true);
-		setUpdateSummary(null);
 		setImportError(null);
 		let updated = 0;
-		for (const item of pending) {
-			try {
-				await updatePlugin(item.manifest);
-				updated += 1;
-			} catch {
-				// Continue so one broken package does not block the remaining updates.
+		const failed: PluginManifest[] = [];
+		try {
+			for (const manifest of pending) {
+				setUpdateSummary({
+					updated,
+					failed: [...failed],
+					total: pending.length,
+					current: pluginText(t, manifest.titleKey, manifest.name),
+				});
+				try {
+					await updatePlugin(manifest);
+					updated++;
+				} catch {
+					failed.push(manifest);
+				}
 			}
+		} finally {
+			setUpdateSummary({ updated, failed, total: pending.length });
+			setUpdatingAll(false);
 		}
-		setUpdateSummary({ updated, failed: pending.length - updated });
-		setUpdatingAll(false);
 	};
 
 	const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,7 +147,7 @@ export function MarketplacePage() {
 						setTab("installed");
 					})
 					.catch((err: unknown) => {
-						if (err instanceof Error && err.message !== "已取消安装")
+						if (err instanceof Error && err.message !== "pluginInstallCancelled")
 							setImportError(t("marketplace.ui.importFailed", { error: err.message }));
 					})
 					.finally(() => setImportLoading(false));
@@ -146,8 +164,8 @@ export function MarketplacePage() {
 		const query = search.trim().toLowerCase();
 		const matchSearch =
 			!query ||
-			plugin.name.toLowerCase().includes(query) ||
-			plugin.description.toLowerCase().includes(query) ||
+			pluginText(t, plugin.titleKey, plugin.name).toLowerCase().includes(query) ||
+			pluginText(t, plugin.descKey, plugin.description).toLowerCase().includes(query) ||
 			plugin.tags?.some((t) => t.toLowerCase().includes(query)) ||
 			plugin.author.name.toLowerCase().includes(query);
 		return matchCategory && matchSearch;
@@ -185,12 +203,14 @@ export function MarketplacePage() {
 					</div>
 				</div>
 				{catalogError && (
-					<p className="mt-2 text-xs text-amber-200">{t("marketplace.ui.catalogError", { error: catalogError })}</p>
+					<p className="mt-2 text-xs text-amber-200">
+						{t("marketplace.ui.catalogError", { error: t("pluginQuality.catalogFailed") })}
+					</p>
 				)}
 			</div>
 
 			{/* Sub Tabs */}
-			<div className="flex items-center gap-1 rounded-xl border border-white/6 bg-white/3 p-1">
+			<div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/6 bg-white/3 p-1">
 				<TabButton active={tab === "explore"} onClick={() => setTab("explore")}>
 					<PackageIcon size={14} />
 					<span>{t("marketplace.ui.explore")}</span>
@@ -206,16 +226,16 @@ export function MarketplacePage() {
 					<Code2Icon size={14} />
 					<span>{t("marketplace.ui.importTab")}</span>
 				</TabButton>
-				{tab === "installed" && updatesAvailable.length > 0 && (
+				{tab === "installed" && (
 					<button
 						type="button"
-						disabled={updatingAll}
+						disabled={updatingAll || importLoading || updatesAvailable.length === 0}
 						onClick={() => void updateAll()}
 						className="ml-auto flex items-center gap-1.5 rounded-lg bg-accent/15 px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/25 disabled:opacity-50"
 					>
 						<RefreshCwIcon size={12} className={updatingAll ? "animate-spin" : ""} />
 						{t(updatingAll ? "marketplace.ui.updatingAll" : "marketplace.ui.updateAll", {
-							count: updatesAvailable.length,
+							count: updatingAll ? (updateSummary?.total ?? updatesAvailable.length) : updatesAvailable.length,
 						})}
 					</button>
 				)}
@@ -284,10 +304,47 @@ export function MarketplacePage() {
 			{tab === "installed" && (
 				<div className="flex flex-col gap-3">
 					{updateSummary && (
-						<p className={`text-xs ${updateSummary.failed ? "text-amber-200" : "text-emerald-300"}`}>
-							{t("marketplace.ui.updatesComplete", updateSummary)}
-						</p>
+						<div role="status" className="space-y-2 text-xs">
+							{updateSummary.current ? (
+								<>
+									<p className="wrap-anywhere">
+										{t("pluginQuality.updateProgress", {
+											done: updateSummary.updated + updateSummary.failed.length,
+											total: updateSummary.total,
+											name: updateSummary.current,
+										})}
+									</p>
+									<progress
+										className="w-full"
+										max={updateSummary.total}
+										value={updateSummary.updated + updateSummary.failed.length}
+									/>
+								</>
+							) : (
+								<p>
+									{t("marketplace.ui.updatesComplete", {
+										updated: updateSummary.updated,
+										failed: updateSummary.failed.length,
+									})}
+								</p>
+							)}
+							{updateSummary.failed.length > 0 && (
+								<p className="wrap-anywhere text-amber-200">
+									{updateSummary.failed.map((item) => pluginText(t, item.titleKey, item.name)).join(" \u00B7 ")}
+								</p>
+							)}
+							{!updatingAll && updateSummary.failed.length > 0 && (
+								<button
+									type="button"
+									className="rounded-lg bg-white/8 px-3 py-1.5"
+									onClick={() => void updateAll(updateSummary.failed)}
+								>
+									{t("pluginQuality.retryFailed")}
+								</button>
+							)}
+						</div>
 					)}
+
 					{importError && <p className="text-xs text-red-300">{importError}</p>}
 					{installed.map((item) => (
 						<Card key={item.manifest.id} className="p-3.5 overflow-hidden transition-all hover:border-white/12">
@@ -329,12 +386,15 @@ export function MarketplacePage() {
 										const available = catalog.find((entry) => entry.id === item.manifest.id);
 										const needsDownload = !item.packageSha256;
 										const updateAvailable = Boolean(
-											item.packageSha256 && available?.sha256 && item.packageSha256 !== available.sha256,
+											item.source === "marketplace" &&
+												item.packageSha256 &&
+												available?.sha256 &&
+												item.packageSha256 !== available.sha256,
 										);
 										return (needsDownload || updateAvailable) && available ? (
 											<button
 												type="button"
-												disabled={importLoading}
+												disabled={importLoading || updatingAll}
 												onClick={() =>
 													void (updateAvailable ? updateFromCatalog(available) : installFromCatalog(available))
 												}
@@ -356,7 +416,12 @@ export function MarketplacePage() {
 									<Toggle checked={item.enabled} onChange={() => togglePlugin(item.manifest.id)} />
 									<button
 										type="button"
-										onClick={() => uninstallPlugin(item.manifest.id)}
+										disabled={updatingAll || importLoading}
+										onClick={() =>
+											void uninstallPlugin(item.manifest.id).catch(() =>
+												setImportError(t("pluginQuality.settingsFailed")),
+											)
+										}
 										title={t("marketplace.ui.uninstall")}
 										className="flex h-7 w-7 items-center justify-center rounded-lg text-text-faint hover:bg-red-500/10 hover:text-red-400 cursor-pointer"
 									>

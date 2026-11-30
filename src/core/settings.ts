@@ -79,6 +79,10 @@ export function useSettings(): Values {
 	return useSyncExternalStore(subscribe, () => values);
 }
 
+export function getSetting<T>(def: SettingDef<T>): T {
+	return readSetting(values, def);
+}
+
 export function useSetting<T>(def: SettingDef<T>): T {
 	return readSetting(useSettings(), def);
 }

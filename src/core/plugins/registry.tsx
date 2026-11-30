@@ -1,4 +1,4 @@
-import { emit, listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import {
 	ActivityIcon,
 	CameraIcon,
@@ -15,18 +15,26 @@ import {
 	TimerIcon,
 	TrendingUpIcon,
 } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import navopathLogo from "../../assets/navopath.png";
 import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
 import { command, isTauri } from "../bridge";
-import { type MessageKey, type Translate, useT } from "../i18n";
+import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
+import { getSetting } from "../settings";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
-import { ExternalPluginPanel, unloadPlugin } from "./runtime";
+import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
 
 const STORAGE_KEY = "island_installed_plugins";
+const translate = () => translator(resolveLocale(getSetting(languageSetting)));
+export const pluginCredentialReference = "island:credential";
+export function isPluginCredentialReference(value: unknown): boolean {
+	return (
+		value === pluginCredentialReference || (typeof value === "string" && /^island:credential:[a-f\d]{32}$/i.test(value))
+	);
+}
 export function pluginText(t: Translate, key: MessageKey | undefined, fallback: string) {
 	if (!key) return fallback;
 	const translated = t(key);
@@ -83,7 +91,7 @@ function SportBadge({ name, image }: { name: string; image: string }) {
 		</span>
 	);
 }
-function initial(): InstalledPlugin[] {
+function readLocalRegistry(): InstalledPlugin[] {
 	try {
 		const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 		return Array.isArray(value) ? value.filter((p) => p?.manifest?.id) : [];
@@ -91,31 +99,107 @@ function initial(): InstalledPlugin[] {
 		return [];
 	}
 }
-let installedPlugins = initial();
+const memoryCredentials = new Map<string, Record<string, unknown>>();
+let installedPlugins = isTauri ? [] : readLocalRegistry().map(withMemoryCredentials);
+let signature = JSON.stringify(installedPlugins);
 const listeners = new Set<() => void>();
 function notify() {
 	for (const listener of listeners) listener();
 }
 function accept(value: unknown) {
 	if (Array.isArray(value)) {
+		const next = JSON.stringify(value);
+		if (signature === next) return;
+		signature = next;
 		installedPlugins = value as InstalledPlugin[];
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(installedPlugins));
+		if (!isTauri) {
+			try {
+				localStorage.setItem(STORAGE_KEY, next);
+			} catch {
+				/* In-memory registry remains usable in the browser preview. */
+			}
+		}
 		notify();
 	}
 }
-function save() {
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(installedPlugins));
-	notify();
-	if (isTauri) {
-		void command("set_setting", { key: "plugins.installed", value: installedPlugins }).catch((err) =>
-			console.error("Plugin settings could not be saved", err),
-		);
-		void emit("plugins://changed", installedPlugins);
+let writeQueue = Promise.resolve();
+function mutate(transform: (plugins: InstalledPlugin[]) => InstalledPlugin[]) {
+	const task = writeQueue.then(async () => {
+		if (isTauri) {
+			for (let attempt = 0; attempt < 3; attempt++) {
+				const expected = installedPlugins;
+				try {
+					const saved = await command<InstalledPlugin[]>("plugin_save_settings", {
+						plugins: transform(expected),
+						expected,
+					});
+					accept(saved);
+					return;
+				} catch (error) {
+					if (error !== "pluginSettingsConflict" || attempt === 2) throw error;
+					const current = await command<Record<string, unknown>>("get_settings");
+					accept(current["plugins.installed"] ?? []);
+				}
+			}
+		} else accept(transform(installedPlugins).map(withMemoryCredentials));
+	});
+	writeQueue = task.catch(() => {});
+	return task;
+}
+function withMemoryCredentials(plugin: InstalledPlugin): InstalledPlugin {
+	const customSettings = { ...plugin.customSettings };
+	const secrets = memoryCredentials.get(plugin.manifest.id) ?? {};
+	for (const [key, value] of Object.entries(customSettings)) {
+		const password = plugin.manifest.settings?.some((field) => field.key === key && field.type === "password");
+		if (!password && !/(?:apikey|token|secret|password|authorization)$/i.test(key.replace(/[^a-z\d]/gi, ""))) continue;
+		if (typeof value === "string" && !isPluginCredentialReference(value)) {
+			secrets[key] = value;
+			if (value) customSettings[key] = pluginCredentialReference;
+		}
 	}
+	memoryCredentials.set(plugin.manifest.id, secrets);
+	return { ...plugin, customSettings };
+}
+export function useResolvedPluginSettings(plugin: InstalledPlugin | undefined) {
+	const [resolved, setResolved] = useState<{ plugin: InstalledPlugin; settings: Record<string, unknown> }>();
+	const needsResolution = !!plugin && Object.values(plugin.customSettings).some(isPluginCredentialReference);
+	useEffect(() => {
+		if (!plugin || !needsResolution) return;
+		let current = true;
+		void resolvePluginSettings(plugin)
+			.then((settings) => {
+				if (current) setResolved({ plugin, settings });
+			})
+			.catch(() => {});
+		return () => {
+			current = false;
+		};
+	}, [plugin, needsResolution]);
+	return needsResolution
+		? resolved?.plugin.manifest.id === plugin?.manifest.id
+			? resolved?.settings
+			: undefined
+		: plugin?.customSettings;
+}
+export async function resolvePluginSettings(plugin: InstalledPlugin) {
+	if (!Object.values(plugin.customSettings).some(isPluginCredentialReference)) return plugin.customSettings;
+	if (isTauri)
+		return (await command<Record<string, unknown>>("plugin_resolve_settings", { id: plugin.manifest.id })) ?? {};
+	return Object.fromEntries(
+		Object.entries(plugin.customSettings).map(([key, value]) => [
+			key,
+			isPluginCredentialReference(value) ? (memoryCredentials.get(plugin.manifest.id)?.[key] ?? "") : value,
+		]),
+	);
 }
 if (typeof window !== "undefined") {
+	try {
+		if (!isTauri) localStorage.setItem(STORAGE_KEY, signature);
+	} catch {
+		/* storage may be unavailable */
+	}
 	window.addEventListener("storage", (event) => {
-		if (event.key === STORAGE_KEY && event.newValue) {
+		if (!isTauri && event.key === STORAGE_KEY && event.newValue) {
 			try {
 				accept(JSON.parse(event.newValue));
 			} catch {
@@ -124,10 +208,18 @@ if (typeof window !== "undefined") {
 		}
 	});
 	if (isTauri) {
-		void listen<InstalledPlugin[]>("plugins://changed", (event) => accept(event.payload));
 		void listen<Record<string, unknown>>("settings://changed", (event) => accept(event.payload?.["plugins.installed"]));
 		void command<Record<string, unknown>>("get_settings")
-			.then((s) => accept(s?.["plugins.installed"]))
+			.then(async (settings) => {
+				if (Array.isArray(settings?.["plugins.installed"])) accept(settings["plugins.installed"]);
+				else {
+					const legacy = readLocalRegistry();
+					if (!legacy.length) return;
+					const saved = await command<InstalledPlugin[]>("plugin_save_settings", { plugins: legacy, expected: [] });
+					accept(saved);
+				}
+				localStorage.removeItem(STORAGE_KEY);
+			})
 			.catch(() => {});
 	}
 }
@@ -150,6 +242,7 @@ export function getPluginUpdates(installed: InstalledPlugin[], catalog: PluginMa
 		if (plugin.source !== "marketplace") return [];
 		const manifest = available.get(plugin.manifest.id);
 		if (!manifest?.packageUrl || !manifest.sha256 || manifest.sha256 === plugin.packageSha256) return [];
+		if (manifest.version.localeCompare(plugin.manifest.version, "en", { numeric: true }) < 0) return [];
 		return [{ plugin, manifest }];
 	});
 }
@@ -172,31 +265,35 @@ export function inspectPluginPackage(content: string): PluginPackage {
 		throw Error("需要包含可执行代码的 .island-plugin.json 插件包，仅有清单不能安装");
 	return pkg;
 }
-function retainSettings(loaded: LoadedPluginPackage, source: InstalledPlugin["source"]) {
-	const old = installedPlugins.find((p) => p.manifest.id === loaded.manifest.id);
-	const defaults = Object.fromEntries((loaded.manifest.settings || []).map((s) => [s.key, s.default]));
-	const customSettings = { ...old?.customSettings };
-	// The first Smooth Tabs release saved its default as a custom value on install.
-	if (
-		loaded.manifest.id === "com.island.smooth-tabs" &&
-		old?.manifest.version === "1.0.0" &&
-		loaded.manifest.version !== "1.0.0" &&
-		customSettings.hoverDelayMs === 60
-	) {
-		delete customSettings.hoverDelayMs;
-	}
-	const next: InstalledPlugin = {
-		manifest: loaded.manifest,
-		installedAt: old?.installedAt || Date.now(),
-		enabled: old?.enabled ?? true,
-		customSettings: { ...defaults, ...customSettings },
-		source,
-		packageSha256: loaded.sha256,
-	};
-	unloadPlugin(next.manifest.id);
-	installedPlugins = [...installedPlugins.filter((p) => p.manifest.id !== next.manifest.id), next];
-	save();
-	return next;
+async function retainSettings(loaded: LoadedPluginPackage, source: InstalledPlugin["source"]) {
+	return mutate((plugins) => {
+		const old = plugins.find((p) => p.manifest.id === loaded.manifest.id);
+		const defaults = Object.fromEntries((loaded.manifest.settings || []).map((s) => [s.key, s.default]));
+		const customSettings = { ...old?.customSettings };
+		// The first Smooth Tabs release saved its default as a custom value on install.
+		if (
+			loaded.manifest.id === "com.island.smooth-tabs" &&
+			old?.manifest.version === "1.0.0" &&
+			loaded.manifest.version !== "1.0.0" &&
+			customSettings.hoverDelayMs === 60
+		) {
+			delete customSettings.hoverDelayMs;
+		}
+		const next: InstalledPlugin = {
+			manifest: loaded.manifest,
+			installedAt: old?.installedAt || Date.now(),
+			enabled: old?.enabled ?? true,
+			customSettings: { ...defaults, ...customSettings },
+			source,
+			packageSha256: loaded.sha256,
+			settingsRevision: old?.settingsRevision,
+		};
+		return old ? plugins.map((p) => (p === old ? next : p)) : [...plugins, next];
+	}).then(() => {
+		const saved = installedPlugins.find((p) => p.manifest.id === loaded.manifest.id);
+		if (!saved) throw Error("pluginUpdateFailed");
+		return saved;
+	});
 }
 async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPluginPackage> {
 	if (!manifest.packageUrl || !manifest.sha256) throw Error("插件目录中没有独立安装包，请刷新市场");
@@ -216,27 +313,56 @@ async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPl
 	return loaded;
 }
 export async function installPlugin(manifest: PluginManifest, source: InstalledPlugin["source"] = "marketplace") {
+	if (updatingPlugins.has(manifest.id)) throw Error("pluginUpdateFailed");
 	if (
 		!window.confirm(
-			`即将下载并运行“${manifest.name}”插件。插件代码会在灵动岛窗口中执行，可使用该窗口已有的系统接口与数据。请只安装你信任的发布者。继续吗？`,
+			translate()("pluginQuality.installConfirm", { name: pluginText(translate(), manifest.titleKey, manifest.name) }),
 		)
 	)
-		throw Error("已取消安装");
+		throw Error("pluginInstallCancelled");
 	return retainSettings(await downloadPluginPackage(manifest), source);
 }
+const updatingPlugins = new Set<string>();
 export async function updatePlugin(manifest: PluginManifest) {
-	const installed = installedPlugins.find((plugin) => plugin.manifest.id === manifest.id);
-	if (installed?.source !== "marketplace") throw Error("此插件不能通过市场更新");
-	return retainSettings(await downloadPluginPackage(manifest), installed.source);
+	const id = manifest.id;
+	const installed = installedPlugins.find((plugin) => plugin.manifest.id === id);
+	if (installed?.source !== "marketplace" || updatingPlugins.has(id)) throw Error("pluginUpdateFailed");
+	if (manifest.version.localeCompare(installed.manifest.version, "en", { numeric: true }) < 0)
+		throw Error("pluginUpdateFailed");
+	if (installed.packageSha256 === manifest.sha256) return installed;
+	const storageKey = `island_plugin_package_${id}`;
+	const previous = isTauri ? null : localStorage.getItem(storageKey);
+	updatingPlugins.add(id);
+	let replaced = false;
+	try {
+		const loaded = await downloadPluginPackage(manifest);
+		replaced = true;
+		// Load the entry before announcing the new package to the Island window.
+		await loadPlugin({ ...installed, manifest: loaded.manifest, packageSha256: loaded.sha256 });
+		return await retainSettings(loaded, installed.source);
+	} catch (error) {
+		if (replaced) {
+			unloadPlugin(id);
+			if (isTauri && installed.packageSha256) await command("plugin_rollback", { id, sha256: installed.packageSha256 });
+			else if (previous) localStorage.setItem(storageKey, previous);
+			else if (!isTauri) localStorage.removeItem(storageKey);
+		}
+		throw error;
+	} finally {
+		updatingPlugins.delete(id);
+	}
 }
 export async function installLocalPlugin(content: string) {
 	const pkg = inspectPluginPackage(content);
+	if (updatingPlugins.has(pkg.manifest.id)) throw Error("pluginUpdateFailed");
 	if (
 		!window.confirm(
-			`即将运行本地插件“${pkg.manifest.name}”。插件代码会在灵动岛窗口中执行，可使用该窗口已有的系统接口与数据。请只安装你信任的代码。继续吗？`,
+			translate()("pluginQuality.importConfirm", {
+				name: pluginText(translate(), pkg.manifest.titleKey, pkg.manifest.name),
+			}),
 		)
 	)
-		throw Error("已取消安装");
+		throw Error("pluginInstallCancelled");
 	const loaded = isTauri
 		? await command<LoadedPluginPackage>("plugin_import", { content })
 		: { ...pkg, sha256: await hash(content) };
@@ -244,21 +370,30 @@ export async function installLocalPlugin(content: string) {
 	return retainSettings(loaded, "local");
 }
 export async function uninstallPlugin(id: string) {
+	if (updatingPlugins.has(id)) throw Error("pluginUpdateFailed");
 	if (isTauri) await command("plugin_remove", { id });
 	else localStorage.removeItem(`island_plugin_package_${id}`);
 	unloadPlugin(id);
-	installedPlugins = installedPlugins.filter((p) => p.manifest.id !== id);
-	save();
+	memoryCredentials.delete(id);
+	await mutate((plugins) => plugins.filter((p) => p.manifest.id !== id));
 }
 export function togglePlugin(id: string, enabled?: boolean) {
-	installedPlugins = installedPlugins.map((p) => (p.manifest.id === id ? { ...p, enabled: enabled ?? !p.enabled } : p));
-	save();
+	void mutate((plugins) =>
+		plugins.map((p) => (p.manifest.id === id ? { ...p, enabled: enabled ?? !p.enabled } : p)),
+	).catch(() => {});
 }
-export function updatePluginSettings(id: string, settings: Record<string, unknown>) {
-	installedPlugins = installedPlugins.map((p) =>
-		p.manifest.id === id ? { ...p, customSettings: { ...p.customSettings, ...settings } } : p,
+export async function updatePluginSettings(id: string, settings: Record<string, unknown>) {
+	await mutate((plugins) =>
+		plugins.map((p) =>
+			p.manifest.id === id
+				? {
+						...p,
+						customSettings: { ...p.customSettings, ...settings },
+						settingsRevision: (p.settingsRevision ?? 0) + 1,
+					}
+				: p,
+		),
 	);
-	save();
 }
 
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
@@ -298,7 +433,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				<span className="max-w-20 truncate text-[10px] text-text-dim">{sports.phase || sports.clock}</span>
 			) : (
 				<span className="text-[11px] text-text-dim tabular-nums">
-					{activity?.right || (!plugin.packageSha256 ? "待下载" : "已启用")}
+					{activity?.right || t(!plugin.packageSha256 ? "pluginQuality.downloadRequired" : "pluginQuality.pluginReady")}
 				</span>
 			),
 			width: sports ? Math.max(270, Math.min(360, 162 + sports.home.length * 3 + sports.away.length * 3)) : 280,

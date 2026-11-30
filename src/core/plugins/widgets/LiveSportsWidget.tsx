@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, TextButton } from "../../../components/ui/button";
 import { Input, Select } from "../../../components/ui/form";
 import { command, openExternal } from "../../bridge";
+import { type Translate, useT } from "../../i18n";
 import { useIsland } from "../../island";
 import {
 	type Follow,
@@ -93,20 +94,20 @@ function alertText(previous: Match | undefined, next: Match, now: number) {
 	return "";
 }
 
-function stageLabel(match: Match) {
+function stageLabel(t: Translate, match: Match) {
 	const value = stage(match);
-	if (value === "half") return "Half time";
-	if (value === "finished") return "Full time";
+	if (value === "half") return t("pluginQuality.copy.halfTime");
+	if (value === "finished") return t("pluginQuality.copy.fullTime");
 	if (value === "stopped")
 		return /postponed/i.test(match.status)
-			? "Postponed"
+			? t("pluginQuality.copy.postponed")
 			: /cancel/i.test(match.status)
-				? "Cancelled"
-				: match.status || "Stopped";
-	if (value === "live") return match.status || "Live";
+				? t("pluginQuality.copy.cancelled")
+				: match.status || t("pluginQuality.copy.stopped");
+	if (value === "live") return match.status || t("pluginQuality.copy.live");
 	return match.time !== null
 		? new Date(match.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-		: match.date || "Time TBD";
+		: match.date || t("pluginQuality.copy.timeTbd");
 }
 
 function TeamBadge({ name, image, large = false }: { name: string; image: string; large?: boolean }) {
@@ -130,16 +131,19 @@ function TeamBadge({ name, image, large = false }: { name: string; image: string
 	);
 }
 
-function sportLabel(value: string) {
+function sportLabel(t: Translate, value: string) {
 	const sport = value.toLowerCase();
-	if (sport.includes("basket")) return "Basketball";
-	if (sport.includes("tennis")) return "Tennis";
-	if (sport.includes("motorsport") || sport.includes("motor racing")) return "Motorsport";
-	return value || "Match";
+	if (sport.includes("basket")) return t("pluginQuality.copy.basketball");
+	if (sport.includes("tennis")) return t("pluginQuality.copy.tennis");
+	if (sport.includes("motorsport") || sport.includes("motor racing")) return t("pluginQuality.copy.motorsport");
+	return value || t("pluginQuality.copy.sportMatch");
 }
 
 let refresh = () => {};
 export function SportsBackground({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
+	const translate = useRef(t);
+	translate.current = t;
 	const snap = useSyncExternalStore(subscribe, getState);
 	const preferences = useRef(settings);
 	preferences.current = settings;
@@ -178,7 +182,18 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 						if (!note || seen.has(key)) continue;
 						seen.add(key);
 						if (note === "Score changed") priorityEvent = item.id;
-						messages.set(item.id, `${note}: ${item.name}${item.score ? ` · ${item.score}` : ""}`);
+						const localeKeys = {
+							"Final result": "finalResult",
+							"Half time": "halfTime",
+							"Match started": "matchStarted",
+							"Score changed": "scoreChanged",
+							"Starts soon": "startsSoon",
+						} as const;
+						const label = localeKeys[note as keyof typeof localeKeys];
+						messages.set(
+							item.id,
+							`${label ? translate.current(`pluginQuality.copy.${label}`) : note} · ${item.name}${item.score ? ` · ${item.score}` : ""}`,
+						);
 					}
 				}
 				const errors = replies.filter((reply) => reply.status === "rejected");
@@ -267,15 +282,15 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 						clock:
 							stage(current) === "scheduled" && current.time !== null
 								? `${Math.max(1, Math.ceil((current.time - Date.now()) / 60_000))}m`
-								: current.status || (current.score ? "Live" : ""),
-						phase: stageLabel(current),
+								: current.status || (current.score ? t("pluginQuality.copy.live") : ""),
+						phase: stageLabel(t, current),
 						sport: current.sport,
 						homeBadge: current.homeBadge,
 						awayBadge: current.awayBadge,
 					}
 				: undefined,
 		});
-	}, [current, right, settings.expand, snap.notice?.key]);
+	}, [current, right, settings.expand, snap.notice?.key, t]);
 	return null;
 }
 
@@ -298,6 +313,7 @@ function playAlert() {
 }
 
 export function LiveSportsWidget() {
+	const t = useT();
 	const snap = useSyncExternalStore(subscribe, getState);
 	const { keepOpen } = useIsland();
 	const [page, setPage] = useState("matches");
@@ -380,20 +396,20 @@ export function LiveSportsWidget() {
 			<header className="flex items-center justify-between gap-2">
 				<span className="flex items-center gap-2 font-semibold">
 					<TrophyIcon size={16} />
-					Live Sports
+					{t("pluginQuality.copy.liveSports")}
 				</span>
 				<span className="text-text-dim">
 					{snap.at ? `TheSportsDB · ${new Date(snap.at).toLocaleTimeString()}` : "TheSportsDB"}
 				</span>
 				<TextButton onClick={() => refresh()} disabled={snap.busy || !snap.follows.length}>
-					{snap.busy ? "Refreshing…" : "Refresh"}
+					{snap.busy ? t("pluginQuality.copy.refreshing") : t("pluginQuality.copy.refresh")}
 				</TextButton>
 			</header>
 			<nav className="flex gap-1">
 				{[
-					["matches", "Matches"],
-					["follow", "Following"],
-					["table", "Standings"],
+					["matches", t("pluginQuality.copy.matches")],
+					["follow", t("pluginQuality.copy.following")],
+					["table", t("pluginQuality.copy.standings")],
 				].map(([id, title]) => (
 					<TextButton
 						key={id}
@@ -409,7 +425,9 @@ export function LiveSportsWidget() {
 			</nav>
 			{(localError || snap.error) && (
 				<p role="alert" className="text-danger">
-					{localError || snap.error}
+					{snap.error === "Unable to save Live Sports data on this device"
+						? t("pluginQuality.settingsFailed")
+						: t("pluginQuality.copy.sportsError")}
 				</p>
 			)}
 			{snap.notice && <p className="truncate text-sky-300">{snap.notice.text}</p>}
@@ -419,23 +437,25 @@ export function LiveSportsWidget() {
 						<div className="flex items-center justify-between gap-2">
 							<Select
 								value={view}
-								aria-label="Match date range"
+								aria-label={t("pluginQuality.copy.matchDateRange")}
 								onChange={(e) => {
 									setView(e.target.value);
 									setExpandedMatchId(null);
 								}}
 							>
-								<option value="upcoming">Upcoming and live</option>
-								<option value="today">Today</option>
-								<option value="results">Recent results</option>
+								<option value="upcoming">{t("pluginQuality.copy.upcomingAndLive")}</option>
+								<option value="today">{t("pluginQuality.copy.today")}</option>
+								<option value="results">{t("pluginQuality.copy.recentResults")}</option>
 							</Select>
-							<span className="text-[10px] text-text-dim">{list.length} matches</span>
+							<span className="text-[10px] text-text-dim">
+								{t("pluginQuality.copy.matchesCount", { n: list.length })}
+							</span>
 						</div>
 						{featured && view !== "results" && (
 							<article className="space-y-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/6">
 								<div className="flex items-center justify-between gap-2 text-[10px] text-text-dim">
-									<span className="truncate">{featured.league || sportLabel(featured.sport)}</span>
-									<span className="shrink-0">{stageLabel(featured)}</span>
+									<span className="truncate">{featured.league || sportLabel(t, featured.sport)}</span>
+									<span className="shrink-0">{stageLabel(t, featured)}</span>
 								</div>
 								{featuredSingle ? (
 									<div className="flex items-center justify-center gap-4 py-3 text-center">
@@ -443,7 +463,7 @@ export function LiveSportsWidget() {
 										<div className="min-w-0">
 											<div className="truncate font-semibold">{featured.name}</div>
 											<div className="font-mono text-2xl font-semibold tabular-nums">
-												{featured.score || stageLabel(featured)}
+												{featured.score || stageLabel(t, featured)}
 											</div>
 											<div className="truncate text-[10px] text-text-dim">
 												{featured.status || (featured.time ? new Date(featured.time).toLocaleString() : featured.date)}
@@ -472,14 +492,14 @@ export function LiveSportsWidget() {
 								)}
 								<div className="flex items-center justify-between border-t border-white/8 pt-1.5">
 									<span className="text-[10px] text-text-dim">
-										{sportLabel(featured.sport)} · {timeLabel(featured, panelTime)}
+										{sportLabel(t, featured.sport)} · {timeLabel(featured, panelTime)}
 									</span>
 									{orderedList.length > 1 && (
 										<div className="flex items-center gap-1">
 											<button
 												type="button"
 												className="rounded-full p-1 hover:bg-white/10"
-												aria-label="Previous match"
+												aria-label={t("pluginQuality.copy.previousMatch")}
 												onClick={() => moveMatch(-1)}
 											>
 												<ChevronLeftIcon size={14} />
@@ -490,7 +510,7 @@ export function LiveSportsWidget() {
 											<button
 												type="button"
 												className="rounded-full p-1 hover:bg-white/10"
-												aria-label="Next match"
+												aria-label={t("pluginQuality.copy.nextMatch")}
 												onClick={() => moveMatch(1)}
 											>
 												<ChevronRightIcon size={14} />
@@ -501,9 +521,7 @@ export function LiveSportsWidget() {
 							</article>
 						)}
 						{!list.length && (
-							<p className="rounded-xl bg-white/4 p-3 text-text-dim">
-								No matches in this view. Follow a team or league to start tracking.
-							</p>
+							<p className="rounded-xl bg-white/4 p-3 text-text-dim">{t("pluginQuality.copy.emptyMatches")}</p>
 						)}
 						<div className="space-y-1.5">
 							{orderedList.map((item) => (
@@ -525,20 +543,20 @@ export function LiveSportsWidget() {
 												{item.home && item.away ? `${item.home} · ${item.away}` : item.name}
 											</div>
 											<div className="truncate text-[10px] text-text-dim">
-												{item.league || sportLabel(item.sport)} ·{" "}
+												{item.league || sportLabel(t, item.sport)} ·{" "}
 												{item.time !== null ? new Date(item.time).toLocaleString() : item.date}
 											</div>
 										</button>
 									</div>
 									<div className="flex shrink-0 items-center gap-1.5">
 										<span className="min-w-12 text-right font-mono font-semibold tabular-nums">
-											{item.score || stageLabel(item)}
+											{item.score || stageLabel(t, item)}
 										</span>
 										<TextButton onClick={() => add({ id: item.id, name: item.name, kind: "event", alerts: true })}>
-											Follow
+											{t("pluginQuality.copy.follow")}
 										</TextButton>
 										<TextButton onClick={() => void openExternal(`https://www.thesportsdb.com/event/${item.id}`)}>
-											Details
+											{t("pluginQuality.copy.details")}
 										</TextButton>
 									</div>
 								</div>
@@ -566,18 +584,18 @@ export function LiveSportsWidget() {
 							}}
 						>
 							<Select
-								aria-label="Sports search type"
+								aria-label={t("pluginQuality.copy.sportsSearchType")}
 								value={kind}
 								onChange={(e) => setKind(e.target.value as typeof kind)}
 							>
-								<option value="team">Teams</option>
-								<option value="league">Leagues</option>
-								<option value="event">Matches</option>
-								<option value="player">Athletes</option>
+								<option value="team">{t("pluginQuality.copy.teams")}</option>
+								<option value="league">{t("pluginQuality.copy.leagues")}</option>
+								<option value="event">{t("pluginQuality.copy.matches")}</option>
+								<option value="player">{t("pluginQuality.copy.athletes")}</option>
 							</Select>
 							<Input
 								className="min-w-0 flex-1"
-								aria-label="Sports search"
+								aria-label={t("pluginQuality.copy.sportsSearch")}
 								maxLength={48}
 								value={query}
 								onChange={(e) => setQuery(e.target.value)}
@@ -591,7 +609,7 @@ export function LiveSportsWidget() {
 								onBlur={() => keepOpen(false, "sports-search")}
 							/>
 							<Button type="submit" disabled={!query.trim() || busy}>
-								Search
+								{t("pluginQuality.copy.search")}
 							</Button>
 						</form>
 						{[...presets.slice(0, 2), ...hits]
@@ -603,7 +621,7 @@ export function LiveSportsWidget() {
 									<span>{hit.name}</span>
 									{hit.kind === "player" ? (
 										<TextButton onClick={() => void openExternal(`https://www.thesportsdb.com/player/${hit.id}`)}>
-											Profile
+											{t("pluginQuality.copy.profile")}
 										</TextButton>
 									) : (
 										<TextButton
@@ -612,7 +630,7 @@ export function LiveSportsWidget() {
 												if (hit.kind !== "player") add({ ...hit, kind: hit.kind });
 											}}
 										>
-											Follow
+											{t("pluginQuality.copy.follow")}
 										</TextButton>
 									)}
 								</div>
@@ -626,19 +644,25 @@ export function LiveSportsWidget() {
 										follows(snap.follows.map((row) => (same(row, item) ? { ...row, alerts: !row.alerts } : row)))
 									}
 								>
-									{item.alerts ? "Alerts on" : "Alerts off"}
+									{item.alerts ? t("pluginQuality.copy.alertsOn") : t("pluginQuality.copy.alertsOff")}
 								</TextButton>
-								<TextButton aria-label="Move up" disabled={i === 0} onClick={() => order(item, -1)}>
+								<TextButton
+									aria-label={t("pluginQuality.copy.moveUp")}
+									disabled={i === 0}
+									onClick={() => order(item, -1)}
+								>
 									↑
 								</TextButton>
 								<TextButton
-									aria-label="Move down"
+									aria-label={t("pluginQuality.copy.moveDown")}
 									disabled={i === snap.follows.length - 1}
 									onClick={() => order(item, 1)}
 								>
 									↓
 								</TextButton>
-								<TextButton onClick={() => follows(snap.follows.filter((row) => !same(row, item)))}>Remove</TextButton>
+								<TextButton onClick={() => follows(snap.follows.filter((row) => !same(row, item)))}>
+									{t("pluginQuality.copy.remove")}
+								</TextButton>
 							</div>
 						))}
 					</>
@@ -647,7 +671,7 @@ export function LiveSportsWidget() {
 					<>
 						<div className="flex gap-2">
 							<Select
-								aria-label="League"
+								aria-label={t("pluginQuality.copy.league")}
 								value={league}
 								onChange={(e) => {
 									setLeague(e.target.value);
@@ -665,7 +689,7 @@ export function LiveSportsWidget() {
 									))}
 							</Select>
 							<Select
-								aria-label="Season"
+								aria-label={t("pluginQuality.copy.season")}
 								value={season}
 								onChange={(e) => {
 									setSeason(e.target.value);
@@ -690,18 +714,16 @@ export function LiveSportsWidget() {
 										.finally(() => setBusy(false));
 								}}
 							>
-								Load
+								{t("pluginQuality.copy.load")}
 							</Button>
 						</div>
-						<p className="text-text-dim">Free API results may include only part of the standings.</p>
+						<p className="text-text-dim">{t("pluginQuality.copy.freeAPIResultsMayIncludeOnlyPartOfTheStandings")}</p>
 						{table.map((row) => (
 							<div key={`${row.rank}:${row.name}`} className="flex justify-between rounded-lg bg-white/6 p-2">
 								<span>
 									{row.rank} · {row.name}
 								</span>
-								<span>
-									{row.played} played · {row.points} pts
-								</span>
+								<span>{t("pluginQuality.copy.standingsRow", { played: row.played, points: row.points })}</span>
 							</div>
 						))}
 					</>

@@ -6,7 +6,7 @@ export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
 		steps: [
 			{ title: "从插件市场安装", desc: "在插件市场安装并启用 Mini Games。未安装时，游戏面板不会加载到灵动岛。" },
 			{ title: "选择游戏并开始", desc: "打开 Mini Games 面板，选择游戏后点击 Start；游戏期间灵动岛会保持展开。" },
-			{ title: "配置童锁", desc: "在应用设置的 Parental Controls 中统一设置每日额度、允许时段、PIN 与专注期间的限制。" },
+			{ title: "配置童锁", desc: "在插件市场打开 Mini Games 的设置，可管理每日额度、允许时段、PIN 与专注期间的限制。" },
 		],
 		features: ["离线运行的六款轻量小游戏", "可切换、暂停、重新开始并保存最高分", "遵守全局游戏时长限制及 Pomodoro 专注规则"],
 	},
@@ -92,7 +92,7 @@ export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
 			{
 				q: "API Key 如何保存？",
 				qKey: "marketplace.widgets.pluginExtras.musicStoryGuide.faq2Question",
-				a: "Key 作为插件密码配置保存在灵动岛的已安装插件设置中。插件请求会将曲目信息、问题与检索资料发送至你填写的接口。",
+				a: "Windows 版将密钥保存在系统凭据管理器。插件请求会将曲目信息、问题与检索资料发送至你填写的接口。",
 				aKey: "marketplace.widgets.pluginExtras.musicStoryGuide.faq2Answer",
 			},
 		],

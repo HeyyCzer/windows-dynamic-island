@@ -1,18 +1,20 @@
 import { CoffeeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon, TimerIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { useT } from "../../../core/i18n";
+import { useLocale, useT } from "../../../core/i18n";
 import { type PomodoroMode, usePomodoroLive } from "../pluginActivityStore";
 
-const formatHours = (seconds: number) => {
-	const hours = Math.floor(seconds / 3600),
-		minutes = Math.floor((seconds % 3600) / 60);
-	return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-};
+function fromRound(completed: number, total: number, mode: PomodoroMode) {
+	const cycle = Math.max(1, Math.min(12, total || 4));
+	return mode === "longBreak" ? cycle : completed % cycle;
+}
 
 export function PomodoroWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT(),
 		pomodoro = usePomodoroLive();
+	const locale = useLocale();
+	const formatHours = (seconds: number) =>
+		t("pluginQuality.workedTime", { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
 	const workMinutes = Number(settings.workDuration ?? 25),
 		breakMinutes = Number(settings.breakDuration ?? 5);
 	const longBreakMinutes = Number(settings.longBreakDuration ?? 15),
@@ -78,7 +80,7 @@ export function PomodoroWidget({ settings }: { settings: Record<string, unknown>
 							onBlur={updateTask}
 							onChange={(event) => setTaskInput(event.target.value)}
 							onKeyDown={(event) => {
-								if (event.key === "Enter") {
+								if (event.key === "Enter" && !event.nativeEvent.isComposing) {
 									updateTask();
 									(event.currentTarget as HTMLInputElement).blur();
 								}
@@ -107,7 +109,8 @@ export function PomodoroWidget({ settings }: { settings: Record<string, unknown>
 				<div className="flex min-w-0 flex-col gap-1.5">
 					<div className="flex items-center gap-2 text-[10px] text-text-dim">
 						<span>
-							{t("marketplace.widgets.pomodoro.rounds")}: {pomodoro.completedRounds} / {roundTarget}
+							{t("marketplace.widgets.pomodoro.rounds")}:{" "}
+							{fromRound(pomodoro.completedRounds, roundTarget, pomodoro.mode)} / {roundTarget}
 						</span>
 						<span>·</span>
 						<span>
@@ -144,7 +147,7 @@ export function PomodoroWidget({ settings }: { settings: Record<string, unknown>
 									.reverse()
 									.map((entry) => (
 										<div key={`${entry.startedAt}-${entry.rounds}`} className="truncate">
-											{new Date(entry.startedAt).toLocaleString()} ·{" "}
+											{new Date(entry.startedAt).toLocaleString(locale)} ·{" "}
 											{entry.task || t("marketplace.widgets.pomodoro.focus")} · {formatHours(entry.durationSeconds)}
 										</div>
 									))}

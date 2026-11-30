@@ -30,14 +30,30 @@ export function NeedsConfigCard({
 }) {
 	const t = useT();
 	const [formValues, setFormValues] = useState<Record<string, unknown>>(() => ({
-		...currentSettings,
+		...Object.fromEntries(
+			(settingsDefs ?? [])
+				.filter((field) => field.type !== "password")
+				.map((field) => [field.key, currentSettings?.[field.key] ?? field.default]),
+		),
 	}));
+	const [saving, setSaving] = useState(false);
+	const [failed, setFailed] = useState(false);
 	const [savedSuccess, setSavedSuccess] = useState(false);
 
-	const handleSave = (e: React.FormEvent) => {
+	const handleSave = async (e: React.FormEvent) => {
 		e.preventDefault();
 		const updated = { ...formValues, configured: true };
-		updatePluginSettings(pluginId, updated);
+		if (saving) return;
+		setSaving(true);
+		setFailed(false);
+		try {
+			await updatePluginSettings(pluginId, updated);
+		} catch {
+			setFailed(true);
+			return;
+		} finally {
+			setSaving(false);
+		}
 		setSavedSuccess(true);
 		onConfigured?.(updated);
 		setTimeout(() => setSavedSuccess(false), 2000);
@@ -45,6 +61,11 @@ export function NeedsConfigCard({
 
 	return (
 		<div className="flex h-full flex-col justify-center px-4 py-3 select-none" onClick={(e) => e.stopPropagation()}>
+			{failed && (
+				<p role="alert" className="text-xs text-rose-300">
+					{t("pluginQuality.settingsFailed")}
+				</p>
+			)}
 			<div className="flex items-center justify-between border-b border-white/8 pb-2">
 				<div className="flex items-center gap-2.5">
 					<div
@@ -128,7 +149,11 @@ export function NeedsConfigCard({
 										onChange={(e) => setFormValues((prev) => ({ ...prev, [def.key]: e.target.value }))}
 										onMouseDown={() => command("focus_island")}
 										onFocus={() => command("focus_island")}
-										placeholder={t("marketplace.ui.inputPlaceholder", { label: def.label })}
+										placeholder={
+											def.type === "password" && currentSettings?.[def.key]
+												? "••••••••"
+												: t("marketplace.ui.inputPlaceholder", { label: def.label })
+										}
 										className="h-7 rounded-lg border border-white/10 bg-white/6 px-2.5 text-[11.5px] text-text placeholder:text-text-faint focus:border-white/30 focus:outline-none"
 									/>
 								)}
@@ -139,6 +164,7 @@ export function NeedsConfigCard({
 					<div className="mt-1 flex items-center justify-end gap-2">
 						<button
 							type="submit"
+							disabled={saving}
 							className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-semibold text-white shadow-sm transition-transform active:scale-95"
 							style={{ background: savedSuccess ? "#10B981" : accentColor }}
 						>

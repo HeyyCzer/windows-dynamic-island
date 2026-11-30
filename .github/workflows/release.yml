@@ -57,6 +57,16 @@ jobs:
           bun run plugins:build --only=com.island.mini-games
           bun run plugins:build --only=com.island.uniscout
           bun run plugins:build --only=com.island.live-sports
+          bun run plugins:build --only=com.island.quick-memo
+          bun run plugins:build --only=com.island.weather
+          bun run plugins:build --only=com.island.steam-friends
+          bun run plugins:build --only=com.island.work-countdown
+          bun run plugins:build --only=com.island.everything
+          bun run plugins:build --only=com.island.status-ring
+          bun run plugins:build --only=com.island.smooth-tabs
+          bun run plugins:build --only=com.island.navopath
+          bun run plugins:build --only=com.island.obsidian
+          bun run plugins:build --only=com.island.vpn
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
@@ -175,4 +185,7 @@ jobs:
       - name: Publish marketplace packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload plugins plugins/dist/com.island.timer.island-plugin.json plugins/dist/com.island.pomodoro.island-plugin.json plugins/dist/com.island.festive-island.island-plugin.json plugins/dist/com.island.mini-games.island-plugin.json plugins/dist/com.island.uniscout.island-plugin.json plugins/dist/com.island.live-sports.island-plugin.json plugins/catalog.json --clobber
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem plugins/dist -Filter '*.island-plugin.json' | ForEach-Object FullName)
+          gh release upload plugins @packages plugins/catalog.json --clobber

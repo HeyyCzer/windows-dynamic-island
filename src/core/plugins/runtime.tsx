@@ -1,7 +1,10 @@
 import { type ComponentType, useEffect } from "react";
 import { Button } from "../../components/ui/button";
 import { command, isTauri } from "../bridge";
+import { languageSetting, resolveLocale, translator, useT } from "../i18n";
 import { createStore } from "../island";
+import { getSetting } from "../settings";
+import { resolvePluginSettings, useResolvedPluginSettings } from "./registry";
 import { ensurePluginSDK } from "./sdk";
 import type { InstalledPlugin, IslandOverlayLayout, LoadedPluginPackage } from "./types";
 
@@ -42,8 +45,8 @@ export function unloadPlugin(id: string) {
 	const state = runtime.get()[id];
 	try {
 		state?.module?.dispose?.();
-	} catch (err) {
-		console.error("Plugin cleanup failed", id, err);
+	} catch {
+		console.error("Plugin cleanup failed", id);
 	}
 	if (state) {
 		registrations.delete(`${id}@${state.key.split(":")[0]}`);
@@ -65,7 +68,11 @@ export function unloadPlugin(id: string) {
 	});
 }
 async function readPackage(plugin: InstalledPlugin): Promise<LoadedPluginPackage> {
-	if (isTauri) return command<LoadedPluginPackage>("plugin_load", { id: plugin.manifest.id });
+	if (isTauri)
+		return command<LoadedPluginPackage>("plugin_load", {
+			id: plugin.manifest.id,
+			sha256: plugin.packageSha256,
+		});
 	const content = localStorage.getItem(`island_plugin_package_${plugin.manifest.id}`);
 	if (!content) throw Error("插件文件尚未下载");
 	return JSON.parse(content) as LoadedPluginPackage;
@@ -156,16 +163,24 @@ function useRuntime(plugin: InstalledPlugin) {
 	useEffect(() => {
 		if (plugin.packageSha256) void loadPlugin(plugin).catch(() => {});
 	}, [plugin]);
-	return state;
+	return state?.key === `${plugin.manifest.version}:${plugin.packageSha256}` ? state : undefined;
 }
 export function ExternalPluginPanel({ plugin }: { plugin: InstalledPlugin }) {
 	const state = useRuntime(plugin);
+	const t = useT();
+	const settings = useResolvedPluginSettings(plugin);
 	const Panel = state?.module?.Panel;
-	if (Panel) return <Panel key={state.key} settings={plugin.customSettings} />;
+	if (Panel && settings) return <Panel key={state.key} settings={settings} />;
 	return (
 		<div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
 			<p className="text-[13px] text-text-dim">
-				{state?.error || (!plugin.packageSha256 ? "需要下载独立插件文件，已有配置将保留。" : "正在加载已安装的插件…")}
+				{t(
+					state?.error
+						? "pluginQuality.loadFailed"
+						: !plugin.packageSha256
+							? "pluginQuality.downloadRequired"
+							: "pluginQuality.loadingPlugin",
+				)}
 			</p>
 			<Button
 				onClick={() => {
@@ -173,7 +188,7 @@ export function ExternalPluginPanel({ plugin }: { plugin: InstalledPlugin }) {
 					void command("open_settings");
 				}}
 			>
-				管理插件
+				{t("marketplace.ui.configure")}
 			</Button>
 		</div>
 	);
@@ -182,7 +197,8 @@ export function ExternalPluginPanel({ plugin }: { plugin: InstalledPlugin }) {
 export function ExternalPluginAppearance({ plugin, layout }: { plugin: InstalledPlugin; layout: IslandOverlayLayout }) {
 	const state = useRuntime(plugin);
 	const Appearance = state?.module?.Appearance;
-	return Appearance ? <Appearance key={state.key} settings={plugin.customSettings} layout={layout} /> : null;
+	const settings = useResolvedPluginSettings(plugin);
+	return Appearance && settings ? <Appearance key={state.key} settings={settings} layout={layout} /> : null;
 }
 
 export function ExternalPluginConfigure({
@@ -195,11 +211,12 @@ export function ExternalPluginConfigure({
 	onChange: (key: string, value: unknown) => void;
 }) {
 	const state = useRuntime(plugin);
+	const t = useT();
 	const Configure = state?.module?.Configure;
 	if (Configure) return <Configure key={state.key} settings={settings} onChange={onChange} />;
 	return (
 		<div className="rounded-xl border border-white/6 bg-white/3 px-4 py-5 text-center text-xs text-text-dim">
-			{state?.error || "正在加载插件配置…"}
+			{t(state?.error ? "pluginQuality.loadFailed" : "pluginQuality.loadingConfigure")}
 		</div>
 	);
 }
@@ -207,7 +224,8 @@ export function ExternalPluginConfigure({
 function Background({ plugin }: { plugin: InstalledPlugin }) {
 	const state = useRuntime(plugin);
 	const Owner = state?.module?.Background;
-	return Owner ? <Owner key={state.key} settings={plugin.customSettings} /> : null;
+	const settings = useResolvedPluginSettings(plugin);
+	return Owner && settings ? <Owner key={state.key} settings={settings} /> : null;
 }
 export function PluginBackgrounds({ plugins }: { plugins: InstalledPlugin[] }) {
 	useEffect(() => {
@@ -226,5 +244,20 @@ export function PluginBackgrounds({ plugins }: { plugins: InstalledPlugin[] }) {
 }
 export async function diagnosePlugin(plugin: InstalledPlugin, settings: Record<string, unknown>) {
 	const module = await loadPlugin(plugin);
-	return module.diagnose ? module.diagnose(settings) : { status: "info" as const, message: "此插件未提供连通性诊断。" };
+	if (!module.diagnose) {
+		return {
+			status: "info" as const,
+			message: translator(resolveLocale(getSetting(languageSetting)))("pluginQuality.diagnosticsUnavailable"),
+		};
+	}
+	const resolved = await resolvePluginSettings(plugin);
+	const result = await module.diagnose({ ...settings, ...resolved });
+	const secrets = Object.entries(resolved).flatMap(([key, value]) => {
+		const stored = plugin.customSettings[key];
+		return typeof stored === "string" && stored.startsWith("island:credential") && typeof value === "string" && value
+			? [value]
+			: [];
+	});
+	const redact = (value: string) => secrets.reduce((text, secret) => text.replaceAll(secret, "••••"), value);
+	return { ...result, message: redact(result.message), details: result.details && redact(result.details) };
 }

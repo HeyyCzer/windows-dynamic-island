@@ -32,14 +32,35 @@ impl Settings {
             .app_config_dir()
             .unwrap_or_else(|_| std::env::temp_dir())
             .join("settings.json");
-        let data = std::fs::read_to_string(&path)
+        let mut data = std::fs::read_to_string(&path)
             .ok()
             .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok())
             .unwrap_or_default();
-        Self {
+        let original = data.clone();
+        if let Some(plugins) = data.get_mut("plugins.installed") {
+            let _ = crate::providers::credentials::store_plugin_settings(plugins);
+        }
+        if let Some(token) = data.get_mut("calendar.navopath.token")
+            && let Some(secret) = token.as_str()
+            && !secret.is_empty()
+            && secret != crate::providers::credentials::PLUGIN_REFERENCE
+            && crate::providers::credentials::write(
+                "DynamicIsland.Plugin/com.island.navopath/legacy-token",
+                secret,
+            )
+            .is_ok()
+        {
+            *token = crate::providers::credentials::PLUGIN_REFERENCE.into();
+        }
+        let changed = data != original;
+        let settings = Self {
             path,
             data: Mutex::new(data),
+        };
+        if changed {
+            settings.save(&settings.data.lock().unwrap());
         }
+        settings
     }
 
     /// Current raw value of a setting (`None` = never set, use the default).
@@ -61,14 +82,88 @@ impl Settings {
     }
 }
 
-#[tauri::command]
-pub fn get_settings(settings: State<Settings>) -> Map<String, Value> {
-    settings.data.lock().unwrap().clone()
+fn public_settings(mut snapshot: Map<String, Value>) -> Map<String, Value> {
+    if let Some(plugins) = snapshot.get_mut("plugins.installed") {
+        crate::providers::credentials::hide_unmigrated_plugin_secrets(plugins);
+    }
+    if let Some(token) = snapshot.get_mut("calendar.navopath.token")
+        && token.as_str().is_some_and(|secret| !secret.is_empty())
+    {
+        *token = crate::providers::credentials::PLUGIN_REFERENCE.into();
+    }
+    snapshot
+}
+
+pub(crate) fn save_plugins(
+    app: &AppHandle,
+    mut value: Value,
+    expected: Option<Value>,
+) -> Result<Value, String> {
+    let settings = app.state::<Settings>();
+    let snapshot = {
+        let mut data = settings.data.lock().unwrap();
+        if let Some(expected) = expected {
+            let mut public = data
+                .get("plugins.installed")
+                .cloned()
+                .unwrap_or_else(|| Value::Array(Vec::new()));
+            crate::providers::credentials::hide_unmigrated_plugin_secrets(&mut public);
+            if public != expected {
+                return Err("pluginSettingsConflict".into());
+            }
+        }
+        if let (Some(incoming), Some(previous)) = (
+            value.as_array_mut(),
+            data.get("plugins.installed").and_then(Value::as_array),
+        ) {
+            for plugin in incoming {
+                let previous = previous
+                    .iter()
+                    .find(|old| old["manifest"]["id"] == plugin["manifest"]["id"]);
+                if let (Some(old), Some(fields)) =
+                    (previous, plugin["customSettings"].as_object_mut())
+                {
+                    for (key, entry) in fields {
+                        if entry.as_str() == Some(crate::providers::credentials::PLUGIN_REFERENCE)
+                            && let Some(value) = old["customSettings"].get(key)
+                        {
+                            *entry = value.clone();
+                        }
+                    }
+                }
+            }
+        }
+        crate::providers::credentials::store_plugin_settings(&mut value)?;
+        let mut next = data.clone();
+        next.insert("plugins.installed".into(), value.clone());
+        if let Some(dir) = settings.path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|_| "Could not create plugin settings directory")?;
+        }
+        let bytes =
+            serde_json::to_vec_pretty(&next).map_err(|_| "Could not encode plugin settings")?;
+        let tmp = settings.path.with_extension("plugins.tmp");
+        std::fs::write(&tmp, bytes).map_err(|_| "Could not write plugin settings")?;
+        std::fs::rename(&tmp, &settings.path).map_err(|_| "Could not replace plugin settings")?;
+        *data = next;
+        data.clone()
+    };
+    let _ = app.emit(CHANGED_EVENT, public_settings(snapshot));
+    Ok(value)
 }
 
 #[tauri::command]
-pub fn set_setting(app: AppHandle, key: String, value: Value) {
+pub fn get_settings(settings: State<Settings>) -> Map<String, Value> {
+    public_settings(settings.snapshot())
+}
+
+#[tauri::command]
+pub fn set_setting(app: AppHandle, key: String, value: Value) -> Result<(), String> {
+    if key == "plugins.installed" {
+        return save_plugins(&app, value, None).map(|_| ());
+    }
     set(&app, &key, value);
+    Ok(())
 }
 
 /// Store and broadcast a setting (backend side of `setSetting`).
@@ -76,11 +171,19 @@ pub fn set(app: &AppHandle, key: &str, value: Value) {
     let settings = app.state::<Settings>();
     let snapshot = {
         let mut data = settings.data.lock().unwrap();
+        if key == "pomodoro.state"
+            && let Some(current) = data.get(key).and_then(|saved| saved["revision"].as_u64())
+            && value["revision"]
+                .as_u64()
+                .is_none_or(|revision| revision <= current)
+        {
+            return;
+        }
         data.insert(key.to_string(), value);
         settings.save(&data);
         data.clone()
     };
-    let _ = app.emit(CHANGED_EVENT, snapshot);
+    let _ = app.emit(CHANGED_EVENT, public_settings(snapshot));
     if key == crate::tray::HIDDEN_KEY {
         crate::tray::sync_hidden(app);
     }
@@ -166,7 +269,10 @@ pub fn open_repo() {
 #[tauri::command]
 pub fn open_external(url: String) -> Result<(), String> {
     let lower = url.trim().to_lowercase();
-    if lower.starts_with("javascript:") || lower.starts_with("vbscript:") || lower.starts_with("data:") {
+    if lower.starts_with("javascript:")
+        || lower.starts_with("vbscript:")
+        || lower.starts_with("data:")
+    {
         return Err("disallowed protocol".into());
     }
     open_url(&url);
@@ -196,7 +302,11 @@ pub fn everything_query(
         .build()
         .into();
 
-    let ports = if p == 8080 { vec![8080, 80] } else { vec![p, 8080, 80] };
+    let ports = if p == 8080 {
+        vec![8080, 80]
+    } else {
+        vec![p, 8080, 80]
+    };
     let mut last_err = String::new();
 
     for port_num in ports {
@@ -217,7 +327,11 @@ pub fn everything_query(
         }
     }
 
-    Err(if last_err.is_empty() { "Everything HTTP connection failed".into() } else { last_err })
+    Err(if last_err.is_empty() {
+        "Everything HTTP connection failed".into()
+    } else {
+        last_err
+    })
 }
 
 /// Open Windows File Explorer with the specified file selected (Everything "Open Containing Folder").

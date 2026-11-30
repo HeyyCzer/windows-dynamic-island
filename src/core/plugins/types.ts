@@ -50,6 +50,7 @@ export interface PluginManifest {
 
 export interface InstalledPlugin {
 	packageSha256?: string;
+	settingsRevision?: number;
 	manifest: PluginManifest;
 	installedAt: number;
 	enabled: boolean;

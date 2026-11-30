@@ -24,6 +24,7 @@ import { isAppearancePlugin } from "../../core/plugins/appearancePlugin";
 import { useCatalog } from "../../core/plugins/catalog";
 import {
 	installPlugin,
+	isPluginCredentialReference,
 	pluginText,
 	renderPluginIcon,
 	togglePlugin,
@@ -34,6 +35,7 @@ import {
 } from "../../core/plugins/registry";
 import { diagnosePlugin, ExternalPluginConfigure } from "../../core/plugins/runtime";
 import type { PluginSettingField } from "../../core/plugins/types";
+import { ParentalControls } from "../../modules/games/ParentalControls";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { Toggle } from "../components/Toggle";
@@ -41,7 +43,7 @@ import { Toggle } from "../components/Toggle";
 export function PluginPage({
 	pluginId: propPluginId,
 	from = "marketplace",
-	values: _propValues,
+	values = {},
 }: {
 	pluginId?: string;
 	from?: "modules" | "marketplace";
@@ -68,6 +70,7 @@ export function PluginPage({
 		...(plugin?.customSettings ?? {}),
 	}));
 	const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
+	const [saveError, setSaveError] = useState(false);
 	const [saveNotification, setSaveNotification] = useState(false);
 	const [confirmUninstall, setConfirmUninstall] = useState(false);
 	const [installing, setInstalling] = useState(false);
@@ -102,17 +105,23 @@ export function PluginPage({
 		plugin?.source === "marketplace" && catalogItem?.sha256 && plugin.packageSha256 !== catalogItem.sha256,
 	);
 
-	const handleSettingChange = (key: string, value: unknown) => {
+	const handleSettingChange = async (key: string, value: unknown) => {
 		const updated = { ...formValues, [key]: value };
 		setFormValues(updated);
 		if (plugin) {
-			updatePluginSettings(plugin.manifest.id, { [key]: value });
+			try {
+				await updatePluginSettings(plugin.manifest.id, { [key]: value });
+				setSaveError(false);
+			} catch {
+				setSaveError(true);
+				return;
+			}
 			setSaveNotification(true);
 			setTimeout(() => setSaveNotification(false), 2000);
 		}
 	};
 
-	const handleResetDefaults = () => {
+	const handleResetDefaults = async () => {
 		if (!settingsManifest.settings) return;
 		const defaults: Record<string, unknown> = {};
 		for (const s of settingsManifest.settings) {
@@ -120,7 +129,13 @@ export function PluginPage({
 		}
 		setFormValues(defaults);
 		if (plugin) {
-			updatePluginSettings(plugin.manifest.id, defaults);
+			try {
+				await updatePluginSettings(plugin.manifest.id, defaults);
+				setSaveError(false);
+			} catch {
+				setSaveError(true);
+				return;
+			}
 			setSaveNotification(true);
 			setTimeout(() => setSaveNotification(false), 2000);
 		}
@@ -132,8 +147,8 @@ export function PluginPage({
 		setUpdateError(null);
 		try {
 			await updatePlugin(catalogItem);
-		} catch (error) {
-			setUpdateError(error instanceof Error ? error.message : String(error));
+		} catch {
+			setUpdateError(t("pluginQuality.updateFailed"));
 		} finally {
 			setUpdating(false);
 		}
@@ -146,10 +161,10 @@ export function PluginPage({
 		try {
 			if (!plugin?.packageSha256) throw Error(t("marketplace.ui.notInstalledTitle"));
 			setDiagResult(await diagnosePlugin(plugin, formValues));
-		} catch (err) {
+		} catch {
 			setDiagResult({
 				status: "error",
-				message: `${t("marketplace.ui.testingConnection")} ${err instanceof Error ? err.message : String(err)}`,
+				message: t("pluginQuality.diagnosticsFailed"),
 			});
 		} finally {
 			setDiagLoading(false);
@@ -177,7 +192,11 @@ export function PluginPage({
 				)}
 			</div>
 
-			{/* Plugin Banner Header */}
+			{saveError && (
+				<p role="alert" className="text-rose-300">
+					{t("pluginQuality.settingsFailed")}
+				</p>
+			)}
 			<div className="flex items-start gap-4">
 				<div
 					className="flex size-14 shrink-0 items-center justify-center rounded-2xl shadow-lg ring-1 ring-white/10"
@@ -231,7 +250,7 @@ export function PluginPage({
 							)}
 						</span>
 						{manifest.tags && manifest.tags.length > 0 && (
-							<div className="flex items-center gap-1">
+							<div className="flex flex-wrap items-center gap-1">
 								{manifest.tags.map((tag) => (
 									<span key={tag} className="rounded bg-white/4 px-1.5 py-0.5 text-[10px] text-text-faint">
 										#{tag}
@@ -262,7 +281,8 @@ export function PluginPage({
 								try {
 									await installPlugin(manifest);
 								} catch (error) {
-									setInstallError(error instanceof Error ? error.message : String(error));
+									if (!(error instanceof Error) || error.message !== "pluginInstallCancelled")
+										setInstallError(t("pluginQuality.installFailed"));
 								} finally {
 									setInstalling(false);
 								}
@@ -310,6 +330,7 @@ export function PluginPage({
 					</Card>
 
 					{/* Card 2: Parameters & Settings Form */}
+					{targetId === "com.island.mini-games" && <ParentalControls values={values} />}
 					{settingsManifest.configure === "custom" && plugin && (
 						<div className="flex flex-col gap-1.5">
 							<h2 className="px-1 text-xs font-bold tracking-wider text-text-faint uppercase">
@@ -573,6 +594,7 @@ function SettingRow({
 	onChange: (val: unknown) => void;
 }) {
 	const t = useT();
+	const [secretDraft, setSecretDraft] = useState<string | null>(null);
 	return (
 		<Row
 			label={field.labelKey ? t(field.labelKey) : field.label}
@@ -583,7 +605,7 @@ function SettingRow({
 					value={String(value ?? "")}
 					onChange={(e) => onChange(e.target.value)}
 					placeholder={String(field.default ?? "")}
-					className="w-56"
+					className="w-44 max-w-full"
 				/>
 			)}
 
@@ -600,9 +622,18 @@ function SettingRow({
 				<div className="relative flex items-center">
 					<Input
 						type={showPassword ? "text" : "password"}
-						value={String(value ?? "")}
-						onChange={(e) => onChange(e.target.value)}
-						placeholder="••••••••••••••••"
+						value={secretDraft ?? ""}
+						onChange={(e) => setSecretDraft(e.target.value)}
+						onBlur={() => {
+							if (secretDraft !== null) {
+								onChange(secretDraft);
+								setSecretDraft(null);
+							}
+						}}
+						onKeyDown={(event) => {
+							if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+						}}
+						placeholder={isPluginCredentialReference(value) ? "••••••••••••••••" : undefined}
 						className="w-56 pr-8 font-mono"
 					/>
 					<button

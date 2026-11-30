@@ -1,86 +1,100 @@
 import { CircleIcon, ExternalLinkIcon, Gamepad2Icon, MessageSquareIcon, RefreshCwIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { openExternal } from "../../../core/bridge";
+import { useCallback } from "react";
+import { command, isTauri, openExternal } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
 import { NeedsConfigCard } from "./NeedsConfigCard";
+import { usePluginRefresh } from "./usePluginRefresh";
 
 interface SteamFriend {
 	id: string;
 	name: string;
 	game?: string;
-	status: "in-game" | "online" | "away";
+	status: "inGame" | "online" | "away" | "offline";
 }
 
 interface RawPlayer {
 	steamid: string;
 	personaname?: string;
 	gameextrainfo?: string;
+	gameid?: string;
 	personastate: number;
 }
 
 export function SteamFriendsWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
-	const translate = useRef(t);
-	translate.current = t;
-	const isConfigured = Boolean(settings.configured && settings.steamApiKey && settings.steamId64);
-	const apiKey = String(settings.steamApiKey || "").trim();
-	const steamId = String(settings.steamId64 || "").trim();
-
-	const [friends, setFriends] = useState<SteamFriend[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-
-	const fetchSteamFriends = useCallback(async () => {
-		if (!apiKey || !steamId) return;
-		setLoading(true);
-		setError(null);
-
-		try {
-			// Query Steam Web API: GetFriendList then GetPlayerSummaries
-			const friendListRes = await fetch(
-				`https://api.steampowered.com/ISteamUser/GetFriendList/v0001/?key=${apiKey}&steamid=${steamId}&relationship=friend`,
-			);
-			if (!friendListRes.ok) throw new Error(translate.current("marketplace.widgets.pluginExtras.steam.unavailable"));
-			const friendJson = await friendListRes.json();
-			const rawFriends = (friendJson.friendslist?.friends || []) as { steamid: string }[];
-			if (!rawFriends.length) {
-				setFriends([]);
-				return;
+	const apiKey = String(settings.steamApiKey ?? "").trim();
+	const steamId = String(settings.steamId64 ?? "").trim();
+	const isConfigured = Boolean(apiKey && steamId);
+	const fetchSteamFriends = useCallback(
+		async (signal: AbortSignal) => {
+			let players: RawPlayer[];
+			if (isTauri) {
+				try {
+					players = await command<RawPlayer[]>("plugin_steam_friends", { steamId });
+				} catch (error) {
+					throw Error(typeof error === "string" ? error : "steamError");
+				}
+			} else {
+				const request = async <T,>(method: string, args: Record<string, string>): Promise<T> => {
+					const params = new URLSearchParams({ key: apiKey, ...args });
+					const response = await fetch(`https://api.steampowered.com/ISteamUser/${method}/?${params}`, { signal });
+					if (response.status === 401 || response.status === 403) throw Error("steamPrivate");
+					if (response.status === 429) throw Error("steamRate");
+					if (!response.ok) throw Error("steamError");
+					return response.json() as Promise<T>;
+				};
+				const list = await request<{ friendslist?: { friends?: { steamid: string }[] } }>("GetFriendList/v0001", {
+					steamid: steamId,
+					relationship: "friend",
+				});
+				if (!Array.isArray(list.friendslist?.friends)) throw Error("steamError");
+				const ids = [
+					...new Set(list.friendslist.friends.map((friend) => friend.steamid).filter((id) => /^\d{17}$/.test(id))),
+				];
+				players = [];
+				for (let offset = 0; offset < ids.length; offset += 100) {
+					const result = await request<{ response?: { players?: RawPlayer[] } }>("GetPlayerSummaries/v0002", {
+						steamids: ids.slice(offset, offset + 100).join(","),
+					});
+					if (!Array.isArray(result.response?.players)) throw Error("steamError");
+					players.push(...result.response.players);
+				}
 			}
-
-			const ids = rawFriends
-				.slice(0, 16)
-				.map((f) => f.steamid)
-				.join(",");
-			const summariesRes = await fetch(
-				`https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${apiKey}&steamids=${ids}`,
-			);
-			const summariesJson = await summariesRes.json();
-			const players = (summariesJson.response?.players || []) as RawPlayer[];
-
-			const parsed: SteamFriend[] = players
-				.map((p) => ({
-					id: p.steamid,
-					name: p.personaname || translate.current("marketplace.widgets.pluginExtras.steam.friendFallback"),
-					game: p.gameextrainfo,
-					status: (p.gameextrainfo ? "in-game" : p.personastate > 0 ? "online" : "away") as SteamFriend["status"],
-				}))
-				.sort((a, b) => (b.game ? 1 : 0) - (a.game ? 1 : 0));
-
-			setFriends(parsed);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
-		} finally {
-			setLoading(false);
-		}
-	}, [apiKey, steamId]);
-
-	useEffect(() => {
-		if (isConfigured) {
-			fetchSteamFriends();
-		}
-	}, [isConfigured, fetchSteamFriends]);
+			const rank = { inGame: 0, online: 1, away: 2, offline: 3 };
+			return players
+				.map(
+					(player): SteamFriend => ({
+						id: player.steamid,
+						name: player.personaname ?? "",
+						game: player.gameextrainfo,
+						status:
+							(player.gameid && player.gameid !== "0") || player.gameextrainfo
+								? "inGame"
+								: player.personastate === 0
+									? "offline"
+									: [2, 3, 4].includes(player.personastate)
+										? "away"
+										: "online",
+					}),
+				)
+				.sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
+		},
+		[apiKey, steamId],
+	);
+	const {
+		data: friends = [],
+		loading,
+		error,
+		refresh,
+	} = usePluginRefresh(`steam:${steamId}`, 120_000, fetchSteamFriends, isConfigured);
+	const errorText = error
+		? t(
+				error === "steamPrivate" || error === "steamRate"
+					? (`pluginQuality.${error}` as "pluginQuality.steamPrivate" | "pluginQuality.steamRate")
+					: "pluginQuality.steamError",
+			)
+		: null;
 
 	if (!isConfigured) {
 		return (
@@ -111,7 +125,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 		);
 	}
 
-	const playingFriends = friends.filter((f) => f.status === "in-game");
+	const playingFriends = friends.filter((f) => f.status === "inGame");
 
 	return (
 		<div className="flex h-full flex-col justify-center gap-2 px-1 select-none">
@@ -131,7 +145,9 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 							</span>
 						</div>
 						<p className="text-[11px] text-text-faint whitespace-nowrap">
-							{t("marketplace.widgets.pluginExtras.steam.friendsOnline", { n: friends.length })}
+							{t("marketplace.widgets.pluginExtras.steam.friendsOnline", {
+								n: friends.filter((friend) => friend.status !== "offline").length,
+							})}
 						</p>
 					</div>
 				</div>
@@ -139,7 +155,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 				<div className="flex items-center gap-2 ml-3">
 					<button
 						type="button"
-						onClick={fetchSteamFriends}
+						onClick={refresh}
 						disabled={loading}
 						className="flex size-7.5 items-center justify-center rounded-full bg-white/6 text-text-faint hover:bg-white/12 hover:text-text transition-colors"
 						title={t("marketplace.widgets.pluginExtras.steam.refresh")}
@@ -163,13 +179,17 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 				</div>
 			</div>
 
-			{/* Friends Cards or Real Empty State */}
+			{errorText && friends.length > 0 && (
+				<p role="status" className="text-xs text-amber-200">
+					{errorText}
+				</p>
+			)}
 			{friends.length === 0 ? (
 				<div className="flex items-center justify-center py-4 text-xs text-text-faint">
 					{loading
 						? t("marketplace.widgets.pluginExtras.steam.loading")
 						: error
-							? error
+							? errorText
 							: t("marketplace.widgets.pluginExtras.steam.empty")}
 				</div>
 			) : (
@@ -183,7 +203,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 								<div className="flex items-center gap-2 min-w-0">
 									<div className="relative shrink-0">
 										<div className="flex size-6 items-center justify-center rounded-lg bg-purple-500/20 text-[10px] font-bold text-text">
-											{f.name.slice(0, 1)}
+											{f.name.slice(0, 1) || "?"}
 										</div>
 										<CircleIcon
 											size={6}
@@ -192,7 +212,9 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 											}`}
 										/>
 									</div>
-									<span className="truncate text-[11.5px] font-semibold text-text">{f.name}</span>
+									<span className="truncate text-[11.5px] font-semibold text-text">
+										{f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback")}
+									</span>
 								</div>
 
 								<button
@@ -212,7 +234,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 								<span className="truncate rounded px-1.5 py-0.2 text-[10px] font-medium bg-emerald-500/12 text-emerald-400">
 									{f.game
 										? t("marketplace.widgets.pluginExtras.steam.playing", { game: f.game })
-										: t("marketplace.widgets.pluginExtras.steam.online")}
+										: t(`pluginQuality.steamStatus.${f.status}`)}
 								</span>
 							</div>
 						</div>

@@ -69,7 +69,7 @@ fn validate(package: &Package) -> Result<&str, String> {
     {
         return Err("插件版本无效".into());
     }
-    if package.format_version != 1 || manifest["sdkVersion"].as_u64() != Some(1) {
+    if package.format_version != 1 || !matches!(manifest["sdkVersion"].as_u64(), Some(1 | 2)) {
         return Err("插件需要不同版本的宿主 SDK".into());
     }
     if manifest["name"]
@@ -164,6 +164,11 @@ fn install(
     {
         return Err("插件身份、版本或 SHA-256 校验失败；原版本未更改".into());
     }
+    if let Ok(current) = load(root, &id)
+        && current.sha256 == sha256
+    {
+        return Ok(current);
+    }
     std::fs::create_dir_all(root).map_err(|_| "无法创建插件目录")?;
     let css_hash = digest(package.css.as_bytes());
     let css_path = root.join(format!("{css_hash}.css"));
@@ -180,14 +185,23 @@ fn install(
     };
     let bytes = serde_json::to_vec(&stored).map_err(|_| "无法保存插件清单")?;
     write_atomic(&root.join(format!("{id}.json")), &bytes)?;
-    load(root, &id)
+    Ok(Loaded {
+        manifest: stored.manifest,
+        code: stored.code,
+        css: package.css,
+        sha256: stored.sha256,
+    })
 }
 
 fn load(root: &Path, id: &str) -> Result<Loaded, String> {
+    load_version(root, id, "json")
+}
+
+fn load_version(root: &Path, id: &str, suffix: &str) -> Result<Loaded, String> {
     if !valid_id(id) {
         return Err("插件 id 无效".into());
     }
-    let bytes = std::fs::read(root.join(format!("{id}.json")))
+    let bytes = std::fs::read(root.join(format!("{id}.{suffix}")))
         .map_err(|_| "插件文件尚未下载，请在设置中安装")?;
     if bytes.len() as u64 > LIMIT {
         return Err("本地插件文件过大".into());
@@ -280,12 +294,184 @@ pub async fn plugin_load(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     id: String,
+    sha256: Option<String>,
 ) -> Result<Loaded, String> {
     allow_window(&window, false)?;
     let root = cache_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || load(&root, &id))
-        .await
-        .map_err(|_| "插件加载已停止")?
+    tauri::async_runtime::spawn_blocking(move || {
+        let current = load(&root, &id);
+        let Some(expected) = sha256 else {
+            return current;
+        };
+        if current
+            .as_ref()
+            .is_ok_and(|package| package.sha256 == expected)
+        {
+            return current;
+        }
+        let previous = load_version(&root, &id, "previous")?;
+        if previous.sha256 != expected {
+            return Err("Plugin package does not match the installed record".into());
+        }
+        Ok(previous)
+    })
+    .await
+    .map_err(|_| "插件加载已停止")?
+}
+
+#[tauri::command]
+pub fn plugin_rollback(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    id: String,
+    sha256: String,
+) -> Result<(), String> {
+    allow_window(&window, true)?;
+    let root = cache_dir(&app)?;
+    restore_previous(&root, &id, &sha256)
+}
+
+fn restore_previous(root: &Path, id: &str, sha256: &str) -> Result<(), String> {
+    let previous = load_version(root, id, "previous")?;
+    if previous.sha256 != sha256 {
+        return Err("Previous plugin package does not match the installed record".into());
+    }
+    let bytes = std::fs::read(root.join(format!("{id}.previous")))
+        .map_err(|_| "Could not read the previous package")?;
+    write_atomic(&root.join(format!("{id}.json")), &bytes)
+}
+
+#[tauri::command]
+pub fn plugin_save_settings(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    plugins: Value,
+    expected: Value,
+) -> Result<Value, String> {
+    allow_window(&window, false)?;
+    crate::settings::save_plugins(&app, plugins, Some(expected))
+}
+
+#[tauri::command]
+pub fn plugin_resolve_settings(
+    window: tauri::WebviewWindow,
+    settings: tauri::State<crate::settings::Settings>,
+    id: String,
+) -> Result<Value, String> {
+    allow_window(&window, false)?;
+    if !valid_id(&id) {
+        return Err("Invalid plugin identity".into());
+    }
+    let installed = settings.get("plugins.installed").unwrap_or_default();
+    if id == "com.island.navopath"
+        && !installed.as_array().is_some_and(|entries| {
+            entries.iter().any(|plugin| {
+                plugin["manifest"]["id"] == id && plugin["customSettings"].get("token").is_some()
+            })
+        })
+    {
+        let token = settings.get("calendar.navopath.token").unwrap_or_default();
+        return Ok(serde_json::json!({
+            "token": if token.as_str() == Some(crate::providers::credentials::PLUGIN_REFERENCE) {
+                crate::providers::credentials::read("DynamicIsland.Plugin/com.island.navopath/legacy-token").unwrap_or_default()
+            } else { token.as_str().unwrap_or_default().to_owned() },
+            "mcpEndpoint": settings.get("calendar.navopath.endpoint")
+        }));
+    }
+    Ok(installed
+        .as_array()
+        .and_then(|plugins| plugins.iter().find(|plugin| plugin["manifest"]["id"] == id))
+        .map(|plugin| crate::providers::credentials::resolve_plugin_settings(&id, plugin))
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+pub async fn plugin_steam_friends(
+    window: tauri::WebviewWindow,
+    steam_id: String,
+) -> Result<Value, String> {
+    allow_window(&window, false)?;
+    if steam_id.len() != 17 || !steam_id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("steamError".into());
+    }
+    let installed = window
+        .state::<crate::settings::Settings>()
+        .get("plugins.installed")
+        .unwrap_or_default();
+    let plugin = installed
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item["manifest"]["id"] == "com.island.steam-friends")
+        })
+        .ok_or("steamPrivate")?;
+    let resolved =
+        crate::providers::credentials::resolve_plugin_settings("com.island.steam-friends", plugin);
+    let key = resolved["steamApiKey"]
+        .as_str()
+        .filter(|key| !key.is_empty())
+        .ok_or("steamPrivate")?
+        .to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(12)))
+            .build()
+            .into();
+        let request = |method: &str, params: &[(&str, &str)]| -> Result<Value, String> {
+            let mut url = url::Url::parse(&format!(
+                "https://api.steampowered.com/ISteamUser/{method}/"
+            ))
+            .map_err(|_| "steamError")?;
+            url.query_pairs_mut()
+                .append_pair("key", &key)
+                .extend_pairs(params.iter().copied());
+            let body = agent
+                .get(url.as_str())
+                .call()
+                .map_err(|error| match error {
+                    ureq::Error::StatusCode(401 | 403) => "steamPrivate",
+                    ureq::Error::StatusCode(429) => "steamRate",
+                    _ => "steamError",
+                })?
+                .body_mut()
+                .with_config()
+                .limit(LIMIT)
+                .read_to_string()
+                .map_err(|_| "steamError")?;
+            serde_json::from_str(&body).map_err(|_| "steamError".into())
+        };
+        let list = request(
+            "GetFriendList/v0001",
+            &[("steamid", &steam_id), ("relationship", "friend")],
+        )?;
+        let ids = list["friendslist"]["friends"]
+            .as_array()
+            .ok_or("steamError")?
+            .iter()
+            .filter_map(|item| item["steamid"].as_str())
+            .filter(|id| id.len() == 17 && id.bytes().all(|byte| byte.is_ascii_digit()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let mut players = Vec::new();
+        for batch in ids.chunks(100) {
+            let summaries = request(
+                "GetPlayerSummaries/v0002",
+                &[("steamids", &batch.join(","))],
+            )?;
+            players.extend(
+                summaries["response"]["players"]
+                    .as_array()
+                    .ok_or("steamError")?
+                    .iter()
+                    .cloned(),
+            );
+        }
+        Ok(Value::Array(players))
+    })
+    .await
+    .map_err(|_| "steamError".to_owned())?
 }
 
 #[tauri::command]
@@ -385,6 +571,12 @@ mod tests {
         );
         install(&root, &fixture("1.1.0"), None).unwrap();
         assert!(root.join("test.example.previous").is_file());
+        assert!(restore_previous(&root, "test.example", &"0".repeat(64)).is_err());
+        restore_previous(&root, "test.example", &installed.sha256).unwrap();
+        assert_eq!(
+            load(&root, "test.example").unwrap().manifest["version"],
+            "1.0.0"
+        );
         assert_eq!(
             std::fs::read_dir(&root)
                 .unwrap()

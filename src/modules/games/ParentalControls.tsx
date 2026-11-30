@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { NumberField, Select } from "../../components/ui/form";
+import { useLocale, useT } from "../../core/i18n";
 import { setSetting } from "../../core/settings";
 import { defaultParental, HISTORY_KEY, PARENTAL_KEY, type ParentalConfig, readUsage } from "./access";
 import { GAME_LIST } from "./catalog";
@@ -9,7 +10,7 @@ const PIN_KEY = "games.parentalPin.v1";
 const ATTEMPTS_KEY = "games.parentalPinAttempts.v1";
 type PinRecord = { salt: string; digest: string };
 type HistoryDay = { seconds: number; byGame: Record<string, number>; plays: number };
-const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 const button = "rounded-lg bg-white/8 px-2.5 py-1.5 text-xs text-text hover:bg-white/12 disabled:opacity-40";
 
 function encode(bytes: Uint8Array) {
@@ -45,19 +46,22 @@ function history() {
 		return {};
 	}
 }
-function duration(seconds: number) {
-	const minutes = Math.floor(seconds / 60),
-		hours = Math.floor(minutes / 60);
-	return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
-}
 
 export function ParentalControls({ values }: { values: Record<string, unknown> }) {
+	const t = useT();
+	const locale = useLocale();
+	const days = Array.from({ length: 7 }, (_, index) =>
+		new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2024, 0, 7 + index)),
+	);
 	const [config, setConfig] = useState<ParentalConfig>(() => ({
 		...defaultParental,
 		...(values[PARENTAL_KEY] as Partial<ParentalConfig> | undefined),
 	}));
 	const pin = readPin(values[PIN_KEY]);
-	const [unlocked, setUnlocked] = useState(!pin);
+	const duration = (seconds: number) =>
+		t("pluginQuality.workedTime", { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
+	const [verifiedDigest, setVerifiedDigest] = useState<string | undefined>();
+	const unlocked = !pin || verifiedDigest === pin.digest;
 	const [pinEntry, setPinEntry] = useState("");
 	const [newPin, setNewPin] = useState("");
 	const [confirmPin, setConfirmPin] = useState("");
@@ -92,16 +96,17 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 	}, [records]);
 	const update = (change: Partial<ParentalConfig>) => setConfig((current) => ({ ...current, ...change }));
 	const save = () => {
+		if (!unlocked) return;
 		setSetting(PARENTAL_KEY, config);
-		setMessage("Parental settings saved.");
+		setMessage(t("pluginQuality.parental.saved"));
 	};
 	const unlock = async (event: React.FormEvent) => {
 		event.preventDefault();
 		if (attempts.until > Date.now())
-			return setMessage(`Try again in ${Math.ceil((attempts.until - Date.now()) / 1000)} seconds.`);
+			return setMessage(t("pluginQuality.parental.retry", { n: Math.ceil((attempts.until - Date.now()) / 1000) }));
 		try {
 			if (!pin || equal(await pinDigest(pinEntry, decode(pin.salt)), pin.digest)) {
-				setUnlocked(true);
+				setVerifiedDigest(pin?.digest);
 				setPinEntry("");
 				setMessage("");
 				setAttempts({ count: 0, until: 0 });
@@ -109,7 +114,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 				return;
 			}
 		} catch {
-			setMessage("PIN verification is unavailable on this device.");
+			setMessage(t("pluginQuality.parental.verifyFailed"));
 			return;
 		}
 		const count = attempts.count + 1,
@@ -117,40 +122,43 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 		setAttempts(next);
 		localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(next));
 		setPinEntry("");
-		setMessage(next.until ? "Too many attempts. Wait one minute." : "That PIN did not match.");
+		setMessage(next.until ? t("pluginQuality.parental.tooMany") : t("pluginQuality.parental.wrong"));
 	};
 	const setPin = async (event: React.FormEvent) => {
 		event.preventDefault();
-		if (!/^\d{4,12}$/.test(newPin)) return setMessage("Use 4–12 digits for the PIN.");
-		if (newPin !== confirmPin) return setMessage("The PINs do not match.");
+		if (!unlocked) return;
+		if (!/^\d{4,12}$/.test(newPin)) return setMessage(t("pluginQuality.parental.digits"));
+		if (newPin !== confirmPin) return setMessage(t("pluginQuality.parental.mismatch"));
 		try {
 			const salt = crypto.getRandomValues(new Uint8Array(16));
-			setSetting(PIN_KEY, { salt: encode(salt), digest: await pinDigest(newPin, salt) });
-			setUnlocked(true);
+			const digest = await pinDigest(newPin, salt);
+			setSetting(PIN_KEY, { salt: encode(salt), digest });
+			setVerifiedDigest(digest);
 			setNewPin("");
 			setConfirmPin("");
-			setMessage("PIN saved on this device.");
+			setMessage(t("pluginQuality.parental.pinSaved"));
 		} catch {
-			setMessage("Secure PIN storage is unavailable on this device.");
+			setMessage(t("pluginQuality.parental.pinFailed"));
 		}
 	};
 	const removePin = () => {
+		if (!unlocked) return;
 		setSetting(PIN_KEY, null);
-		setUnlocked(true);
-		setMessage("PIN removed.");
+		setVerifiedDigest(undefined);
+		setMessage(t("pluginQuality.parental.removed"));
 	};
 	const dayRows = Object.keys(records).sort().reverse().slice(0, 7);
 	return (
 		<section className="space-y-3 py-3" data-no-drag>
 			<div className="flex items-center justify-between gap-2">
 				<div>
-					<h2 className="text-sm font-semibold">Game Parental Controls</h2>
+					<h2 className="text-sm font-semibold">{t("games.parentalTitle")}</h2>
 					<p className="text-[11px] text-text-dim">
 						An app-level game lock. It does not replace Windows Family Safety.
 					</p>
 				</div>
 				{pin && unlocked && (
-					<button type="button" className={button} onClick={() => setUnlocked(false)}>
+					<button type="button" className={button} onClick={() => setVerifiedDigest(undefined)}>
 						Lock settings
 					</button>
 				)}
@@ -159,7 +167,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 				<form onSubmit={unlock} className="flex items-center gap-2 rounded-xl bg-white/5 p-3">
 					<input
 						className="w-32 rounded-lg bg-white/8 px-3 py-2 text-sm"
-						aria-label="Parent PIN"
+						aria-label={t("pluginQuality.parental.pin")}
 						type="password"
 						inputMode="numeric"
 						autoComplete="off"
@@ -167,21 +175,21 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 						value={pinEntry}
 						onChange={(event) => setPinEntry(event.target.value)}
 					/>
-					<Button type="submit">Unlock controls</Button>
+					<Button type="submit">{t("pluginQuality.parental.unlock")}</Button>
 				</form>
 			) : (
 				<>
 					<div className="grid grid-cols-3 gap-2 rounded-xl bg-white/5 p-3 text-xs">
-						<Stat label="Today" value={duration(snapshot.totalSeconds)} />
-						<Stat label="Last 7 days" value={duration(stats[0])} />
-						<Stat label="Last 30 days" value={duration(stats[1])} />
+						<Stat label={t("pluginQuality.parental.today")} value={duration(snapshot.totalSeconds)} />
+						<Stat label={t("pluginQuality.parental.week")} value={duration(stats[0])} />
+						<Stat label={t("pluginQuality.parental.month")} value={duration(stats[1])} />
 						<div className="col-span-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-white/8 pt-2 text-text-dim">
 							{GAME_LIST.map((game) => (
 								<span key={game.id}>
-									{game.title}: {duration(snapshot.byGame[game.id] ?? 0)}
+									{t(`pluginQuality.miniGames.gameTitle.${game.id}`)} · {duration(snapshot.byGame[game.id] ?? 0)}
 								</span>
 							))}
-							<span>{snapshot.plays} starts today</span>
+							<span>{t("pluginQuality.parental.starts", { n: snapshot.plays })}</span>
 						</div>
 						{dayRows.length > 1 && (
 							<div className="col-span-3 flex gap-3 overflow-x-auto text-[10px] text-text-faint">
@@ -196,7 +204,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 					<div
 						role="img"
 						className="flex h-16 items-end gap-1.5 rounded-xl bg-white/5 px-3 py-2"
-						aria-label="Daily game time during the last week"
+						aria-label={t("pluginQuality.parental.chart")}
 					>
 						{dayRows
 							.slice(0, 7)
@@ -221,22 +229,22 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 					</div>
 					<div className="grid grid-cols-2 gap-2">
 						<div className="space-y-1 text-xs">
-							<span>Access mode</span>
+							<span>{t("pluginQuality.parental.mode")}</span>
 							<Select
 								className="w-full"
 								value={config.mode}
 								onChange={(event) => update({ mode: event.target.value as ParentalConfig["mode"] })}
 							>
-								<option value="allow">Allow games</option>
-								<option value="limited">Time limited</option>
-								<option value="scheduled">Scheduled access</option>
-								<option value="blocked">Block games</option>
+								<option value="allow">{t("pluginQuality.parental.allow")}</option>
+								<option value="limited">{t("pluginQuality.parental.limited")}</option>
+								<option value="scheduled">{t("pluginQuality.parental.scheduled")}</option>
+								<option value="blocked">{t("pluginQuality.parental.blocked")}</option>
 							</Select>
 						</div>
 						<div className="space-y-1 text-xs">
-							<span>Per-session limit</span>
+							<span>{t("pluginQuality.parental.session")}</span>
 							<NumberField
-								aria-label="Per-session limit"
+								aria-label={t("pluginQuality.parental.session")}
 								min={1}
 								max={240}
 								unit="min"
@@ -245,9 +253,9 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 							/>
 						</div>
 						<div className="space-y-1 text-xs">
-							<span>Weekday daily limit</span>
+							<span>{t("pluginQuality.parental.weekday")}</span>
 							<NumberField
-								aria-label="Weekday daily limit"
+								aria-label={t("pluginQuality.parental.weekday")}
 								min={1}
 								max={600}
 								unit="min"
@@ -256,9 +264,9 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 							/>
 						</div>
 						<div className="space-y-1 text-xs">
-							<span>Weekend daily limit</span>
+							<span>{t("pluginQuality.parental.weekend")}</span>
 							<NumberField
-								aria-label="Weekend daily limit"
+								aria-label={t("pluginQuality.parental.weekend")}
 								min={1}
 								max={600}
 								unit="min"
@@ -291,7 +299,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 					</div>
 					{(config.mode === "scheduled" || config.scheduleEnabled) && (
 						<div className="space-y-1 rounded-xl bg-white/5 p-2.5">
-							<div className="text-xs font-medium">Allowed hours by day</div>
+							<div className="text-xs font-medium">{t("pluginQuality.parental.byDay")}</div>
 							{days.map((day, index) => (
 								<div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-[11px]" key={day}>
 									<label className="flex items-center gap-1">
@@ -309,7 +317,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 										{day}
 									</label>
 									<input
-										aria-label={`${day} start time`}
+										aria-label={t("pluginQuality.parental.from", { day })}
 										type="time"
 										value={config.schedule[index]?.start ?? "08:00"}
 										onChange={(event) =>
@@ -321,9 +329,9 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 										}
 										className="rounded bg-white/8 px-1.5 py-1"
 									/>
-									<span>to</span>
+									<span>{t("pluginQuality.parental.to")}</span>
 									<input
-										aria-label={`${day} end time`}
+										aria-label={t("pluginQuality.parental.until", { day })}
 										type="time"
 										value={config.schedule[index]?.end ?? "21:00"}
 										onChange={(event) =>
@@ -348,7 +356,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 						Block games during Pomodoro focus sessions
 					</label>
 					<div className="flex flex-wrap items-center gap-2">
-						<Button onClick={save}>Save rules</Button>
+						<Button onClick={save}>{t("pluginQuality.parental.save")}</Button>
 						{pin && (
 							<button type="button" className={button} onClick={removePin}>
 								Remove PIN
@@ -357,7 +365,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 					</div>
 					<form onSubmit={setPin} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-xl bg-white/5 p-3">
 						<label className="space-y-1 text-xs">
-							<span>{pin ? "New PIN" : "Set a parent PIN"}</span>
+							<span>{pin ? t("pluginQuality.parental.newPin") : t("pluginQuality.parental.setParent")}</span>
 							<input
 								className="block w-full rounded-lg bg-white/8 px-2.5 py-2"
 								type="password"
@@ -369,7 +377,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 							/>
 						</label>
 						<label className="space-y-1 text-xs">
-							<span>Confirm PIN</span>
+							<span>{t("pluginQuality.parental.confirm")}</span>
 							<input
 								className="block w-full rounded-lg bg-white/8 px-2.5 py-2"
 								type="password"
@@ -380,7 +388,7 @@ export function ParentalControls({ values }: { values: Record<string, unknown> }
 								onChange={(event) => setConfirmPin(event.target.value)}
 							/>
 						</label>
-						<Button type="submit">{pin ? "Change PIN" : "Set PIN"}</Button>
+						<Button type="submit">{pin ? t("pluginQuality.parental.change") : t("pluginQuality.parental.set")}</Button>
 					</form>
 				</>
 			)}

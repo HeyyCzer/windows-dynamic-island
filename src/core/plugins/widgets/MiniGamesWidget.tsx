@@ -12,6 +12,7 @@ import {
 	recordGameStart,
 } from "../../../modules/games/access";
 import { GAME_LIST } from "../../../modules/games/catalog";
+import { type Translate, useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { useSettings } from "../../settings";
 import { pluginActivities } from "../activity";
@@ -79,7 +80,19 @@ function readConfig(value: unknown): ParentalConfig {
 	};
 }
 
+const accessMessages = {
+	"Games are blocked by parental controls.": "gameBlocked",
+	"Games are unavailable during a focus session.": "gameFocus",
+	"Games are outside the allowed schedule.": "gameSchedule",
+	"Today's shared game time limit has been reached.": "gameDaily",
+	"This session reached its time limit.": "gameSession",
+} as const;
+function gameMessage(t: Translate, message: string) {
+	const key = accessMessages[message as keyof typeof accessMessages];
+	return key ? t(`pluginQuality.${key}`) : message;
+}
 export function MiniGamesWidget() {
+	const t = useT();
 	const [selected, setSelectedState] = useState<GameId>("dino");
 	const [running, setRunning] = useState(false);
 	const [bestSeed] = useState(() => readScores().dino ?? 0);
@@ -111,7 +124,9 @@ export function MiniGamesWidget() {
 		([id, activity]) =>
 			id.toLowerCase().includes("pomodoro") &&
 			activity.active &&
-			/focus|专注/i.test(`${activity.left ?? ""} ${activity.right ?? ""}`),
+			((activity.activityKey?.startsWith("work:") && activity.right?.startsWith("⏸") !== true) ||
+				(activity.activityKey === "initial" && activity.right?.startsWith("⏸") !== true) ||
+				(!activity.activityKey && /focus|专注/i.test(`${activity.left ?? ""} ${activity.right ?? ""}`))),
 	);
 	const current = GAME_LIST.find((game) => game.id === selected) ?? GAME_LIST[0];
 	const accessError = accessProblem(config, usage, sessionSeconds, new Date(), focusActive);
@@ -123,9 +138,16 @@ export function MiniGamesWidget() {
 			}
 		).__ISLAND_PLUGIN_SDK__?.setPluginActivity(
 			"com.island.mini-games",
-			running ? { active: true, priority: 32, left: game.title, right: "Playing" } : null,
+			running
+				? {
+						active: true,
+						priority: 32,
+						left: t(`pluginQuality.miniGames.gameTitle.${game.id}`),
+						right: t("pluginQuality.miniGames.playing"),
+					}
+				: null,
 		);
-	}, [selected, running]);
+	}, [selected, running, t]);
 	useEffect(
 		() => () => {
 			pauseWorld(world.current);
@@ -284,16 +306,17 @@ export function MiniGamesWidget() {
 			<header className="flex items-center justify-between gap-3">
 				<div className="min-w-0">
 					<div className="font-semibold">
-						Mini Games <span className="font-normal text-text-dim">· {current.title}</span>
+						{t("games.title")}{" "}
+						<span className="font-normal text-text-dim">· {t(`pluginQuality.miniGames.gameTitle.${current.id}`)}</span>
 					</div>
-					<div className="text-[11px] text-text-dim">{current.hint}</div>
+					<div className="text-[11px] text-text-dim">{t(`pluginQuality.hints.${current.id}`)}</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
 					<span className="text-text-dim">
 						Score <b className="text-text tabular-nums">{score}</b>
 					</span>
 					<span className="text-text-dim">
-						Best <b className="text-text tabular-nums">{best}</b>
+						{t("pluginQuality.miniGames.best")} <b className="text-text tabular-nums">{best}</b>
 					</span>
 					{selected === "pong" && (
 						<button
@@ -302,7 +325,7 @@ export function MiniGamesWidget() {
 							aria-pressed={twoPlayer}
 							onClick={() => setTwoPlayer((v) => !v)}
 						>
-							{twoPlayer ? "2 Players" : "vs CPU"}
+							{twoPlayer ? t("pluginQuality.miniGames.twoPlayers") : t("pluginQuality.miniGames.vsCpu")}
 						</button>
 					)}
 				</div>
@@ -314,7 +337,7 @@ export function MiniGamesWidget() {
 							key={game.id}
 							type="button"
 							aria-pressed={selected === game.id}
-							title={`${game.title} · best ${readScores()[game.id] ?? 0}`}
+							title={`${t(`pluginQuality.miniGames.gameTitle.${game.id}`)} · ${t("pluginQuality.miniGames.best")} ${readScores()[game.id] ?? 0}`}
 							onClick={() => {
 								if (status === "running") {
 									pauseWorld(world.current);
@@ -336,7 +359,7 @@ export function MiniGamesWidget() {
 				</div>
 				<button
 					type="button"
-					aria-label="Game settings"
+					aria-label={t("pluginQuality.miniGames.settings")}
 					aria-pressed={settingsOpen}
 					onClick={() => setSettingsOpen((value) => !value)}
 					className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/6 text-text-dim hover:bg-white/10"
@@ -355,7 +378,7 @@ export function MiniGamesWidget() {
 								saveOptions({ sound: event.target.checked, wallWrap });
 							}}
 						/>
-						Sound
+						{t("pluginQuality.miniGames.sound")}
 					</label>
 					{selected === "snake" && (
 						<label className="flex items-center gap-1.5">
@@ -367,7 +390,7 @@ export function MiniGamesWidget() {
 									saveOptions({ sound, wallWrap: event.target.checked });
 								}}
 							/>
-							Wrap at edges
+							{t("pluginQuality.miniGames.wrap")}
 						</label>
 					)}
 					<label className="flex items-center gap-1.5">
@@ -382,7 +405,7 @@ export function MiniGamesWidget() {
 								localStorage.setItem(FAV_KEY, JSON.stringify(next));
 							}}
 						/>
-						<Star size={12} /> Favorite
+						<Star size={12} /> {t("pluginQuality.miniGames.favorite")}
 					</label>
 					{(["jump", "up", "down"] as const).map((key) => (
 						<button
@@ -399,14 +422,15 @@ export function MiniGamesWidget() {
 							}}
 							onClick={() => setBinding(key)}
 						>
-							{binding === key ? "Press a key…" : `${key}: ${keyMap[key]}`}
+							{binding === key ? t("pluginQuality.miniGames.key") : `${key}: ${keyMap[key]}`}
 						</button>
 					))}
 					{recent.length > 0 && (
 						<span className="text-text-dim">
 							Recent:{" "}
 							{recent
-								.map((id) => GAME_LIST.find((game) => game.id === id)?.title)
+								.map((id) => GAME_LIST.find((game) => game.id === id)?.id)
+								.map((id) => (id ? t(`pluginQuality.miniGames.gameTitle.${id}`) : ""))
 								.filter(Boolean)
 								.join(" · ")}
 						</span>
@@ -415,19 +439,19 @@ export function MiniGamesWidget() {
 			)}
 			{(config.mode === "limited" || config.limitsEnabled) && (
 				<div className="text-[10px] text-text-dim">
-					Time left today:{" "}
-					{Math.max(
-						0,
-						(new Date().getDay() === 0 || new Date().getDay() === 6 ? config.weekendMinutes : config.weekdayMinutes) -
-							Math.ceil(usage.totalSeconds / 60),
-					)}{" "}
-					min
+					{t("pluginQuality.miniGames.left", {
+						n: Math.max(
+							0,
+							([0, 6].includes(new Date().getDay()) ? config.weekendMinutes : config.weekdayMinutes) -
+								Math.ceil(usage.totalSeconds / 60),
+						),
+					})}
 				</div>
 			)}
 			<canvas
 				ref={canvas}
 				tabIndex={0}
-				aria-label={`${current.title} game canvas`}
+				aria-label={t("pluginQuality.copy.gameCanvas", { name: t(`pluginQuality.miniGames.gameTitle.${current.id}`) })}
 				onKeyDown={keyDown}
 				onKeyUp={(event) => releaseKey(world.current, event.key)}
 				onPointerDown={() => {
@@ -438,34 +462,38 @@ export function MiniGamesWidget() {
 			/>
 			<div className="flex items-center justify-between gap-2">
 				<div className="min-w-0 truncate text-[11px] text-text-dim">
-					{error ||
+					{(error && gameMessage(t, error)) ||
 						(config.mode === "limited"
-							? `Today ${Math.floor(usage.totalSeconds / 60)} min · session ${Math.floor(sessionSeconds / 60)} min`
+							? t("pluginQuality.miniGames.today", {
+									total: Math.floor(usage.totalSeconds / 60),
+									session: Math.floor(sessionSeconds / 60),
+								})
 							: "")}
 				</div>
 				<div className="flex shrink-0 gap-1.5">
 					{status === "running" ? (
 						<Button onClick={pause}>
-							<Pause size={13} /> Pause
+							<Pause size={13} /> {t("pluginQuality.miniGames.pause")}
 						</Button>
 					) : (
 						<Button disabled={!!accessError || status === "over"} onClick={start}>
-							<Play size={13} /> {status === "paused" ? "Resume" : "Start"}
+							<Play size={13} />{" "}
+							{status === "paused" ? t("pluginQuality.miniGames.resume") : t("pluginQuality.miniGames.start")}
 						</Button>
 					)}
-					<Button aria-label="Restart game" onClick={restart}>
-						<RotateCcw size={13} /> Restart
+					<Button aria-label={t("pluginQuality.miniGames.restart")} onClick={restart}>
+						<RotateCcw size={13} /> {t("pluginQuality.miniGames.restart")}
 					</Button>
 					{status !== "ready" && (
 						<Button onClick={exit}>
-							<X size={13} /> Exit
+							<X size={13} /> {t("pluginQuality.miniGames.exit")}
 						</Button>
 					)}
 				</div>
 			</div>
 			{accessError && status !== "running" && (
 				<p role="status" className="text-[11px] text-amber-200/80">
-					{accessError}
+					{gameMessage(t, accessError)}
 				</p>
 			)}
 		</section>
