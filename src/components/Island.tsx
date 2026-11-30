@@ -199,7 +199,7 @@ export function Island() {
 		};
 	}, [macCompact, mode]);
 	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
-	const size = readIslandSize(s, look.style, big);
+	const size = readIslandSize(s, look.style, big ? "expanded" : mode === "compact" ? "collapsed" : "idle");
 	const ambientLeftExtra = resting ? ambientWidth(ctl.entries.filter((entry) => entry.view.ambient).length) : 0;
 	const minimumSideSpace =
 		separatedCapsulesActive && stableSideTasks.length > 0 ? SEPARATED_OVERFLOW_WIDTH + BUBBLE_GAP : 0;
@@ -411,8 +411,9 @@ export function Island() {
 							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
 						}}
 						onMouseEnter={() => {
-							if (macCompact && !macMusic && mode === "compact" && primary) ctl.expand(primary.module.id);
-							else ctl.domHover.onMouseEnter?.();
+							if (macCompact && !macMusic && mode === "compact" && primary) {
+								ctl.expand(primary.view.defaultTab === false ? undefined : primary.module.id);
+							} else ctl.domHover.onMouseEnter?.();
 						}}
 					>
 						{attachedNotch && (

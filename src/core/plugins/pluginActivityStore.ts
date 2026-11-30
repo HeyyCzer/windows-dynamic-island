@@ -61,7 +61,7 @@ let revision = 0;
 let pomodoroState = loadPomodoro();
 const pomodoroListeners = new Set<() => void>();
 
-function normalizePomodoro(value: Partial<PomodoroStoreState>): PomodoroStoreState {
+function normalizePomodoro(value: Partial<PomodoroStoreState> & { stageStateVersion?: number }): PomodoroStoreState {
 	const merged = { ...DEFAULT_POMODORO, ...value };
 	if (merged.mode !== "work" && merged.mode !== "break" && merged.mode !== "longBreak") merged.mode = "work";
 	merged.workDuration = clampMinutes(merged.workDuration, 25);
@@ -72,6 +72,15 @@ function normalizePomodoro(value: Partial<PomodoroStoreState>): PomodoroStoreSta
 	merged.volume = Math.max(0, Math.min(100, Math.floor(Number(merged.volume ?? 65))));
 	merged.focusAccumulatedSeconds = Math.max(0, Number(merged.focusAccumulatedSeconds) || 0);
 	merged.history = Array.isArray(merged.history) ? merged.history.slice(-500) : [];
+	// Older versions saved an unstarted next stage as a paused stage at its full duration.
+	if (
+		value.stageStateVersion !== 2 &&
+		!merged.isRunning &&
+		merged.timeLeft === durationFor(merged) &&
+		merged.focusAccumulatedSeconds === 0
+	) {
+		merged.hasStarted = false;
+	}
 	return merged;
 }
 function clampMinutes(value: number, fallback: number) {
@@ -98,7 +107,7 @@ function loadPomodoro(): PomodoroStoreState {
 let lastObserved: number | undefined;
 function savePomodoro() {
 	revision = Math.max(Date.now(), revision + 1);
-	const value = { ...pomodoroState, revision };
+	const value = { ...pomodoroState, revision, stageStateVersion: 2 };
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
 	} catch {
@@ -203,7 +212,7 @@ function advanceStage(
 		history,
 		timeLeft,
 		isRunning: autoStart,
-		hasStarted: true,
+		hasStarted: autoStart,
 		targetEndTime: autoStart ? now + timeLeft * 1000 : null,
 		focusStartedAt: autoStart && mode === "work" ? now : null,
 		focusAccumulatedSeconds: 0,

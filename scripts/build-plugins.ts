@@ -91,6 +91,14 @@ virtual.set(
 const sdkPlugin: BunPlugin = {
 	name: "island-shared-sdk",
 	setup(build) {
+		build.onResolve({ filter: /(?:\/vendor\/mini-games\/[^/]+|\.\/ports\/bridge\.js)\?raw$/ }, (args) => ({
+			path: resolve(dirname(args.importer), args.path.slice(0, -4)),
+			namespace: "island-game-source",
+		}));
+		build.onLoad({ filter: /.*/, namespace: "island-game-source" }, async ({ path }) => ({
+			contents: await readFile(path, "utf8"),
+			loader: "text",
+		}));
 		build.onResolve({ filter: /.*/ }, (args) => {
 			const direct = virtual.has(args.path)
 				? args.path

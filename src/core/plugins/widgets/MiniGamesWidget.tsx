@@ -1,5 +1,5 @@
 import { Pause, Play, RotateCcw, Settings2, Star, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import {
 	accessProblem,
@@ -11,24 +11,17 @@ import {
 	recordGameSecond,
 	recordGameStart,
 } from "../../../modules/games/access";
-import { GAME_LIST } from "../../../modules/games/catalog";
+import { GAME_LIST, type GameId } from "../../../modules/games/catalog";
+import { command } from "../../bridge";
 import { type Translate, useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { useSettings } from "../../settings";
 import { pluginActivities } from "../activity";
-import {
-	createWorld,
-	drawWorld,
-	type GameId,
-	handleKey,
-	pauseWorld,
-	releaseKey,
-	startWorld,
-	stepWorld,
-	type World,
-} from "../games/engine";
+import { gameDocument } from "../games/ports";
 
-const SCORES_KEY = "island.games.highscores.v1";
+type GameStatus = "ready" | "running" | "paused" | "over";
+
+const SCORES_KEY = "island.games.highscores.v2";
 const FAV_KEY = "island.games.favorites.v1";
 const RECENT_KEY = "island.games.recent.v1";
 const OPTIONS_KEY = "island.games.options.v1";
@@ -53,23 +46,6 @@ function readOptions() {
 function saveOptions(value: { sound: boolean; wallWrap: boolean }) {
 	localStorage.setItem(OPTIONS_KEY, JSON.stringify(value));
 }
-function gameTone(frequency: number) {
-	try {
-		const context = new AudioContext(),
-			oscillator = context.createOscillator(),
-			gain = context.createGain();
-		gain.gain.value = 0.025;
-		oscillator.frequency.value = frequency;
-		oscillator.connect(gain).connect(context.destination);
-		oscillator.onended = () => {
-			void context.close();
-		};
-		oscillator.start();
-		oscillator.stop(context.currentTime + 0.055);
-	} catch {
-		/* Audio may be unavailable or blocked by the system. */
-	}
-}
 function readConfig(value: unknown): ParentalConfig {
 	if (!value || typeof value !== "object") return defaultParental;
 	const config = value as Partial<ParentalConfig>;
@@ -93,21 +69,24 @@ function gameMessage(t: Translate, message: string) {
 }
 export function MiniGamesWidget() {
 	const t = useT();
-	const [selected, setSelectedState] = useState<GameId>("dino");
-	const [running, setRunning] = useState(false);
-	const [bestSeed] = useState(() => readScores().dino ?? 0);
-	const setSelected = (id: GameId) => setSelectedState(id);
-	const canvas = useRef<HTMLCanvasElement>(null);
-	const world = useRef<World>(createWorld(selected, bestSeed));
+	const [selected, setSelected] = useState<GameId>("dino");
+	const frame = useRef<HTMLIFrameElement>(null);
+	const [frameReady, setFrameReady] = useState(false);
+	const [frameRevision, setFrameRevision] = useState(0);
 	const { keepOpen } = useIsland();
 	const settings = useSettings();
 	const activities = pluginActivities.use();
-	const [status, setStatus] = useState<World["status"]>("ready");
+	const [status, setStatus] = useState<GameStatus>("ready");
+	const statusRef = useRef<GameStatus>("ready");
+	const running = status === "running";
 	const [score, setScore] = useState(0);
-	const [best, setBest] = useState(bestSeed);
+	const [best, setBest] = useState(() => readScores().dino ?? 0);
 	const [usage, setUsage] = useState<GameUsage>(readUsage);
 	const [sessionSeconds, setSessionSeconds] = useState(0);
 	const sessionRef = useRef(0);
+	const remainingMs = useRef(0);
+	const lastTick = useRef(0);
+	const startRequest = useRef(0);
 	const [error, setError] = useState("");
 	const [twoPlayer, setTwoPlayer] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
@@ -130,6 +109,12 @@ export function MiniGamesWidget() {
 	);
 	const current = GAME_LIST.find((game) => game.id === selected) ?? GAME_LIST[0];
 	const accessError = accessProblem(config, usage, sessionSeconds, new Date(), focusActive);
+	const latestAccess = useRef({ config, focusActive });
+	latestAccess.current = { config, focusActive };
+	const documentSource = useMemo(
+		() => ({ revision: frameRevision, html: gameDocument(selected, readScores()[selected] ?? 0, wallWrap) }),
+		[frameRevision, selected, wallWrap],
+	);
 	useEffect(() => {
 		const game = GAME_LIST.find((item) => item.id === selected) ?? GAME_LIST[0];
 		(
@@ -150,7 +135,7 @@ export function MiniGamesWidget() {
 	}, [selected, running, t]);
 	useEffect(
 		() => () => {
-			pauseWorld(world.current);
+			startRequest.current += 1;
 			keepOpen(false, "mini-games-running");
 			(
 				globalThis as typeof globalThis & {
@@ -161,145 +146,159 @@ export function MiniGamesWidget() {
 		[keepOpen],
 	);
 
+	const stop = useCallback(
+		(next: GameStatus) => {
+			statusRef.current = next;
+			setStatus(next);
+			keepOpen(false, "mini-games-running");
+		},
+		[keepOpen],
+	);
+
+	const pause = useCallback(() => {
+		startRequest.current += 1;
+		if (statusRef.current !== "running") return;
+		frame.current?.contentWindow?.postMessage({ islandGame: "pause" }, "*");
+		stop("paused");
+	}, [stop]);
+
 	useEffect(() => {
-		world.current = createWorld(selected, readScores()[selected] ?? 0);
-		setStatus("ready");
+		const receive = (event: MessageEvent) => {
+			if (event.source !== frame.current?.contentWindow || event.origin !== "null") return;
+			const data = event.data;
+			if (!data || typeof data !== "object") return;
+			if (data.islandGame === "pause") {
+				pause();
+			} else if ((data.islandGame === "score" || data.islandGame === "over") && Number.isFinite(data.score)) {
+				const next = Math.max(0, Math.trunc(data.score));
+				setScore(next);
+				const scores = readScores();
+				if (next > (scores[selected] ?? 0)) {
+					scores[selected] = next;
+					localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
+					setBest(next);
+				}
+				if (data.islandGame === "over" && statusRef.current === "running") stop("over");
+			}
+		};
+		window.addEventListener("message", receive);
+		return () => window.removeEventListener("message", receive);
+	}, [selected, pause, stop]);
+
+	useEffect(() => {
+		if (!running) return;
+		let blurCheck = 0;
+		const checkFocus = () => {
+			window.clearTimeout(blurCheck);
+			blurCheck = window.setTimeout(() => {
+				if (document.hidden || !document.hasFocus()) pause();
+			}, 0);
+		};
+		const interval = window.setInterval(() => {
+			const now = performance.now();
+			if (document.hidden || !document.hasFocus()) {
+				pause();
+				return;
+			}
+			remainingMs.current += Math.min(now - lastTick.current, 1000);
+			lastTick.current = now;
+			const { config: currentConfig, focusActive: currentFocus } = latestAccess.current;
+			let nextUsage = readUsage();
+			if (remainingMs.current >= 1000) {
+				remainingMs.current -= 1000;
+				recordGameSecond(selected);
+				sessionRef.current += 1;
+				nextUsage = readUsage();
+				setUsage(nextUsage);
+				setSessionSeconds(sessionRef.current);
+			}
+			const problem = accessProblem(currentConfig, nextUsage, sessionRef.current, new Date(), currentFocus);
+			if (problem) {
+				setError(problem);
+				pause();
+			}
+		}, 200);
+		window.addEventListener("blur", checkFocus);
+		document.addEventListener("visibilitychange", checkFocus);
+		return () => {
+			window.clearTimeout(blurCheck);
+			window.clearInterval(interval);
+			window.removeEventListener("blur", checkFocus);
+			document.removeEventListener("visibilitychange", checkFocus);
+		};
+	}, [running, selected, pause]);
+
+	useEffect(() => {
+		if (running && accessError) {
+			setError(accessError);
+			pause();
+		}
+	}, [running, accessError, pause]);
+
+	const reset = (id: GameId) => {
+		startRequest.current += 1;
+		setFrameReady(false);
+		setFrameRevision((previous) => previous + 1);
+		setSelected(id);
+		stop("ready");
 		setScore(0);
-		setBest(readScores()[selected] ?? 0);
+		setBest(readScores()[id] ?? 0);
 		setSessionSeconds(0);
 		sessionRef.current = 0;
 		setError("");
-	}, [selected]);
-	useEffect(() => {
-		const element = canvas.current;
-		if (!element) return;
-		const ctx = element.getContext("2d");
-		if (!ctx) return;
-		let frame = 0,
-			previous = performance.now(),
-			lastPaint = 0;
-		const resize = () => {
-			const rect = element.getBoundingClientRect(),
-				ratio = window.devicePixelRatio || 1;
-			element.width = Math.max(1, Math.round(rect.width * ratio));
-			element.height = Math.max(1, Math.round(rect.height * ratio));
-			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-		};
-		resize();
-		const observer = new ResizeObserver(resize);
-		observer.observe(element);
-		const loop = (time: number) => {
-			const rect = element.getBoundingClientRect();
-			stepWorld(world.current, (time - previous) / 1000, rect.width, rect.height, twoPlayer, wallWrap);
-			previous = time;
-			if (world.current.status === "over" && status !== "over") {
-				const scores = readScores();
-				scores[selected] = Math.max(scores[selected] ?? 0, world.current.score);
-				localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
-				setBest(scores[selected]);
-				setStatus("over");
-				setRunning(false);
+	};
+
+	const play = async (restart = false) => {
+		const target = frame.current;
+		const child = target?.contentWindow;
+		if (!target || !child || !frameReady) return;
+		const isNewRun = statusRef.current !== "paused" || restart;
+		const used = readUsage();
+		const problem = accessProblem(config, used, sessionRef.current, new Date(), focusActive);
+		if (problem) {
+			setError(problem);
+			return;
+		}
+		const request = ++startRequest.current;
+		keepOpen(true, "mini-games-running");
+		try {
+			await command("focus_island");
+		} catch {
+			if (request === startRequest.current) {
+				setError(t("pluginQuality.miniGames.focusError"));
 				keepOpen(false, "mini-games-running");
 			}
-			if (world.current.score > (readScores()[selected] ?? 0)) {
-				const scores = readScores();
-				scores[selected] = world.current.score;
-				localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
-				setBest(scores[selected]);
-			}
-			drawWorld(ctx, world.current, rect.width, rect.height, twoPlayer);
-			if (time - lastPaint > 250) {
-				lastPaint = time;
-				setScore(world.current.score);
-			}
-			if (world.current.status === "running") frame = requestAnimationFrame(loop);
-		};
-		frame = requestAnimationFrame(loop);
-		return () => {
-			cancelAnimationFrame(frame);
-			observer.disconnect();
-		};
-	}, [selected, status, twoPlayer, wallWrap, keepOpen]);
-
-	useEffect(() => {
-		if (status !== "running") return;
-		const onBlur = () => {
-			pauseWorld(world.current);
-			setStatus("paused");
-			setRunning(false);
+			return;
+		}
+		if (request !== startRequest.current || target !== frame.current) return;
+		const latest = latestAccess.current;
+		const problemAfterFocus = accessProblem(
+			latest.config,
+			readUsage(),
+			sessionRef.current,
+			new Date(),
+			latest.focusActive,
+		);
+		if (problemAfterFocus) {
+			setError(problemAfterFocus);
+			pause();
 			keepOpen(false, "mini-games-running");
-		};
-		window.addEventListener("blur", onBlur);
-		const interval = window.setInterval(() => {
-			const next = recordGameSecond(selected);
-			sessionRef.current += 1;
-			setUsage(next);
-			setSessionSeconds(sessionRef.current);
-			const problem = accessProblem(config, next, sessionRef.current, new Date(), focusActive);
-			if (problem) {
-				pauseWorld(world.current);
-				setStatus("paused");
-				setRunning(false);
-				setError(problem);
-				keepOpen(false, "mini-games-running");
-			}
-		}, 1000);
-		return () => {
-			window.clearInterval(interval);
-			window.removeEventListener("blur", onBlur);
-		};
-	}, [status, selected, config, focusActive, keepOpen]);
-
-	const start = () => {
-		if (accessError) return setError(accessError);
-		setError("");
-		if (status !== "paused") {
+			return;
+		}
+		if (restart) setScore(0);
+		if (isNewRun) {
 			recordGameStart(selected);
 			const next = [selected, ...recent.filter((item) => item !== selected)].slice(0, GAME_LIST.length);
 			setRecent(next);
 			localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 		}
-		startWorld(world.current);
-		setStatus("running");
-		setRunning(true);
-		keepOpen(true, "mini-games-running");
-		if (sound) gameTone(640);
-	};
-	const pause = () => {
-		pauseWorld(world.current);
-		setStatus("paused");
-		setRunning(false);
-		keepOpen(false, "mini-games-running");
-	};
-	const exit = () => {
-		if (status === "running") pauseWorld(world.current);
-		setStatus("ready");
-		setRunning(false);
-		keepOpen(false, "mini-games-running");
-	};
-	const restart = () => {
-		world.current = createWorld(selected, best);
-		setStatus("ready");
-		setRunning(false);
-		setScore(0);
-		setSessionSeconds(0);
-		sessionRef.current = 0;
 		setError("");
-		keepOpen(false, "mini-games-running");
-	};
-	const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
-		if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-		const code = event.code === "Space" ? "Space" : event.key;
-		const mapped =
-			code === keyMap.jump || event.key === keyMap.jump
-				? " "
-				: event.key === keyMap.up
-					? "ArrowUp"
-					: event.key === keyMap.down
-						? "ArrowDown"
-						: event.key;
-		handleKey(world.current, mapped, twoPlayer);
-		if (sound && mapped !== event.key) gameTone(420);
+		setUsage(used);
+		statusRef.current = "running";
+		setStatus("running");
+		lastTick.current = performance.now();
+		target.focus({ preventScroll: true });
+		child.postMessage({ islandGame: "play", restart: isNewRun, muted: !sound, wallWrap, twoPlayer, keyMap }, "*");
 	};
 	return (
 		<section className="flex h-full min-h-0 flex-col gap-2.5 text-xs" data-no-drag>
@@ -313,7 +312,7 @@ export function MiniGamesWidget() {
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
 					<span className="text-text-dim">
-						Score <b className="text-text tabular-nums">{score}</b>
+						{t("pluginQuality.miniGames.score")} <b className="text-text tabular-nums">{score}</b>
 					</span>
 					<span className="text-text-dim">
 						{t("pluginQuality.miniGames.best")} <b className="text-text tabular-nums">{best}</b>
@@ -323,6 +322,7 @@ export function MiniGamesWidget() {
 							type="button"
 							className="rounded-md bg-white/8 px-2 py-1"
 							aria-pressed={twoPlayer}
+							disabled={running}
 							onClick={() => setTwoPlayer((v) => !v)}
 						>
 							{twoPlayer ? t("pluginQuality.miniGames.twoPlayers") : t("pluginQuality.miniGames.vsCpu")}
@@ -339,13 +339,7 @@ export function MiniGamesWidget() {
 							aria-pressed={selected === game.id}
 							title={`${t(`pluginQuality.miniGames.gameTitle.${game.id}`)} · ${t("pluginQuality.miniGames.best")} ${readScores()[game.id] ?? 0}`}
 							onClick={() => {
-								if (status === "running") {
-									pauseWorld(world.current);
-									setStatus("paused");
-									setRunning(false);
-									keepOpen(false, "mini-games-running");
-								}
-								setSelected(game.id);
+								if (game.id !== selected) reset(game.id);
 							}}
 							className={`shrink-0 rounded-full px-2.5 py-1.5 transition-colors ${selected === game.id ? "bg-white/16 text-white" : "bg-white/5 text-text-dim hover:bg-white/10"}`}
 						>
@@ -375,6 +369,7 @@ export function MiniGamesWidget() {
 							checked={sound}
 							onChange={(event) => {
 								setSound(event.target.checked);
+								frame.current?.contentWindow?.postMessage({ islandGame: "mute", muted: !event.target.checked }, "*");
 								saveOptions({ sound: event.target.checked, wallWrap });
 							}}
 						/>
@@ -386,6 +381,7 @@ export function MiniGamesWidget() {
 								type="checkbox"
 								checked={wallWrap}
 								onChange={(event) => {
+									reset(selected);
 									setWallWrap(event.target.checked);
 									saveOptions({ sound, wallWrap: event.target.checked });
 								}}
@@ -427,7 +423,7 @@ export function MiniGamesWidget() {
 					))}
 					{recent.length > 0 && (
 						<span className="text-text-dim">
-							Recent:{" "}
+							{t("pluginQuality.miniGames.recent")}{" "}
 							{recent
 								.map((id) => GAME_LIST.find((game) => game.id === id)?.id)
 								.map((id) => (id ? t(`pluginQuality.miniGames.gameTitle.${id}`) : ""))
@@ -448,17 +444,16 @@ export function MiniGamesWidget() {
 					})}
 				</div>
 			)}
-			<canvas
-				ref={canvas}
-				tabIndex={0}
-				aria-label={t("pluginQuality.copy.gameCanvas", { name: t(`pluginQuality.miniGames.gameTitle.${current.id}`) })}
-				onKeyDown={keyDown}
-				onKeyUp={(event) => releaseKey(world.current, event.key)}
-				onPointerDown={() => {
-					canvas.current?.focus();
-					if (selected === "flappy" && world.current.status === "running") handleKey(world.current, " ");
-				}}
-				className="min-h-24 w-full flex-1 rounded-xl border border-white/8 bg-[#090a0d] outline-none focus-visible:ring-1 focus-visible:ring-white/25"
+
+			<iframe
+				key={documentSource.revision}
+				ref={frame}
+				title={t("pluginQuality.copy.gameCanvas", { name: t(`pluginQuality.miniGames.gameTitle.${current.id}`) })}
+				sandbox="allow-scripts"
+				srcDoc={documentSource.html}
+				onLoad={() => setFrameReady(true)}
+				tabIndex={running ? 0 : -1}
+				className={`min-h-0 w-full flex-1 rounded-xl border border-white/8 bg-[#090a0d] outline-none focus-visible:ring-1 focus-visible:ring-white/25 ${running ? "" : "pointer-events-none"}`}
 			/>
 			<div className="flex items-center justify-between gap-2">
 				<div className="min-w-0 truncate text-[11px] text-text-dim">
@@ -476,16 +471,20 @@ export function MiniGamesWidget() {
 							<Pause size={13} /> {t("pluginQuality.miniGames.pause")}
 						</Button>
 					) : (
-						<Button disabled={!!accessError || status === "over"} onClick={start}>
+						<Button disabled={!frameReady || !!accessError} onClick={() => void play(status === "over")}>
 							<Play size={13} />{" "}
 							{status === "paused" ? t("pluginQuality.miniGames.resume") : t("pluginQuality.miniGames.start")}
 						</Button>
 					)}
-					<Button aria-label={t("pluginQuality.miniGames.restart")} onClick={restart}>
+					<Button
+						aria-label={t("pluginQuality.miniGames.restart")}
+						disabled={!frameReady || !!accessError}
+						onClick={() => void play(true)}
+					>
 						<RotateCcw size={13} /> {t("pluginQuality.miniGames.restart")}
 					</Button>
 					{status !== "ready" && (
-						<Button onClick={exit}>
+						<Button onClick={() => reset(selected)}>
 							<X size={13} /> {t("pluginQuality.miniGames.exit")}
 						</Button>
 					)}

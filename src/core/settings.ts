@@ -272,27 +272,34 @@ const legacyCollapsedSize = {
 	} satisfies NumberSettingDef,
 };
 
-export function islandSizeSettings(style: IslandStyle, expanded: boolean) {
-	const prefix = `island.size.${style}.${expanded ? "expanded" : "collapsed"}`;
+export type IslandSizeMode = "idle" | "collapsed" | "expanded";
+
+export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
+	const prefix = `island.size.${style}.${mode}`;
 	return {
 		width: {
 			...legacyCollapsedSize.width,
 			key: `${prefix}.widthPercent`,
-			...(expanded ? ({ label: "settings.expandedWidth", description: undefined } as const) : {}),
+			...(mode === "expanded" ? ({ label: "settings.expandedWidth", description: undefined } as const) : {}),
+			...(mode === "idle" ? ({ label: "settings.idleWidth", description: undefined } as const) : {}),
 		},
 		height: {
 			...legacyCollapsedSize.height,
 			key: `${prefix}.heightPercent`,
-			...(expanded ? ({ label: "settings.expandedHeight", description: undefined } as const) : {}),
+			...(mode === "expanded" ? ({ label: "settings.expandedHeight", description: undefined } as const) : {}),
+			...(mode === "idle" ? ({ label: "settings.idleHeight", description: undefined } as const) : {}),
 		},
 	};
 }
 
-/** Existing profiles keep their old collapsed size until each style is customized. */
-export function readIslandSize(values: Values, style: IslandStyle, expanded: boolean) {
-	const defs = islandSizeSettings(style, expanded);
+/** Keep legacy percentages for the active capsule and give the idle capsule its own defaults. */
+export function readIslandSize(values: Values, style: IslandStyle, mode: IslandSizeMode) {
+	const defs = islandSizeSettings(style, mode);
 	const read = (axis: keyof typeof defs) =>
-		readNumberSetting(values, expanded || defs[axis].key in values ? defs[axis] : legacyCollapsedSize[axis]);
+		readNumberSetting(
+			values,
+			mode === "collapsed" && !(defs[axis].key in values) ? legacyCollapsedSize[axis] : defs[axis],
+		);
 	return { width: read("width"), height: read("height") };
 }
 

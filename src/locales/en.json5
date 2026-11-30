@@ -11,7 +11,7 @@
     untilWork: "Until work starts",
     diagnosticsFailed: "The connection test failed.",
     uniscoutError: "UniScout could not complete the request. Try again.",
-    hints: {"dino":"Space / ↑ to jump · ↓ to duck","flappy":"Space / click to fly","geometry":"Space / ↑ to jump","snake":"Arrow keys / WASD","pong":"W / S · two players: ↑ / ↓","space":"↑ / ↓ or W / S to move"},
+    hints: {"dino":"Space / ↑ to jump · ↓ to duck","flappy":"Hold Space or the mouse button to climb","geometry":"Space / ↑ to flip gravity","snake":"Arrow keys / WASD","pong":"W / S · two players: ↑ / ↓","space":"Space to thrust · A / D to steer"},
     copy: {
       liveSports: "Live Sports",
       follow: "Follow",
@@ -183,6 +183,7 @@
       "score": "Score",
       "best": "Best",
       "playing": "Playing",
+      "focusError": "The game could not receive keyboard focus. Click Start again.",
       "sound": "Sound",
       "wrap": "Wrap at edges",
       "favorite": "Favorite",
@@ -202,12 +203,12 @@
       "up": "Up",
       "down": "Down",
       "gameTitle": {
-        "dino": "Dino Run",
-        "flappy": "Flappy Bird",
-        "geometry": "Geometry Run",
+        "dino": "Endless Runner",
+        "flappy": "Helicopter",
+        "geometry": "Gravity Flip",
         "snake": "Snake",
         "pong": "Pong",
-        "space": "Space Dodge"
+        "space": "Rocket Escape"
       }
     },
     "parental": {
@@ -363,14 +364,16 @@
       label: "Return after",
       desc: "Seconds before a dragged island slides back to the middle.",
     },
+    idleWidth: "Idle width",
+    idleHeight: "Idle height",
     expandedWidth: "Expanded width",
     expandedHeight: "Expanded height",
     islandWidth: {
-      label: "Collapsed width",
+      label: "Active width when collapsed",
       desc: "Width of the collapsed island or notch as a percentage of its default.",
     },
     islandHeight: {
-      label: "Collapsed height",
+      label: "Active height when collapsed",
       desc: "Height of the collapsed island or notch as a percentage of its default.",
     },
     horizontalOffset: {

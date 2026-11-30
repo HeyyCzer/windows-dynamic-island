@@ -239,7 +239,7 @@
       "name": "番茄钟",
       "titleKey": "marketplace.plugins.pomodoro.name",
       "descKey": "marketplace.plugins.pomodoro.desc",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
       "author": {
         "name": "Island Team",
@@ -368,8 +368,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro.island-plugin.json",
-      "sha256": "3c4f5defd55e99f5f000268fe88eb158a8097e320d8a1b485ba72117082403ce",
-      "packageSize": 53851
+      "sha256": "80e51efc605edba5c9a2140ea269d273207ab32fca719d56da6b95e3b6088952",
+      "packageSize": 53970
     },
     {
       "id": "com.island.weather",
@@ -1699,8 +1699,8 @@
       "name": "Mini Games",
       "titleKey": "games.title",
       "descKey": "pluginQuality.miniGamesDesc",
-      "version": "1.0.1",
-      "description": "Play six compact offline games inside Dynamic Island. Game access follows the global Parental Controls settings.",
+      "version": "1.1.0",
+      "description": "Play six open-source arcade games offline inside Dynamic Island. Manage access in Mini Games settings.",
       "author": {
         "name": "Island Community"
       },
@@ -1744,8 +1744,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mini-games.island-plugin.json",
-      "sha256": "ae4811d3c4757e031336f0345548b50abbd162583764f3e07eba9b252e9a9df3",
-      "packageSize": 55355
+      "sha256": "b54b45c974879b0ea8e17457380e9d8a769e1a9090a7ae03a5f9982caa945cfe",
+      "packageSize": 203918
     },
     {
       "id": "com.island.festive-island",

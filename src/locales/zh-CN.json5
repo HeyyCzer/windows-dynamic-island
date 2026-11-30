@@ -7,7 +7,7 @@
     untilWork: "距上班",
     diagnosticsFailed: "连接测试失败。",
     uniscoutError: "UniScout 无法完成请求，请重试。",
-    hints: {"dino":"空格 / ↑ 跳跃 · ↓ 下蹲","flappy":"空格 / 点击飞行","geometry":"空格 / ↑ 跳跃","snake":"方向键 / WASD","pong":"W / S · 双人：↑ / ↓","space":"↑ / ↓ 或 W / S 移动"},
+    hints: {"dino":"空格 / ↑ 跳跃 · ↓ 下蹲","flappy":"按住空格或鼠标键上升","geometry":"空格 / ↑ 翻转重力","snake":"方向键 / WASD","pong":"W / S · 双人：↑ / ↓","space":"空格推进 · A / D 转向"},
     copy: {
       liveSports: "实时体育",
       follow: "关注",
@@ -179,6 +179,7 @@
       "score": "分数",
       "best": "最高分",
       "playing": "游戏中",
+      "focusError": "游戏未能获得键盘焦点，请再次点击开始。",
       "sound": "声音",
       "wrap": "穿越边界",
       "favorite": "收藏",
@@ -198,12 +199,12 @@
       "up": "向上",
       "down": "向下",
       "gameTitle": {
-        "dino": "恐龙跑酷",
-        "flappy": "飞翔小鸟",
-        "geometry": "几何跑酷",
+        "dino": "无尽跑酷",
+        "flappy": "直升机穿洞",
+        "geometry": "重力跑酷",
         "snake": "贪吃蛇",
         "pong": "乒乓球",
-        "space": "太空躲避"
+        "space": "火箭逃生"
       }
     },
     "parental": {
@@ -359,14 +360,16 @@
       label: "返回延迟",
       desc: "拖动灵动岛后滑动回屏幕中央的等待秒数。",
     },
+    idleWidth: "待机宽度",
+    idleHeight: "待机高度",
     expandedWidth: "展开宽度",
     expandedHeight: "展开高度",
     islandWidth: {
-      label: "收起时的宽度",
+      label: "有后台活动时的收起宽度",
       desc: "按默认宽度的百分比调整灵动岛或刘海收起时的宽度。",
     },
     islandHeight: {
-      label: "收起时的高度",
+      label: "有后台活动时的收起高度",
       desc: "按默认高度的百分比调整灵动岛或刘海收起时的高度。",
     },
     horizontalOffset: {

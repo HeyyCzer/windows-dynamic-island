@@ -404,6 +404,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const shortTeam = (name: string) => (name.length > 12 ? `${name.slice(0, 10).trimEnd()}…` : name);
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
+		defaultTab: manifest.id !== "com.island.pomodoro",
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: activity?.activityKey,
 		icon: renderPluginIcon(manifest.icon, 14, manifest.accentColor),

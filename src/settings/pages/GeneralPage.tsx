@@ -64,9 +64,9 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			{(["windows", "dynamic"] as const).map((mode) => (
 				<Card key={mode}>
 					<Row label={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")} />
-					{[false, true].map((expanded) => {
-						const defs = islandSizeSettings(mode, expanded);
-						const size = readIslandSize(values, mode, expanded);
+					{(["idle", "collapsed", "expanded"] as const).map((state) => {
+						const defs = islandSizeSettings(mode, state);
+						const size = readIslandSize(values, mode, state);
 						return <SizeRows key={defs.width.key} defs={defs} size={size} />;
 					})}
 				</Card>

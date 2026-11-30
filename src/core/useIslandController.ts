@@ -47,7 +47,12 @@ export function useIslandController(modules: IslandModule[]) {
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
-		onClose: tabMemory.onIslandClose,
+		onClose: () => {
+			if (entries.some((e) => e.module.id === tabMemory.tab && e.view.defaultTab === false)) {
+				tabMemory.setTab(null);
+			}
+			tabMemory.onIslandClose();
+		},
 	});
 
 	const { activeTasks, primary, secondary } = useBusiest(entries);
@@ -65,11 +70,10 @@ export function useIslandController(modules: IslandModule[]) {
 	// A remembered tab whose module was turned off meanwhile doesn't count.
 	const { tab } = tabMemory;
 	const openTab = tab === LAUNCHER || entries.some((e) => e.module.id === tab) ? tab : null;
-	const focusedId =
-		forcedId ??
-		(mode === "peek"
-			? peekId
-			: (openTab ?? primary?.module.id ?? entries.find((e) => !e.view.hidden)?.module.id ?? null));
+	const defaultEntry =
+		activeTasks.find((e) => e.view.defaultTab !== false) ??
+		entries.find((e) => !e.view.hidden && e.view.defaultTab !== false);
+	const focusedId = forcedId ?? (mode === "peek" ? peekId : (openTab ?? defaultEntry?.module.id ?? LAUNCHER));
 	const focused = entries.find((e) => e.module.id === focusedId);
 	const tabs = tabBar(entries, settings, focusedId);
 	const reorderTabs = (ids: string[]) => {
@@ -133,7 +137,14 @@ export function useIslandController(modules: IslandModule[]) {
 	useTauriEvent<{ inside: boolean; cursorMoved: boolean; moduleId?: string | null }>(
 		"island://hover",
 		({ inside, cursorMoved, moduleId }) => {
-			if (inside && moduleId && expandOnHover) tabMemory.openOn(moduleId);
+			if (
+				inside &&
+				moduleId &&
+				expandOnHover &&
+				!entries.some((e) => e.module.id === moduleId && e.view.defaultTab === false)
+			) {
+				tabMemory.openOn(moduleId);
+			}
 			hover.onPointer(inside, cursorMoved);
 		},
 	);

@@ -11,6 +11,8 @@ export interface ModuleView {
 	priority: number;
 	/** Whether this active task may occupy a persistent secondary island. Defaults to true. */
 	sideEligible?: boolean;
+	/** Whether opening the main island normally may select this panel. Defaults to true. */
+	defaultTab?: boolean;
 	/** Small glyph used in the tab bar and as the default activity icon. */
 	icon: ReactNode;
 	/** Compact pill content. Required when `active`. */
