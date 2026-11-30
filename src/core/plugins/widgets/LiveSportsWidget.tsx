@@ -1,4 +1,4 @@
-import { RadioIcon, TrophyIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, TrophyIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, TextButton } from "../../../components/ui/button";
 import { Input, Select } from "../../../components/ui/form";
@@ -32,6 +32,7 @@ type State = {
 	busy: boolean;
 	error: string;
 	at: number;
+	manualUntil: number;
 	notice?: { key: string; text: string };
 };
 let state: State = {
@@ -41,6 +42,7 @@ let state: State = {
 	busy: false,
 	error: "",
 	at: 0,
+	manualUntil: 0,
 };
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => {
@@ -91,6 +93,51 @@ function alertText(previous: Match | undefined, next: Match, now: number) {
 	return "";
 }
 
+function stageLabel(match: Match) {
+	const value = stage(match);
+	if (value === "half") return "Half time";
+	if (value === "finished") return "Full time";
+	if (value === "stopped")
+		return /postponed/i.test(match.status)
+			? "Postponed"
+			: /cancel/i.test(match.status)
+				? "Cancelled"
+				: match.status || "Stopped";
+	if (value === "live") return match.status || "Live";
+	return match.time !== null
+		? new Date(match.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+		: match.date || "Time TBD";
+}
+
+function TeamBadge({ name, image, large = false }: { name: string; image: string; large?: boolean }) {
+	return (
+		<span
+			className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/8 font-semibold text-white/70 ${large ? "size-12 text-sm" : "size-7 text-[10px]"}`}
+		>
+			{image ? (
+				<img
+					src={image}
+					alt=""
+					className="size-full object-contain"
+					onError={(event) => {
+						event.currentTarget.style.display = "none";
+					}}
+				/>
+			) : (
+				name.trim().slice(0, 1).toUpperCase()
+			)}
+		</span>
+	);
+}
+
+function sportLabel(value: string) {
+	const sport = value.toLowerCase();
+	if (sport.includes("basket")) return "Basketball";
+	if (sport.includes("tennis")) return "Tennis";
+	if (sport.includes("motorsport") || sport.includes("motor racing")) return "Motorsport";
+	return value || "Match";
+}
+
 let refresh = () => {};
 export function SportsBackground({ settings }: { settings: Record<string, unknown> }) {
 	const snap = useSyncExternalStore(subscribe, getState);
@@ -119,6 +166,7 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 				const now = Date.now();
 				const last = new Map(state.events.map((event) => [event.id, event]));
 				const messages = new Map<string, string>();
+				let priorityEvent: string | undefined;
 				for (const [index, reply] of replies.entries()) {
 					if (reply.status !== "fulfilled") continue;
 					const follow = group[index];
@@ -129,6 +177,7 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 						const key = `${item.id}:${note}:${note === "Score changed" ? item.score : note === "Starts soon" ? item.time : item.status}`;
 						if (!note || seen.has(key)) continue;
 						seen.add(key);
+						if (note === "Score changed") priorityEvent = item.id;
 						messages.set(item.id, `${note}: ${item.name}${item.score ? ` · ${item.score}` : ""}`);
 					}
 				}
@@ -139,12 +188,16 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 				for (const items of snapshots.values()) for (const item of items) events.set(item.id, item);
 				const list =
 					events.size || success ? [...events.values()].sort((a, b) => (a.time ?? 0) - (b.time ?? 0)) : state.events;
+				const priorityIndex = priorityEvent
+					? available(list, now).findIndex((event) => event.id === priorityEvent)
+					: -1;
 				const firstError = errors[0];
 				update({
 					events: list,
 					at: success ? now : state.at,
 					busy: false,
 					error: firstError ? String(firstError.reason) : "",
+					...(priorityIndex >= 0 ? { selected: priorityIndex } : {}),
 				});
 				save("events", list);
 				save("seen", [...seen].slice(-400));
@@ -189,7 +242,9 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 	const current = live[snap.selected % Math.max(1, live.length)];
 	useEffect(() => {
 		if (settings.rotate === false || live.length <= 1) return;
-		const id = window.setInterval(() => update({ selected: state.selected + 1 }), 12_000);
+		const id = window.setInterval(() => {
+			if (Date.now() >= state.manualUntil) update({ selected: state.selected + 1 });
+		}, 12_000);
 		return () => window.clearInterval(id);
 	}, [settings.rotate, live.length]);
 	const right = current ? timeLabel(current, now) : "";
@@ -204,6 +259,21 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 			left: current?.name,
 			right,
 			activityKey: settings.expand !== false ? snap.notice?.key : undefined,
+			sports: current
+				? {
+						home: current.home || current.name,
+						away: current.away || "",
+						score: current.score,
+						clock:
+							stage(current) === "scheduled" && current.time !== null
+								? `${Math.max(1, Math.ceil((current.time - Date.now()) / 60_000))}m`
+								: current.status || (current.score ? "Live" : ""),
+						phase: stageLabel(current),
+						sport: current.sport,
+						homeBadge: current.homeBadge,
+						awayBadge: current.awayBadge,
+					}
+				: undefined,
 		});
 	}, [current, right, settings.expand, snap.notice?.key]);
 	return null;
@@ -232,6 +302,7 @@ export function LiveSportsWidget() {
 	const { keepOpen } = useIsland();
 	const [page, setPage] = useState("matches");
 	const [view, setView] = useState("upcoming");
+	const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
 	const [kind, setKind] = useState<FollowKind | "player">("team");
 	const [query, setQuery] = useState("");
 	const [hits, setHits] = useState<Awaited<ReturnType<typeof searchSports>>>([]);
@@ -266,8 +337,46 @@ export function LiveSportsWidget() {
 			? ["finished", "stopped"].includes(stageName)
 			: !["finished", "stopped"].includes(stageName);
 	});
+	const orderedList = view === "results" ? [...list].reverse() : list;
+	const featured = orderedList.find((match) => match.id === expandedMatchId) ?? current ?? orderedList[0];
+	const featuredSingle = Boolean(
+		featured && !featured.away && /formula|motor|race/i.test(`${featured.sport} ${featured.name}`),
+	);
+	const moveMatch = (delta: number) => {
+		if (orderedList.length < 2 || !featured) return;
+		const index = orderedList.findIndex((match) => match.id === featured.id);
+		setExpandedMatchId(orderedList[(index + delta + orderedList.length) % orderedList.length].id);
+		update({ manualUntil: Date.now() + 30_000 });
+	};
+	useEffect(() => {
+		if (!expandedMatchId) return;
+		const timeout = window.setTimeout(
+			() => setExpandedMatchId(null),
+			Math.max(0, snap.manualUntil - Date.now()) + 12_100,
+		);
+		return () => window.clearTimeout(timeout);
+	}, [expandedMatchId, snap.manualUntil]);
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2 text-xs" data-no-drag>
+		<section
+			className="flex h-full min-h-0 flex-col gap-2 text-xs"
+			data-no-drag
+			onPointerDownCapture={() => keepOpen(true, "sports-interaction")}
+			onPointerUpCapture={(event) => {
+				const root = event.currentTarget;
+				window.setTimeout(() => {
+					if (!root.contains(document.activeElement)) keepOpen(false, "sports-interaction");
+				}, 0);
+			}}
+			onFocusCapture={() => keepOpen(true, "sports-interaction")}
+			onBlurCapture={(event) =>
+				(() => {
+					const root = event.currentTarget;
+					window.setTimeout(() => {
+						if (!root.contains(document.activeElement)) keepOpen(false, "sports-interaction");
+					}, 0);
+				})()
+			}
+		>
 			<header className="flex items-center justify-between gap-2">
 				<span className="flex items-center gap-2 font-semibold">
 					<TrophyIcon size={16} />
@@ -307,44 +416,134 @@ export function LiveSportsWidget() {
 			<div className="min-h-0 flex-1 space-y-2 overflow-auto" data-scroll>
 				{page === "matches" && (
 					<>
-						{current && (
-							<div className="flex items-center justify-between rounded-xl bg-sky-400/10 p-2">
-								<span className="flex items-center gap-1">
-									<RadioIcon size={13} />
-									{current.name} · {timeLabel(current, panelTime)}
-								</span>
-								{live.length > 1 && (
-									<TextButton onClick={() => update({ selected: snap.selected + 1 })}>Next match</TextButton>
-								)}
-							</div>
-						)}
-						<Select value={view} aria-label="Match date range" onChange={(e) => setView(e.target.value)}>
-							<option value="upcoming">Upcoming / live</option>
-							<option value="today">Today</option>
-							<option value="results">Recent results</option>
-						</Select>
-						{!list.length && (
-							<p className="text-text-dim">No matches from the data source. Follow a team or league to start.</p>
-						)}
-						{(view === "results" ? [...list].reverse() : list).map((item) => (
-							<div className="flex items-center justify-between gap-2 rounded-xl bg-white/6 p-2" key={item.id}>
-								<div className="min-w-0">
-									<div className="truncate font-semibold">
-										{item.home && item.away ? `${item.home} vs ${item.away}` : item.name}
+						<div className="flex items-center justify-between gap-2">
+							<Select
+								value={view}
+								aria-label="Match date range"
+								onChange={(e) => {
+									setView(e.target.value);
+									setExpandedMatchId(null);
+								}}
+							>
+								<option value="upcoming">Upcoming and live</option>
+								<option value="today">Today</option>
+								<option value="results">Recent results</option>
+							</Select>
+							<span className="text-[10px] text-text-dim">{list.length} matches</span>
+						</div>
+						{featured && view !== "results" && (
+							<article className="space-y-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/6">
+								<div className="flex items-center justify-between gap-2 text-[10px] text-text-dim">
+									<span className="truncate">{featured.league || sportLabel(featured.sport)}</span>
+									<span className="shrink-0">{stageLabel(featured)}</span>
+								</div>
+								{featuredSingle ? (
+									<div className="flex items-center justify-center gap-4 py-3 text-center">
+										<TrophyIcon size={30} className="shrink-0 text-amber-200/75" />
+										<div className="min-w-0">
+											<div className="truncate font-semibold">{featured.name}</div>
+											<div className="font-mono text-2xl font-semibold tabular-nums">
+												{featured.score || stageLabel(featured)}
+											</div>
+											<div className="truncate text-[10px] text-text-dim">
+												{featured.status || (featured.time ? new Date(featured.time).toLocaleString() : featured.date)}
+											</div>
+										</div>
 									</div>
-									<div className="text-text-dim">
-										{item.league} · {item.time !== null ? new Date(item.time).toLocaleString() : item.date}
+								) : (
+									<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+										<div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+											<TeamBadge name={featured.home || featured.name} image={featured.homeBadge} large />
+											<span className="max-w-full truncate font-medium">{featured.home || featured.name}</span>
+										</div>
+										<div className="min-w-16 text-center">
+											<div className="font-mono text-3xl font-semibold tracking-tight tabular-nums">
+												{featured.score || "–"}
+											</div>
+											<div className="max-w-36 truncate text-[10px] text-text-dim">
+												{featured.status || (featured.time ? new Date(featured.time).toLocaleString() : featured.date)}
+											</div>
+										</div>
+										<div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+											<TeamBadge name={featured.away || featured.name} image={featured.awayBadge} large />
+											<span className="max-w-full truncate font-medium">{featured.away || "—"}</span>
+										</div>
+									</div>
+								)}
+								<div className="flex items-center justify-between border-t border-white/8 pt-1.5">
+									<span className="text-[10px] text-text-dim">
+										{sportLabel(featured.sport)} · {timeLabel(featured, panelTime)}
+									</span>
+									{orderedList.length > 1 && (
+										<div className="flex items-center gap-1">
+											<button
+												type="button"
+												className="rounded-full p-1 hover:bg-white/10"
+												aria-label="Previous match"
+												onClick={() => moveMatch(-1)}
+											>
+												<ChevronLeftIcon size={14} />
+											</button>
+											<span className="min-w-8 text-center text-[10px] tabular-nums text-text-dim">
+												{orderedList.findIndex((match) => match.id === featured.id) + 1} / {orderedList.length}
+											</span>
+											<button
+												type="button"
+												className="rounded-full p-1 hover:bg-white/10"
+												aria-label="Next match"
+												onClick={() => moveMatch(1)}
+											>
+												<ChevronRightIcon size={14} />
+											</button>
+										</div>
+									)}
+								</div>
+							</article>
+						)}
+						{!list.length && (
+							<p className="rounded-xl bg-white/4 p-3 text-text-dim">
+								No matches in this view. Follow a team or league to start tracking.
+							</p>
+						)}
+						<div className="space-y-1.5">
+							{orderedList.map((item) => (
+								<div
+									className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-white/[0.035] p-2"
+									key={item.id}
+								>
+									<div className="flex min-w-0 items-center gap-2">
+										<TeamBadge name={item.home || item.name} image={item.homeBadge} />
+										<button
+											type="button"
+											className="min-w-0 text-left"
+											onClick={() => {
+												setExpandedMatchId(item.id);
+												update({ manualUntil: Date.now() + 30_000 });
+											}}
+										>
+											<div className="truncate font-medium">
+												{item.home && item.away ? `${item.home} · ${item.away}` : item.name}
+											</div>
+											<div className="truncate text-[10px] text-text-dim">
+												{item.league || sportLabel(item.sport)} ·{" "}
+												{item.time !== null ? new Date(item.time).toLocaleString() : item.date}
+											</div>
+										</button>
+									</div>
+									<div className="flex shrink-0 items-center gap-1.5">
+										<span className="min-w-12 text-right font-mono font-semibold tabular-nums">
+											{item.score || stageLabel(item)}
+										</span>
+										<TextButton onClick={() => add({ id: item.id, name: item.name, kind: "event", alerts: true })}>
+											Follow
+										</TextButton>
+										<TextButton onClick={() => void openExternal(`https://www.thesportsdb.com/event/${item.id}`)}>
+											Details
+										</TextButton>
 									</div>
 								</div>
-								<span className="shrink-0">{timeLabel(item, panelTime)}</span>
-								<TextButton onClick={() => add({ id: item.id, name: item.name, kind: "event", alerts: true })}>
-									Follow
-								</TextButton>
-								<TextButton onClick={() => void openExternal(`https://www.thesportsdb.com/event/${item.id}`)}>
-									Details
-								</TextButton>
-							</div>
-						))}
+							))}
+						</div>
 					</>
 				)}
 				{page === "follow" && (
@@ -354,12 +553,16 @@ export function LiveSportsWidget() {
 							onSubmit={(e) => {
 								e.preventDefault();
 								setBusy(true);
+								keepOpen(true, "sports-search-request");
 								setLocalError("");
 								setHits([]);
 								void searchSports(kind, query)
 									.then(setHits)
 									.catch((e: unknown) => setLocalError(String(e)))
-									.finally(() => setBusy(false));
+									.finally(() => {
+										setBusy(false);
+										keepOpen(false, "sports-search-request");
+									});
 							}}
 						>
 							<Select

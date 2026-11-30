@@ -24,6 +24,8 @@ export type MessageKey =
 	| "downloads.notifyFailed"
 	| "downloads.autoExpand"
 	| "downloads.compactAlerts"
+	| "games.title"
+	| "games.parentalTitle"
 	| "settings.subtitle"
 	| "settings.section.app"
 	| "settings.section.island"

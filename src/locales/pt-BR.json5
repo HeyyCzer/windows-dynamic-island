@@ -22,6 +22,10 @@
     requiresHost: "Atualize o Island for Windows para uma versão compatível com o anel de status.",
     loading: "Lendo o status do sistema…",
   },
+  games: {
+    title: "Mini jogos",
+    parentalTitle: "Controle parental de jogos",
+  },
   downloads: {
     title: "Downloads",
     bits: "Acompanhar Windows BITS",

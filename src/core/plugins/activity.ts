@@ -8,6 +8,16 @@ export interface PluginActivity {
 	activityKey?: string;
 	progress?: number;
 	accent?: string;
+	sports?: {
+		home: string;
+		away: string;
+		score: string;
+		clock: string;
+		phase: string;
+		sport: string;
+		homeBadge: string;
+		awayBadge: string;
+	};
 }
 export const pluginActivities = createStore<Record<string, PluginActivity>>({});
 export function setPluginActivity(id: string, value: PluginActivity | null) {
@@ -18,7 +28,8 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 		previous &&
 		(["active", "priority", "left", "right", "activityKey", "progress", "accent"] as const).every((key) =>
 			Object.is(previous[key], value[key]),
-		)
+		) &&
+		JSON.stringify(previous.sports) === JSON.stringify(value.sports)
 	)
 		return;
 	pluginActivities.set((s) => {

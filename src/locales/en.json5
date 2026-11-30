@@ -38,6 +38,10 @@
     autoExpand: "Expand on download alerts",
     compactAlerts: "Show compact download alerts",
   },
+  games: {
+    title: "Mini Games",
+    parentalTitle: "Game Parental Controls",
+  },
   settings: {
     subtitle: "Settings",
     // Sidebar groups

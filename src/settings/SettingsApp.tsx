@@ -1,9 +1,18 @@
-import { CommandIcon, InfoIcon, LayoutGridIcon, PaletteIcon, SettingsIcon, StoreIcon } from "lucide-react";
+import {
+	CommandIcon,
+	Gamepad2Icon,
+	InfoIcon,
+	LayoutGridIcon,
+	PaletteIcon,
+	SettingsIcon,
+	StoreIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { useSyncLocale, useT } from "../core/i18n";
 import { useSettings } from "../core/settings";
+import { ParentalControls } from "../modules/games/ParentalControls";
 import { NavItem, NavSection } from "./components/NavItem";
 import { TitleBar } from "./components/TitleBar";
 import { AboutPage } from "./pages/AboutPage";
@@ -63,6 +72,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					<NavSection label={t("settings.section.app")} />
 					<NavItem to="/" icon={<SettingsIcon size={15} />} label={t("settings.general")} />
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />
+					<NavItem to="/parental-controls" icon={<Gamepad2Icon size={15} />} label={t("games.parentalTitle")} />
 					<NavSection label={t("settings.section.island")} />
 					{/* Stays highlighted on each module's own page too. */}
 					<NavItem to="/modules" end={false} icon={<LayoutGridIcon size={14} />} label={t("modules.title")} />
@@ -81,6 +91,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 						<Routes>
 							<Route index element={<GeneralPage values={values} />} />
 							<Route path="appearance" element={<AppearancePage values={values} />} />
+							<Route path="parental-controls" element={<ParentalControls values={values} />} />
 							<Route path="modules" element={<ModulesPage values={values} />} />
 							<Route path="modules/:id" element={<ModulePage values={values} />} />
 							<Route path="plugins/:id" element={<PluginPage values={values} />} />

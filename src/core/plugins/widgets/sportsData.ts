@@ -13,6 +13,9 @@ export type Match = {
 	date: string;
 	status: string;
 	score: string;
+	sport: string;
+	homeBadge: string;
+	awayBadge: string;
 };
 export const sportId = "com.island.live-sports";
 export const presets: Follow[] = [
@@ -59,7 +62,18 @@ export function parseMatch(row: Raw): Match | null {
 		date,
 		status: text(row, "strStatus"),
 		score: /^\d+$/.test(home) && /^\d+$/.test(away) ? `${home}–${away}` : "",
+		sport: text(row, "strSport"),
+		homeBadge: safeImage(text(row, "strHomeTeamBadge")),
+		awayBadge: safeImage(text(row, "strAwayTeamBadge")),
 	};
+}
+
+function safeImage(value: string) {
+	try {
+		return new URL(value).protocol === "https:" ? value : "";
+	} catch {
+		return "";
+	}
 }
 
 export function stage(match: Match) {

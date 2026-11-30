@@ -63,6 +63,26 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 	const Icon = icons[iconName as keyof typeof icons] || PuzzleIcon;
 	return <Icon {...props} />;
 }
+
+function SportBadge({ name, image }: { name: string; image: string }) {
+	return (
+		<span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-full bg-white/10 text-[9px] font-semibold text-white/75">
+			{image ? (
+				<img
+					src={image}
+					alt=""
+					loading="lazy"
+					className="size-full object-contain"
+					onError={(event) => {
+						event.currentTarget.style.display = "none";
+					}}
+				/>
+			) : (
+				name.trim().slice(0, 1).toUpperCase()
+			)}
+		</span>
+	);
+}
 function initial(): InstalledPlugin[] {
 	try {
 		const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -245,6 +265,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const { manifest } = plugin;
 	const activity = pluginActivities.get()[manifest.id];
 	const title = pluginText(t, manifest.titleKey, manifest.name);
+	const sports = manifest.id === "com.island.live-sports" ? activity?.sports : undefined;
+	const shortTeam = (name: string) => (name.length > 12 ? `${name.slice(0, 10).trimEnd()}…` : name);
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
@@ -252,18 +274,34 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		icon: renderPluginIcon(manifest.icon, 14, manifest.accentColor),
 		accent: activity?.accent || manifest.accentColor || "#a9a49b",
 		compact: {
-			left: (
+			left: sports ? (
+				<div className="flex min-w-0 w-full items-center justify-between gap-1.5 text-[11px]">
+					<span className="flex min-w-0 flex-1 items-center gap-1">
+						<SportBadge name={sports.home} image={sports.homeBadge} />
+						<span className="truncate">{shortTeam(sports.home)}</span>
+					</span>
+					<span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-white">
+						{sports.score || sports.clock}
+					</span>
+					<span className="flex min-w-0 flex-1 items-center justify-end gap-1">
+						<span className="truncate text-right">{shortTeam(sports.away)}</span>
+						<SportBadge name={sports.away} image={sports.awayBadge} />
+					</span>
+				</div>
+			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
 					{renderPluginIcon(manifest.icon, 14)}
 					<span className="max-w-44 truncate">{activity?.left || title}</span>
 				</span>
 			),
-			right: (
+			right: sports ? (
+				<span className="max-w-20 truncate text-[10px] text-text-dim">{sports.phase || sports.clock}</span>
+			) : (
 				<span className="text-[11px] text-text-dim tabular-nums">
 					{activity?.right || (!plugin.packageSha256 ? "待下载" : "已启用")}
 				</span>
 			),
-			width: 280,
+			width: sports ? Math.max(270, Math.min(360, 162 + sports.home.length * 3 + sports.away.length * 3)) : 280,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: manifest.expandedSize || { width: 580, height: 210 },

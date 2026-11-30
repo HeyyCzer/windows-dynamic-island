@@ -1545,8 +1545,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
-      "sha256": "33ad76c23783f237b933a8c1ad97f55bc7cb12e6b278e5448452d35edbb31750",
-      "packageSize": 47715
+      "sha256": "494aa53120d6154becf367fbdab65b412d4d4eef7a7b2983b6d991f0a0c6ef39",
+      "packageSize": 56086
     },
     {
       "id": "com.study.start",

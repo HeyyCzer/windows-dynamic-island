@@ -90,6 +90,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 	useEffect(
 		() => () => {
 			keepOpen(false, "uniscout-search");
+			keepOpen(false, "uniscout-request");
 			if (ownsKeyboard.current && document.hasFocus()) void command("restore_focus").catch(() => {});
 			ownsKeyboard.current = false;
 		},
@@ -119,6 +120,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 		if (busy) return;
 		const current = ++generation.current;
 		setBusy(true);
+		keepOpen(true, "uniscout-request");
 		setError("");
 		try {
 			const list = await schools();
@@ -131,6 +133,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 			if (current === generation.current) setError(String(err));
 		} finally {
 			if (current === generation.current) setBusy(false);
+			keepOpen(false, "uniscout-request");
 		}
 	};
 
@@ -138,6 +141,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 		if (busy) return;
 		const current = ++generation.current;
 		setBusy(true);
+		keepOpen(true, "uniscout-request");
 		setError("");
 		if (!more) {
 			setRows([]);
@@ -155,6 +159,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 			if (current === generation.current) setError(String(err));
 		} finally {
 			if (current === generation.current) setBusy(false);
+			keepOpen(false, "uniscout-request");
 		}
 	};
 	const persist = <T,>(
@@ -257,12 +262,17 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 						maxLength={120}
 						placeholder="Course title or subject"
 						value={query}
-						readOnly={busy}
 						onPointerDown={(e) => focusSearch(e.currentTarget)}
 						onFocus={() => keepOpen(true, "uniscout-search")}
 						onBlur={() => {
-							focusRequest.current += 1;
-							keepOpen(false, "uniscout-search");
+							// Native focus can briefly move while the no-activate island is
+							// switching modes. Keep the keyboard hold through that handoff.
+							window.setTimeout(() => {
+								if (document.activeElement !== searchInput.current) {
+									focusRequest.current += 1;
+									keepOpen(false, "uniscout-search");
+								}
+							}, 0);
 						}}
 						onChange={(e) => {
 							setQuery(e.target.value);

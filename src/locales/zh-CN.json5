@@ -23,6 +23,10 @@
     requiresHost: "请将灵动岛更新到支持环形状态栏的版本。",
     loading: "正在读取系统状态…",
   },
+  games: {
+    title: "迷你游戏",
+    parentalTitle: "游戏家长控制",
+  },
   downloads: {
     title: "下载追踪",
     bits: "追踪 Windows BITS",
