@@ -13,7 +13,7 @@ use super::permissions::Permission;
 
 /// The SDK this build implements. A plugin asking for `major.minor` loads when
 /// the major matches and its minor is not newer than ours.
-pub const SDK_VERSION: (u32, u32) = (1, 0);
+pub const SDK_VERSION: (u32, u32) = (1, 1);
 
 /// Name of the manifest at the root of a plugin package.
 pub const MANIFEST_FILE: &str = "plugin.json";

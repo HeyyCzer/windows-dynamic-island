@@ -8,6 +8,7 @@
 //! the permissions the user granted. See `docs/plugins/`.
 
 pub mod api;
+pub mod apps;
 #[cfg(windows)]
 pub mod frames;
 mod manifest;

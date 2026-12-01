@@ -80,8 +80,11 @@ export interface AlarmInfo {
 	every: number | null;
 }
 
+/** Transport commands for `island.media.control`. */
+export type MediaAction = "play" | "pause" | "toggle" | "next" | "previous";
+
 export interface IslandSDK {
-	/** SDK version the runtime implements (`"1.0"`). */
+	/** SDK version the runtime implements (`"1.1"`). */
 	readonly sdk: string;
 	/** Resolves once the island has answered; calls made before are queued. */
 	readonly ready: Promise<IslandSDK>;
@@ -155,10 +158,36 @@ export interface IslandSDK {
 	readonly net: { fetch(url: string | URL, init?: FetchInit): Promise<FetchResponse> };
 	/** Needs `clipboard:read` / `clipboard:write`. */
 	readonly clipboard: { readText(): Promise<string | null>; writeText(text: string): Promise<void> };
-	/** Needs a matching `fs:read:<pattern>`; paths may start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA`, `$DOCUMENTS`. */
+	/** Needs a matching `fs:read:<pattern>`; paths may start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA`, `$DOCUMENTS`, `$PROGRAMFILES`. */
 	readonly fs: { readText(path: string): Promise<string> };
 	/** Opens an https link in the default browser. Needs `open-url`. */
 	openUrl(url: string): Promise<void>;
+
+	/**
+	 * SDK 1.1. `target` is written exactly as in a granted `launch:<target>`:
+	 * an exe (`$APPDATA/Spotify/Spotify.exe`) or a URI scheme (`spotify:`).
+	 */
+	readonly apps: {
+		/**
+		 * Starts it; an exe that already runs isn't started again. Resolves
+		 * `true` when it was started. `args` go to an exe (not a scheme);
+		 * `quiet` asks for a minimized window without focus (apps may ignore it).
+		 */
+		launch(target: string, options?: { args?: string[]; quiet?: boolean }): Promise<boolean>;
+		/** Whether a process with the exe's name runs, wherever it was started from. Exes only. */
+		isRunning(target: string): Promise<boolean>;
+	};
+
+	/** SDK 1.1. Needs `media:control`. */
+	readonly media: {
+		/**
+		 * Sends a transport command to the media session whose app id contains
+		 * `app` (case ignored, e.g. `"spotify"`), or to the one the music
+		 * module shows. Resolves `false` when there's no such session (yet) or
+		 * it refused.
+		 */
+		control(action: MediaAction, options?: { app?: string }): Promise<boolean>;
+	};
 
 	/** Built-in providers' state. Needs `provider:<id>` (`music`, `monitor`). */
 	readonly providers: {

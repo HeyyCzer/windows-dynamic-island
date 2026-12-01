@@ -16,6 +16,13 @@ export function permissionLabel(permission: string, t: Translate): string {
 	if (permission === "clipboard:read") return t("plugins.permission.clipboardRead");
 	if (permission === "clipboard:write") return t("plugins.permission.clipboardWrite");
 	if (permission === "open-url") return t("plugins.permission.openUrl");
+	if (permission === "media:control") return t("plugins.permission.mediaControl");
+	if (permission.startsWith("launch:")) {
+		const target = permission.slice(7);
+		return target.endsWith(":")
+			? t("plugins.permission.launchScheme", { scheme: target })
+			: t("plugins.permission.launchExe", { path: target });
+	}
 	if (permission.startsWith("network:")) return t("plugins.permission.network", { host: permission.slice(8) });
 	if (permission.startsWith("fs:read:")) return t("plugins.permission.fsRead", { path: permission.slice(8) });
 	if (permission.startsWith("provider:")) return t("plugins.permission.provider", { provider: permission.slice(9) });

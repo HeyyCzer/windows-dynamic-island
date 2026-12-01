@@ -88,11 +88,11 @@ Anything beyond that requires a [permission](permissions.md) that the user appro
 
 ### Without Windows
 
-`bun run dev` serves the island in a regular browser with a fake backend. Plugins in `examples/plugins/plugins/` (or their `dist/`) load as if they were installed, with the same SDK, CSP and sandbox. Add your own folder there while you work on it. Open `http://localhost:1420/` for the island and `http://localhost:1420/#settings` for the settings window.
+`bun run dev` serves the island in a regular browser with a fake backend. Plugins in `examples/plugins/plugins/` (or their `dist/`) load as if they were installed, with the same SDK, CSP and sandbox. Add your own folder there while you work on it, or point `ISLAND_PLUGIN_SOURCES` at a source repository checked out elsewhere (`ISLAND_PLUGIN_SOURCES=../windows-island-plugins bun run dev`; `;` between several). Open `http://localhost:1420/` for the island and `http://localhost:1420/#settings` for the settings window.
 
 ## Versions
 
-- **`sdk`** in `plugin.json` is the SDK version the plugin was written for (`"major.minor"`). A plugin loads when its major version matches the app's and its minor version isn't newer than the app's. The app currently implements **1.0**. A new minor version only adds things; a new major version may break them.
+- **`sdk`** in `plugin.json` is the SDK version the plugin was written for (`"major.minor"`). A plugin loads when its major version matches the app's and its minor version isn't newer than the app's. The app currently implements **1.1**. A new minor version only adds things; a new major version may break them.
 - **`version`** is your plugin's own version (`x.y.z`). The marketplace offers an update when a source lists a newer one.
 
 ## Turning plugins off, removing them

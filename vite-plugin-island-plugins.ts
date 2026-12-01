@@ -9,6 +9,10 @@
  * - `/__plugins/__index.json`: the examples' `island-plugins.json`
  * - `/__plugins/<id>/<path>`: a plugin's files (`__background.html` generated)
  * - `/__sdk/<major>.js|css`: the SDK runtime
+ *
+ * `ISLAND_PLUGIN_SOURCES` adds other source repositories checked out next to
+ * this one (`../windows-island-plugins`), `;`-separated, so their plugins load
+ * here too.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
@@ -38,11 +42,25 @@ interface Package {
 	manifest: Record<string, unknown>;
 }
 
-/** Every example whose folder (or `dist/`) holds a `plugin.json`. */
+const SOURCES = [
+	ROOT,
+	...(process.env.ISLAND_PLUGIN_SOURCES ?? "")
+		.split(";")
+		.filter(Boolean)
+		.map((dir) => resolve(import.meta.dirname, dir)),
+];
+
+/** Every plugin whose folder (or `dist/`) holds a `plugin.json`, in every source. */
 function packages(): Map<string, Package> {
 	const found = new Map<string, Package>();
-	const dir = join(ROOT, "plugins");
-	if (!existsSync(dir)) return found;
+	for (const source of SOURCES) {
+		const dir = join(source, "plugins");
+		if (existsSync(dir)) scan(dir, found);
+	}
+	return found;
+}
+
+function scan(dir: string, found: Map<string, Package>) {
 	for (const name of readdirSync(dir)) {
 		for (const candidate of [join(dir, name), join(dir, name, "dist")]) {
 			const file = join(candidate, "plugin.json");
@@ -52,7 +70,6 @@ function packages(): Map<string, Package> {
 			break;
 		}
 	}
-	return found;
 }
 
 /** Same defaults as the backend's serde. */

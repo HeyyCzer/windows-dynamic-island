@@ -883,6 +883,9 @@
       openUrl: "Abrir links no navegador",
       fsRead: "Ler arquivos em {path}",
       provider: "Ver o que o módulo {provider} vê",
+      launchExe: "Executar {path}",
+      launchScheme: "Iniciar o app que abre links {scheme}",
+      mediaControl: "Tocar, pausar e pular mídias",
     },
     page: {
       background: "Segundo plano",

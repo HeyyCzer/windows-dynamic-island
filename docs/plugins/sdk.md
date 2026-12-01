@@ -155,13 +155,43 @@ Content that password managers mark as private reads as `null`.
 const text = await island.fs.readText("$HOME/.config/my-tool/state.json");
 ```
 
-Paths may start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA` or `$DOCUMENTS`, or be absolute. Text files only, up to 5 MB. Links are resolved before checking the pattern.
+Paths may start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA`, `$DOCUMENTS` or `$PROGRAMFILES`, or be absolute. Text files only, up to 5 MB. Links are resolved before checking the pattern.
 
 ## Opening links: `open-url`
 
 ```js
 await island.openUrl("https://example.com"); // https only, in the default browser
 ```
+
+## Apps: `launch:<target>` (SDK 1.1)
+
+```js
+// "permissions": ["launch:$APPDATA/Spotify/Spotify.exe", "launch:spotify:"]
+const exe = "$APPDATA/Spotify/Spotify.exe";
+if (!(await island.apps.isRunning(exe))) {
+  try {
+    await island.apps.launch(exe, { args: ["--minimized"], quiet: true }); // true: it was started
+  } catch {
+    await island.apps.launch("spotify:"); // not there: the Microsoft Store install, say
+  }
+}
+```
+
+`target` is written exactly as in one of your `launch:` permissions (see [permissions.md](permissions.md)):
+
+- **An exe** (`$APPDATA/…/App.exe`): `launch` does nothing (and resolves `false`) when a process with that exe's name already runs, and throws when the file isn't there. `args` are passed to it. `isRunning` looks for a process with the exe's name wherever it was started from, so the Store copy of an app counts too.
+- **A URI scheme** (`spotify:`): opens the bare URI, which starts the app registered for it. No `args`, and `isRunning` throws: name the exe for that.
+
+`quiet` asks for a minimized window without focus. Apps may ignore it.
+
+## Media: `media:control` (SDK 1.1)
+
+```js
+await island.media.control("play", { app: "spotify" }); // true when a session took it
+await island.media.control("next");                     // the session the music module shows
+```
+
+Actions: `play`, `pause`, `toggle`, `next`, `previous`. With `app`, the command goes to the media session whose app id contains it (case ignored: `spotify` matches both `Spotify.exe` and the Store app), even when another one is playing. It resolves `false` when there's no such session (an app that just started may need a few seconds to register one) or the app refused. Pair it with `provider:music` to see whether it worked.
 
 ## Built-in providers: `provider:<id>`
 

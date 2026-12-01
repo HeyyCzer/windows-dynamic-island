@@ -970,6 +970,11 @@
       fsRead: "Read files in {path}",
       // {provider}: e.g. music
       provider: "See what the {provider} module sees",
+      // {path}: e.g. $APPDATA/Spotify/Spotify.exe
+      launchExe: "Run {path}",
+      // {scheme}: e.g. spotify:
+      launchScheme: "Start the app that opens {scheme} links",
+      mediaControl: "Play, pause and skip media",
     },
     page: {
       background: "Background",

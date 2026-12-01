@@ -131,6 +131,31 @@ pub fn control(action: &str, payload: Value) -> Result<()> {
     Ok(())
 }
 
+/// A transport command for plugins (`island.media.control`): to the session
+/// of the app whose id `owns` accepts, or the one [`control`] would pick.
+/// `Ok(false)` when there's no such session yet, or it refused.
+pub fn control_session(action: &str, owns: Option<&dyn Fn(&str) -> bool>) -> Result<bool> {
+    let manager = SessionManager::RequestAsync()?.join()?;
+    let session = match owns {
+        Some(owns) => manager.GetSessions()?.into_iter().find(|s| {
+            s.SourceAppUserModelId()
+                .is_ok_and(|id| owns(&id.to_string()))
+        }),
+        None => pick_session(&manager)?,
+    };
+    let Some(session) = session else {
+        return Ok(false);
+    };
+    match action {
+        "play" => session.TryPlayAsync()?.join(),
+        "pause" => session.TryPauseAsync()?.join(),
+        "toggle" => session.TryTogglePlayPauseAsync()?.join(),
+        "next" => session.TrySkipNextAsync()?.join(),
+        "previous" => session.TrySkipPreviousAsync()?.join(),
+        _ => Ok(false),
+    }
+}
+
 /// Prefer a session that is actively playing; fall back to the system's current one.
 fn pick_session(manager: &SessionManager) -> Result<Option<Session>> {
     let sessions = manager.GetSessions()?;

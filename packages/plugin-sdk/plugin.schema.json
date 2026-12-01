@@ -108,9 +108,26 @@
 			"uniqueItems": true,
 			"items": {
 				"anyOf": [
-					{ "enum": ["clipboard:read", "clipboard:write", "open-url", "provider:music", "provider:monitor"] },
+					{
+						"enum": [
+							"clipboard:read",
+							"clipboard:write",
+							"open-url",
+							"provider:music",
+							"provider:monitor",
+							"media:control"
+						]
+					},
 					{ "type": "string", "pattern": "^network:(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+(:\\d+)?$" },
-					{ "type": "string", "pattern": "^fs:read:\\$(HOME|APPDATA|LOCALAPPDATA|DOCUMENTS)(/[^*/]+)*(/\\*{1,2})?$" }
+					{
+						"type": "string",
+						"pattern": "^fs:read:\\$(HOME|APPDATA|LOCALAPPDATA|DOCUMENTS|PROGRAMFILES)(/[^*/]+)*(/\\*{1,2})?$"
+					},
+					{ "type": "string", "pattern": "^launch:[a-z][a-z0-9+.-]{0,63}:$" },
+					{
+						"type": "string",
+						"pattern": "^launch:(?!.*/\\.{1,2}/)\\$(HOME|APPDATA|LOCALAPPDATA|DOCUMENTS|PROGRAMFILES)(/[^/\\\\*?:\"<>|]+)*/[^/\\\\*?:\"<>|]+\\.[eE][xX][eE]$"
+					}
 				]
 			}
 		}

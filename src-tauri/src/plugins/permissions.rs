@@ -10,8 +10,14 @@ use serde::Serialize;
 /// (clipboard, notifications, Claude…) carry private data and stay off limits.
 pub const READABLE_PROVIDERS: &[&str] = &["music", "monitor"];
 
-/// Folders a `fs:read:` pattern can start from.
-pub const PATH_VARS: &[&str] = &["$HOME", "$APPDATA", "$LOCALAPPDATA", "$DOCUMENTS"];
+/// Folders a `fs:read:` pattern or a `launch:` exe can start from.
+pub const PATH_VARS: &[&str] = &[
+    "$HOME",
+    "$APPDATA",
+    "$LOCALAPPDATA",
+    "$DOCUMENTS",
+    "$PROGRAMFILES",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "kebab-case")]
@@ -26,6 +32,11 @@ pub enum Permission {
     FsRead(String),
     /// Read a built-in provider's state.
     Provider(String),
+    /// Start an exe or a URI scheme's app, exactly as written
+    /// (`launch:$APPDATA/Spotify/Spotify.exe`, `launch:spotify:`).
+    Launch(String),
+    /// Play, pause and skip in media sessions.
+    MediaControl,
 }
 
 impl Permission {
@@ -35,6 +46,7 @@ impl Permission {
             "clipboard:read" => Self::ClipboardRead,
             "clipboard:write" => Self::ClipboardWrite,
             "open-url" => Self::OpenUrl,
+            "media:control" => Self::MediaControl,
             _ => {
                 let (kind, value) = text.split_once(':').ok_or_else(bad)?;
                 match kind {
@@ -52,6 +64,7 @@ impl Permission {
                     "provider" if READABLE_PROVIDERS.contains(&value) => {
                         Self::Provider(value.to_string())
                     }
+                    "launch" if super::apps::valid(value) => Self::Launch(value.to_string()),
                     _ => return Err(bad()),
                 }
             }
@@ -204,6 +217,18 @@ mod tests {
             Permission::parse("provider:music"),
             Ok(Permission::Provider("music".into()))
         );
+        assert_eq!(
+            Permission::parse("launch:spotify:"),
+            Ok(Permission::Launch("spotify:".into()))
+        );
+        assert_eq!(
+            Permission::parse("launch:$APPDATA/Spotify/Spotify.exe"),
+            Ok(Permission::Launch("$APPDATA/Spotify/Spotify.exe".into()))
+        );
+        assert_eq!(
+            Permission::parse("media:control"),
+            Ok(Permission::MediaControl)
+        );
     }
 
     #[test]
@@ -222,6 +247,12 @@ mod tests {
             "fs:write:$HOME/x",
             "provider:clipboard",
             "provider:claude",
+            "launch:notepad",
+            "launch:notepad.exe",
+            "launch:spotify:track:1",
+            "launch:",
+            "launch:C:/Windows/System32/cmd.exe",
+            "media:read",
             "shell",
         ] {
             assert!(Permission::parse(p).is_err(), "{p}");

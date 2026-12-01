@@ -17,10 +17,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative, resolve, sep } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
-const SDK = [1, 0];
+const SDK = [1, 1];
 const ID = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const PATH_VARS = ["$HOME", "$APPDATA", "$LOCALAPPDATA", "$DOCUMENTS"];
+const PATH_VARS = ["$HOME", "$APPDATA", "$LOCALAPPDATA", "$DOCUMENTS", "$PROGRAMFILES"];
 const PROVIDERS = ["music", "monitor"];
 const SKIP = new Set(["node_modules", ".git", ".DS_Store"]);
 
@@ -63,8 +63,18 @@ function locales(dir) {
 	return out;
 }
 
+/** `src-tauri/src/plugins/apps.rs`: a bare URI scheme, or an exe under a path variable. */
+function validLaunch(target) {
+	if (/^[a-z][a-z0-9+.-]{0,63}:$/.test(target)) return true;
+	const v = PATH_VARS.find((v) => target.startsWith(`${v}/`));
+	if (!v) return false;
+	const parts = target.slice(v.length + 1).split("/");
+	return parts.every((x) => x && x !== "." && x !== ".." && !/[\\*?:"<>|]/.test(x)) && /^.+\.exe$/i.test(parts.at(-1));
+}
+
 function validPermission(p) {
-	if (["clipboard:read", "clipboard:write", "open-url"].includes(p)) return true;
+	if (["clipboard:read", "clipboard:write", "open-url", "media:control"].includes(p)) return true;
+	if (p.startsWith("launch:")) return validLaunch(p.slice(7));
 	if (p.startsWith("network:")) {
 		const [host, port] = p.slice(8).split(":");
 		const bare = host.replace(/^\*\./, "");

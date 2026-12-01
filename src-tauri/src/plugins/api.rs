@@ -85,7 +85,7 @@ pub fn plugin_storage(
     Ok(Value::Null)
 }
 
-/// Folders a `fs:read:` pattern may start from.
+/// Folders a `fs:read:` pattern or a `launch:` exe may start from.
 fn path_var(app: &AppHandle, name: &str) -> Option<PathBuf> {
     let path = app.path();
     match name {
@@ -93,6 +93,7 @@ fn path_var(app: &AppHandle, name: &str) -> Option<PathBuf> {
         "$APPDATA" => path.config_dir().ok(),
         "$LOCALAPPDATA" => path.local_data_dir().ok(),
         "$DOCUMENTS" => path.document_dir().ok(),
+        "$PROGRAMFILES" => std::env::var_os("ProgramFiles").map(PathBuf::from),
         _ => None,
     }
 }
@@ -160,6 +161,67 @@ pub async fn plugin_clipboard(
 pub fn plugin_open_url(plugins: State<Plugins>, plugin: String, url: String) -> Result<(), String> {
     require(&plugins, &plugin, &Permission::OpenUrl)?;
     crate::settings::open_external(url)
+}
+
+fn launch_target(
+    app: &AppHandle,
+    plugins: &Plugins,
+    plugin: &str,
+    target: &str,
+) -> Result<super::apps::Target, String> {
+    require(plugins, plugin, &Permission::Launch(target.to_string()))?;
+    super::apps::Target::resolve(target, |name| path_var(app, name))
+}
+
+/// `island.apps.launch`: starts a granted `launch:` target. An exe that
+/// already runs isn't started again. Whether it was started.
+#[tauri::command]
+pub async fn plugin_launch_app(
+    app: AppHandle,
+    plugins: State<'_, Plugins>,
+    plugin: String,
+    target: String,
+    args: Option<Vec<String>>,
+    quiet: Option<bool>,
+) -> Result<bool, String> {
+    let target = launch_target(&app, &plugins, &plugin, &target)?;
+    blocking(move || target.launch(&args.unwrap_or_default(), quiet.unwrap_or(false))).await
+}
+
+/// `island.apps.isRunning`: same permission as launching it; exes only.
+#[tauri::command]
+pub async fn plugin_app_running(
+    app: AppHandle,
+    plugins: State<'_, Plugins>,
+    plugin: String,
+    target: String,
+) -> Result<bool, String> {
+    let target = launch_target(&app, &plugins, &plugin, &target)?;
+    blocking(move || target.is_running()).await
+}
+
+/// `island.media.control`: play, pause, skip; with `app`, in the media
+/// session whose app id contains it (case ignored). Whether a session took it.
+#[tauri::command]
+pub async fn plugin_media_control(
+    plugins: State<'_, Plugins>,
+    plugin: String,
+    action: String,
+    app: Option<String>,
+) -> Result<bool, String> {
+    require(&plugins, &plugin, &Permission::MediaControl)?;
+    let app = app.map(|a| a.trim().to_lowercase());
+    if app.as_deref() == Some("") {
+        return Err("app is empty".into());
+    }
+    blocking(move || {
+        let owns = app.map(|app| move |id: &str| id.to_lowercase().contains(&app));
+        crate::providers::music::control_session(
+            &action,
+            owns.as_ref().map(|f| f as &dyn Fn(&str) -> bool),
+        )
+    })
+    .await
 }
 
 /// Whether a plugin may read a built-in provider's state (checked by the host,

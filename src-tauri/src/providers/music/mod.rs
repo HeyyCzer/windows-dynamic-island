@@ -24,6 +24,18 @@ use crate::hub::Hub;
 pub const ID: &str = "music";
 pub const LEVEL_EVENT: &str = "music://level";
 
+/// Transport commands a plugin may send (`media:control`).
+pub const PLUGIN_ACTIONS: &[&str] = &["play", "pause", "toggle", "next", "previous"];
+
+/// A plugin's transport command, to one app's session when `owns` is given.
+/// Whether a session took it.
+pub fn control_session(action: &str, owns: Option<&dyn Fn(&str) -> bool>) -> Result<bool, String> {
+    if !PLUGIN_ACTIONS.contains(&action) {
+        return Err(format!("unknown media action '{action}'"));
+    }
+    smtc::control_session(action, owns).map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicState {

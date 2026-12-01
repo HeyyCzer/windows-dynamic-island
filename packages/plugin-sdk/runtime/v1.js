@@ -10,7 +10,7 @@
  * Types: `@windows-island/plugin-sdk` (packages/plugin-sdk/index.d.ts).
  */
 (() => {
-	const SDK = "1.0";
+	const SDK = "1.1";
 	const PROTOCOL = 1;
 
 	if (window.parent === window) {
@@ -264,6 +264,22 @@
 			readText: (path) => call("fs.readText", { path: String(path) }),
 		}),
 		openUrl: (url) => call("openUrl", { url: String(url) }),
+
+		/** Exes and URI schemes the plugin may start (`launch:<target>`, SDK 1.1). */
+		apps: Object.freeze({
+			launch: (target, options) =>
+				call("apps.launch", {
+					target: String(target),
+					args: Array.isArray(options?.args) ? options.args.map(String) : [],
+					quiet: options?.quiet === true,
+				}),
+			isRunning: (target) => call("apps.isRunning", { target: String(target) }),
+		}),
+		/** Play, pause and skip (`media:control`, SDK 1.1). */
+		media: Object.freeze({
+			control: (action, options) =>
+				call("media.control", { action: String(action), app: options?.app == null ? null : String(options.app) }),
+		}),
 
 		/** Built-in providers' state (`provider:<id>` permission). */
 		providers: Object.freeze({

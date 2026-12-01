@@ -6,7 +6,7 @@ A plugin runs isolated by default. Anything that reaches outside its own pages r
 "permissions": ["network:api.github.com", "clipboard:write", "open-url"]
 ```
 
-The marketplace shows them in plain words before installing ("Connect to api.github.com"). The user approves all of them or doesn't install. If an update asks for more, the user approves it again, and the app refuses a package that asks for more than its index listed.
+The marketplace shows them in plain words before installing ("Connect to api.github.com"). The user approves all of them or doesn't install. Every update shows the list again before installing, and the app refuses a package that asks for anything the user didn't approve: a permission is its exact text, so a changed one counts as new.
 
 | Permission | Lets the plugin |
 |---|---|
@@ -16,8 +16,10 @@ The marketplace shows them in plain words before installing ("Connect to api.git
 | `open-url` | Open `https://` links in the default browser |
 | `fs:read:<pattern>` | Read text files matching the pattern |
 | `provider:<id>` | Read the state of a built-in module: `music`, `monitor` |
+| `launch:<target>` | Start an exe, or the app that opens a URI scheme (SDK 1.1) |
+| `media:control` | Play, pause and skip in media sessions (SDK 1.1) |
 
-`fs:read` patterns start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA` or `$DOCUMENTS`:
+`fs:read` patterns start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA`, `$DOCUMENTS` or `$PROGRAMFILES`:
 
 | Pattern | Matches |
 |---|---|
@@ -26,6 +28,15 @@ The marketplace shows them in plain words before installing ("Connect to api.git
 | `$HOME/notes/**` | anything below `notes` |
 
 Wildcards can only be the last part (`*` or `**`), and `..` isn't allowed.
+
+`launch:` names exactly what will run, and the user sees it before installing:
+
+| Target | Lets the plugin |
+|---|---|
+| `launch:$APPDATA/Spotify/Spotify.exe` | Run that exe, with any arguments. It starts with a path variable (as above), then plain folder names; no wildcards, no `..` |
+| `launch:spotify:` | Open the bare `spotify:` URI, which starts whatever app is registered for it. Nothing after the colon, no arguments |
+
+There's no list of approved apps: running an exe is as powerful as it sounds, and the user takes that risk knowingly. Grants are stored as the exact text, so an update that changes a target (another exe, another folder) is a new permission and asks again.
 
 These don't need permissions: the plugin's own storage, settings, state, translations and views, opening or closing the island, and its own shortcuts.
 

@@ -21,7 +21,7 @@ import { pluginModuleId, pluginSettingKey } from "./store";
 import type { PluginInfo, PluginSettingDef, PluginView, Segment } from "./types";
 
 const PROTOCOL = 1;
-const SDK = "1.0";
+const SDK = "1.1";
 
 export type FrameContext = "background" | "panel";
 
@@ -500,6 +500,24 @@ async function handle(frame: Frame, method: string, p: Params): Promise<unknown>
 		case "openUrl":
 			need(frame, "open-url");
 			return command("plugin_open_url", { plugin, url: String(p.url ?? "") });
+		case "apps.launch": {
+			const target = String(p.target ?? "");
+			need(frame, `launch:${target}`);
+			const args = Array.isArray(p.args) ? p.args.map(String) : [];
+			return command("plugin_launch_app", { plugin, target, args, quiet: p.quiet === true });
+		}
+		case "apps.isRunning": {
+			const target = String(p.target ?? "");
+			need(frame, `launch:${target}`);
+			return command("plugin_app_running", { plugin, target });
+		}
+		case "media.control":
+			need(frame, "media:control");
+			return command("plugin_media_control", {
+				plugin,
+				action: String(p.action ?? ""),
+				app: typeof p.app === "string" ? p.app : null,
+			});
 		case "providers.get":
 			need(frame, `provider:${String(p.id)}`);
 			return getProvider(String(p.id));

@@ -133,6 +133,15 @@ export const pluginsMock = defineMock({
 			return { status: res.status, url: res.url, headers: {}, body: btoa(binary) };
 		},
 		plugin_open_url: (args) => void window.open(String((args as Args).url), "_blank"),
+		plugin_launch_app: (args) => {
+			console.info("[plugins mock] launch", (args as Args).target, (args as Args).args);
+			return true;
+		},
+		plugin_app_running: () => false,
+		plugin_media_control: (args) => {
+			console.info("[plugins mock] media", (args as Args).action, (args as Args).app);
+			return false;
+		},
 		plugin_clipboard: async (args) => {
 			const { text } = args as Args;
 			if (typeof text === "string") await navigator.clipboard.writeText(text);

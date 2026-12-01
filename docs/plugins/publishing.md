@@ -11,6 +11,10 @@ A source can be given as:
 | `https://github.com/owner/repo` (or `/tree/<ref>`) | same as above |
 | `https://any.host/path/island-plugins.json` | that URL (HTTPS only) |
 
+## Getting found
+
+Add the **`windows-island-plugins`** topic to your repository (the gear next to *About* on its GitHub page). Users browse [github.com/topics/windows-island-plugins](https://github.com/topics/windows-island-plugins) to find sources to add, so a repository without it is only found by people who already know its name.
+
 ## Repository layout
 
 ```
@@ -113,6 +117,6 @@ jobs:
 
 1. Bump `version` in `plugin.json`, and `sdk` too if you use something newer.
 2. Run `index` again and publish.
-3. Users see **Update to x.y.z** in the marketplace. If the new version asks for more permissions, they approve them again.
+3. Users see **Update to x.y.z** in the marketplace. They see its permissions again before it installs: one that's new or changed (another host, folder or `launch:` target) needs their approval like at install.
 
 Never reuse a version number for different files: the hash in users' indexes wouldn't match anymore.
