@@ -9,6 +9,7 @@ import {
 	type Follow,
 	type FollowKind,
 	type Match,
+	matchClockLabel,
 	matches,
 	presets,
 	searchSports,
@@ -71,11 +72,12 @@ const follows = (list: Follow[]) => {
 const available = (events: Match[], now: number) =>
 	events.filter(
 		(match) =>
-			["live", "half"].includes(stage(match)) ||
+			["live", "half", "penalties", "paused"].includes(stage(match)) ||
 			(stage(match) === "scheduled" && match.time !== null && match.time > now && match.time - now < 15 * 60_000),
 	);
 function timeLabel(match: Match, now: number) {
-	if (match.score || stage(match) !== "scheduled") return [match.score, match.status].filter(Boolean).join(" · ");
+	if (match.score || stage(match) !== "scheduled")
+		return [match.score, matchClockLabel(match, now)].filter(Boolean).join(" · ");
 	if (match.time === null || match.time <= now) return match.date || match.status || "Time TBD";
 	if (match.time - now < 15 * 60_000) return `${Math.ceil((match.time - now) / 60_000)} min`;
 	return new Date(match.time).toLocaleString();
@@ -98,6 +100,8 @@ function stageLabel(t: Translate, match: Match) {
 	const value = stage(match);
 	if (value === "half") return t("pluginQuality.copy.halfTime");
 	if (value === "finished") return t("pluginQuality.copy.fullTime");
+	if (value === "penalties") return "PEN";
+	if (value === "paused") return matchClockLabel(match);
 	if (value === "stopped")
 		return /postponed/i.test(match.status)
 			? t("pluginQuality.copy.postponed")
@@ -108,6 +112,10 @@ function stageLabel(t: Translate, match: Match) {
 	return match.time !== null
 		? new Date(match.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 		: match.date || t("pluginQuality.copy.timeTbd");
+}
+
+function clockTone(match: Match) {
+	return ["live", "penalties"].includes(stage(match)) ? "text-emerald-400" : "text-text-dim";
 }
 
 function TeamBadge({ name, image, large = false }: { name: string; image: string; large?: boolean }) {
@@ -263,6 +271,12 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 		return () => window.clearInterval(id);
 	}, [settings.rotate, live.length]);
 	const right = current ? timeLabel(current, now) : "";
+	const currentStage = current ? stage(current) : "scheduled";
+	const clock = current
+		? currentStage === "scheduled" && current.time !== null
+			? `${Math.max(1, Math.ceil((current.time - now) / 60_000))}m`
+			: matchClockLabel(current, now)
+		: "";
 	useEffect(() => {
 		(
 			globalThis as typeof globalThis & {
@@ -282,10 +296,7 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 						awayShort: current.awayShort,
 						state: stage(current),
 						score: current.score,
-						clock:
-							stage(current) === "scheduled" && current.time !== null
-								? `${Math.max(1, Math.ceil((current.time - Date.now()) / 60_000))}m`
-								: current.status || (current.score ? t("pluginQuality.copy.live") : ""),
+						clock,
 						phase: stageLabel(t, current),
 						sport: current.sport,
 						homeBadge: current.homeBadge,
@@ -293,7 +304,7 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 					}
 				: undefined,
 		});
-	}, [current, right, settings.expand, snap.notice?.key, t]);
+	}, [current, clock, right, settings.expand, snap.notice?.key, t]);
 	return null;
 }
 
@@ -330,7 +341,11 @@ export function LiveSportsWidget() {
 	const [table, setTable] = useState<Awaited<ReturnType<typeof standings>>>([]);
 	const [season, setSeason] = useState(String(new Date().getFullYear()));
 	const [league, setLeague] = useState("4359");
-	const panelTime = Date.now();
+	const [panelTime, setPanelTime] = useState(Date.now);
+	useEffect(() => {
+		const id = window.setInterval(() => setPanelTime(Date.now()), 15_000);
+		return () => window.clearInterval(id);
+	}, []);
 	const live = available(snap.events, panelTime);
 	const current = live[snap.selected % Math.max(1, live.length)];
 	const order = (item: Follow, delta: number) => {
@@ -468,6 +483,11 @@ export function LiveSportsWidget() {
 											<div className="font-mono text-2xl font-semibold tabular-nums">
 												{featured.score || stageLabel(t, featured)}
 											</div>
+											{["live", "half", "penalties", "paused"].includes(stage(featured)) && (
+												<div className={`font-mono text-[11px] font-semibold tabular-nums ${clockTone(featured)}`}>
+													{matchClockLabel(featured, panelTime)}
+												</div>
+											)}
 											<div className="truncate text-[10px] text-text-dim">
 												{featured.status || (featured.time ? new Date(featured.time).toLocaleString() : featured.date)}
 											</div>
@@ -483,6 +503,11 @@ export function LiveSportsWidget() {
 											<div className="font-mono text-3xl font-semibold tracking-tight tabular-nums">
 												{featured.score || "–"}
 											</div>
+											{["live", "half", "penalties", "paused"].includes(stage(featured)) && (
+												<div className={`font-mono text-[11px] font-semibold tabular-nums ${clockTone(featured)}`}>
+													{matchClockLabel(featured, panelTime)}
+												</div>
+											)}
 											<div className="max-w-36 truncate text-[10px] text-text-dim">
 												{featured.status || (featured.time ? new Date(featured.time).toLocaleString() : featured.date)}
 											</div>

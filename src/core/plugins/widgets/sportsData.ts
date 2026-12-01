@@ -1,5 +1,7 @@
 import { command } from "../../bridge";
 
+export { matchClockLabel, stage } from "./sportsClock";
+
 type Raw = Record<string, unknown>;
 export type FollowKind = "team" | "league" | "event";
 export type Follow = { id: string; name: string; kind: FollowKind; alerts: boolean };
@@ -14,6 +16,8 @@ export type Match = {
 	time: number | null;
 	date: string;
 	status: string;
+	progress: string;
+	progressAt: number | null;
 	score: string;
 	sport: string;
 	homeBadge: string;
@@ -107,7 +111,11 @@ export function rows(value: unknown): Raw[] {
 	return value.filter((row): row is Raw => !!row && typeof row === "object" && !Array.isArray(row));
 }
 
-export function parseMatch(row: Raw): Match | null {
+export function parseMatch(row: Raw, receivedAt = Date.now()): Match | null {
+	return parseMatchAt(row, receivedAt);
+}
+
+function parseMatchAt(row: Raw, receivedAt: number): Match | null {
 	const id = text(row, "idEvent");
 	const name = text(row, "strEvent");
 	if (!isId(id) || !name) return null;
@@ -116,6 +124,9 @@ export function parseMatch(row: Raw): Match | null {
 	const time = text(row, "strTime");
 	const timestamp = stamp || (date && time && time !== "00:00:00" ? `${date}T${time}` : "");
 	const parsed = timestamp ? Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(timestamp) ? timestamp : `${timestamp}Z`) : NaN;
+	const progress = firstText(row, "strProgress", "progress").slice(0, 32);
+	const updated = firstText(row, "updated", "strUpdated", "dateUpdated");
+	const progressAt = parseApiTimestamp(updated) ?? (progress ? receivedAt : null);
 	const home = text(row, "intHomeScore");
 	const away = text(row, "intAwayScore");
 	const homeName = text(row, "strHomeTeam");
@@ -131,11 +142,20 @@ export function parseMatch(row: Raw): Match | null {
 		time: Number.isFinite(parsed) ? parsed : null,
 		date,
 		status: text(row, "strStatus"),
+		progress,
+		progressAt,
 		score: /^\d+$/.test(home) && /^\d+$/.test(away) ? `${home}–${away}` : "",
 		sport: text(row, "strSport"),
 		homeBadge: safeImage(text(row, "strHomeTeamBadge")),
 		awayBadge: safeImage(text(row, "strAwayTeamBadge")),
 	};
+}
+
+function parseApiTimestamp(value: string) {
+	if (!value) return null;
+	const normalized = value.trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?.*)$/, "$1T$2");
+	const parsed = Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(normalized) ? normalized : `${normalized}Z`);
+	return Number.isFinite(parsed) ? parsed : null;
 }
 
 function safeImage(value: string) {
@@ -144,15 +164,6 @@ function safeImage(value: string) {
 	} catch {
 		return "";
 	}
-}
-
-export function stage(match: Match) {
-	const status = match.status.toLowerCase();
-	if (/^(ft|aet|pen|finished|match finished|after penalties|race finished)$/.test(status)) return "finished";
-	if (/^(ht|half time|halftime)$/.test(status)) return "half";
-	if (/^(1h|2h|et|live|in play|in progress|first half|second half|q[1-4]|period [1-4])$/.test(status)) return "live";
-	if (/postponed|cancelled|canceled|abandoned/.test(status)) return "stopped";
-	return "scheduled";
 }
 
 const pending = new Map<string, Promise<Raw[]>>();

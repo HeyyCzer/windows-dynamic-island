@@ -18,7 +18,7 @@ export interface PluginActivity {
 		away: string;
 		homeShort?: string;
 		awayShort?: string;
-		state?: "scheduled" | "live" | "half" | "finished" | "stopped";
+		state?: "scheduled" | "live" | "half" | "finished" | "stopped" | "paused" | "penalties";
 		score: string;
 		clock: string;
 		phase: string;

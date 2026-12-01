@@ -461,6 +461,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const sports = manifest.id === "com.island.live-sports" ? activity?.sports : undefined;
 	const shortTeams = sports ? compactTeamPair(sports.home, sports.away, sports.homeShort, sports.awayShort) : undefined;
 	const secondaryScore = sports ? (sports.state === "scheduled" ? "VS" : sports.score || "—") : "";
+	const sportsClockColor =
+		sports?.state === "live" || sports?.state === "penalties" ? "text-emerald-400" : "text-white/55";
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
 		defaultTab: manifest.id !== "com.island.pomodoro",
@@ -474,22 +476,27 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			icon: activityIcon,
 			sideLabel: activity?.sideLabel,
 			secondary: sports ? (
-				<span className="flex min-w-0 items-center justify-center gap-1.5 leading-none">
-					<SportSecondaryMark
-						key={`${sports.home}:${sports.homeBadge}`}
-						name={sports.home}
-						shortName={shortTeams?.home ?? ""}
-						image={sports.homeBadge}
-					/>
-					<span className="shrink-0 font-mono text-[9px] font-semibold tabular-nums text-white/90">
-						{secondaryScore}
+				<span className="flex min-w-0 flex-col items-center justify-center gap-1 leading-none">
+					<span className="flex min-w-0 items-center justify-center gap-1.5">
+						<SportSecondaryMark
+							key={`${sports.home}:${sports.homeBadge}`}
+							name={sports.home}
+							shortName={shortTeams?.home ?? ""}
+							image={sports.homeBadge}
+						/>
+						<span className="shrink-0 font-mono text-[9px] font-semibold tabular-nums text-white/90">
+							{secondaryScore}
+						</span>
+						<SportSecondaryMark
+							key={`${sports.away}:${sports.awayBadge}`}
+							name={sports.away}
+							shortName={shortTeams?.away ?? ""}
+							image={sports.awayBadge}
+						/>
 					</span>
-					<SportSecondaryMark
-						key={`${sports.away}:${sports.awayBadge}`}
-						name={sports.away}
-						shortName={shortTeams?.away ?? ""}
-						image={sports.awayBadge}
-					/>
+					<span className={`whitespace-nowrap font-mono text-[8px] font-medium tabular-nums ${sportsClockColor}`}>
+						{sports.clock}
+					</span>
 				</span>
 			) : undefined,
 			secondaryWidth: sports ? 84 : undefined,
@@ -500,8 +507,15 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						<SportBadge name={sports.home} image={sports.homeBadge} />
 						<span className="whitespace-nowrap text-[10px] font-semibold tracking-wide">{shortTeams?.home}</span>
 					</span>
-					<span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-white">
-						{sports.score || sports.clock}
+					<span className="flex min-w-10 shrink-0 flex-col items-center justify-center gap-0.5 leading-none">
+						<span className="whitespace-nowrap font-mono text-[13px] font-semibold tabular-nums text-white">
+							{sports.score || sports.clock || "—"}
+						</span>
+						{sports.state !== "scheduled" && sports.clock && (
+							<span className={`whitespace-nowrap font-mono text-[8px] font-semibold tabular-nums ${sportsClockColor}`}>
+								{sports.clock}
+							</span>
+						)}
 					</span>
 					<span className="flex min-w-0 flex-1 items-center justify-end gap-1">
 						<span className="whitespace-nowrap text-right text-[10px] font-semibold tracking-wide">
@@ -521,7 +535,13 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				</span>
 			),
 			right: sports ? (
-				<span className="max-w-20 truncate text-[10px] text-text-dim">{sports.phase || sports.clock}</span>
+				sports.state === "scheduled" || sports.state === "live" ? (
+					<span
+						className={`max-w-20 truncate text-[10px] ${sports.state === "live" ? "text-emerald-400" : "text-text-dim"}`}
+					>
+						{sports.phase || sports.clock}
+					</span>
+				) : null
 			) : (
 				<span className="text-[11px] text-text-dim tabular-nums">
 					{activity?.right || t(!plugin.packageSha256 ? "pluginQuality.downloadRequired" : "pluginQuality.pluginReady")}
