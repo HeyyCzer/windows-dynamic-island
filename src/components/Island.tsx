@@ -31,14 +31,11 @@ import {
 	ambientWidth,
 	BUBBLE_GAP,
 	fitGeometry,
+	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	geometry,
 	MAC_CAMERA_BAND,
 	SECONDARY_TASK_WIDTH,
-	SEPARATED_CAPSULE_GAP,
-	SEPARATED_NOTCH_WIDTH,
-	SEPARATED_OVERFLOW_WIDTH,
-	SEPARATED_PILL_WIDTH,
 	SEPARATED_STATUS_WIDTH,
 	variantOf,
 } from "./island/geometry";
@@ -201,8 +198,11 @@ export function Island() {
 	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
 	const size = readIslandSize(s, look.style, big ? "expanded" : mode === "compact" ? "collapsed" : "idle");
 	const ambientLeftExtra = resting ? ambientWidth(ctl.entries.filter((entry) => entry.view.ambient).length) : 0;
+	const separatedSize = fitSeparatedCapsuleSize(attachedNotch, size.width, size.height);
 	const minimumSideSpace =
-		separatedCapsulesActive && stableSideTasks.length > 0 ? SEPARATED_OVERFLOW_WIDTH + BUBBLE_GAP : 0;
+		separatedCapsulesActive && stableSideTasks.length > 0
+			? separatedSize.overflowWidth + Math.max(BUBBLE_GAP, separatedSize.gap)
+			: 0;
 	const g = fitGeometry(baseGeometry, {
 		widthPercent: size.width,
 		heightPercent: size.height,
@@ -218,28 +218,30 @@ export function Island() {
 	});
 	const leftExtra = (attachedNotch ? g.ear : 0) + ambientLeftExtra;
 	const sideOffset = BUBBLE_GAP + (attachedNotch ? g.ear : 0);
-	const separatedCapsuleWidth = attachedNotch ? SEPARATED_NOTCH_WIDTH : SEPARATED_PILL_WIDTH;
+	const separatedCapsuleWidth = separatedSize.width;
 	const availableSideWidth = Math.max(0, viewport.width - 24 - g.width - leftExtra - sideOffset);
 	const separatedFit = fitSeparatedCapsules(
 		stableSideTasks.length,
 		availableSideWidth,
 		separatedCapsuleWidth,
 		sideStatus ? SEPARATED_STATUS_WIDTH : 0,
+		separatedSize.gap,
+		separatedSize.overflowWidth,
 	);
 	const shownSideTasks = separatedCapsulesActive ? stableSideTasks.slice(0, separatedFit.visible) : sideTasks;
 	const foldedSideTasks = separatedCapsulesActive ? stableSideTasks.slice(separatedFit.visible) : [];
 	const separatedSideWidth = separatedCapsulesActive
 		? shownSideTasks.length * separatedCapsuleWidth +
-			Math.max(0, shownSideTasks.length - 1) * SEPARATED_CAPSULE_GAP +
-			(foldedSideTasks.length ? SEPARATED_OVERFLOW_WIDTH + (shownSideTasks.length ? SEPARATED_CAPSULE_GAP : 0) : 0) +
+			Math.max(0, shownSideTasks.length - 1) * separatedSize.gap +
+			(foldedSideTasks.length ? separatedSize.overflowWidth + (shownSideTasks.length ? separatedSize.gap : 0) : 0) +
 			(sideStatus
-				? SEPARATED_STATUS_WIDTH + (shownSideTasks.length || foldedSideTasks.length ? SEPARATED_CAPSULE_GAP : 0)
+				? SEPARATED_STATUS_WIDTH + (shownSideTasks.length || foldedSideTasks.length ? separatedSize.gap : 0)
 				: 0)
 		: 0;
 	const sideCount = shownSideTasks.length + Number(foldedSideTasks.length > 0) + Number(Boolean(sideStatus));
 	const separatedRects: IslandOverlayRect[] = [];
 	const bubbleY = attachedNotch ? 0 : Math.max(0, (g.height - 38) / 2);
-	const capsuleY = attachedNotch ? 0 : Math.max(0, (g.height - 38) / 2);
+	const capsuleY = attachedNotch ? 0 : Math.max(0, (g.height - separatedSize.height) / 2);
 	let capsuleX = leftExtra + g.width + sideOffset;
 	if (separatedCapsulesActive) {
 		for (const _entry of shownSideTasks) {
@@ -247,23 +249,23 @@ export function Island() {
 				x: capsuleX,
 				y: capsuleY,
 				width: separatedCapsuleWidth,
-				height: attachedNotch ? 32 : 38,
+				height: separatedSize.height,
 				shape: attachedNotch ? "notch" : "pill",
 				role: "task",
 			});
-			capsuleX += separatedCapsuleWidth + SEPARATED_CAPSULE_GAP;
+			capsuleX += separatedCapsuleWidth + separatedSize.gap;
 		}
 		if (foldedSideTasks.length) {
-			if (shownSideTasks.length) capsuleX += SEPARATED_CAPSULE_GAP;
+			if (shownSideTasks.length) capsuleX += separatedSize.gap;
 			separatedRects.push({
 				x: capsuleX,
 				y: capsuleY,
-				width: SEPARATED_OVERFLOW_WIDTH,
-				height: attachedNotch ? 32 : 38,
+				width: separatedSize.overflowWidth,
+				height: separatedSize.height,
 				shape: attachedNotch ? "notch" : "pill",
 				role: "overflow",
 			});
-			capsuleX += SEPARATED_OVERFLOW_WIDTH + SEPARATED_CAPSULE_GAP;
+			capsuleX += separatedSize.overflowWidth + separatedSize.gap;
 		}
 		if (sideStatus)
 			separatedRects.push({ x: capsuleX, y: bubbleY, width: 32, height: 32, shape: "circle", role: "status" });
@@ -472,6 +474,12 @@ export function Island() {
 							entries={shownSideTasks}
 							separated={separatedCapsulesActive}
 							notchStyle={attachedNotch}
+							capsuleWidth={separatedSize.width}
+							capsuleHeight={separatedSize.height}
+							capsuleGap={separatedSize.gap}
+							capsuleOverflowWidth={separatedSize.overflowWidth}
+							capsuleWidthScale={separatedSize.widthScale}
+							capsuleHeightScale={separatedSize.heightScale}
 							overflowCount={foldedSideTasks.length}
 							overflowId={foldedSideTasks[0]?.module.id}
 							status={sideStatus}

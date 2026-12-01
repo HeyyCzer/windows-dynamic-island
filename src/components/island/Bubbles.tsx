@@ -1,9 +1,8 @@
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { useT } from "../../core/i18n";
 import type { ModuleEntry } from "../../core/types";
-import { SEPARATED_NOTCH_WIDTH, SEPARATED_OVERFLOW_WIDTH, SEPARATED_PILL_WIDTH } from "./geometry";
 
 interface BubbleProps {
 	transition: Transition;
@@ -59,6 +58,12 @@ export function SideBubbles({
 	statusId,
 	statusLabel,
 	offset,
+	capsuleWidth,
+	capsuleHeight,
+	capsuleGap,
+	capsuleOverflowWidth,
+	capsuleWidthScale,
+	capsuleHeightScale,
 	...props
 }: BubbleProps & {
 	entries: ModuleEntry[];
@@ -70,13 +75,23 @@ export function SideBubbles({
 	statusId: string;
 	statusLabel: string;
 	offset: number;
+	capsuleWidth: number;
+	capsuleHeight: number;
+	capsuleGap: number;
+	capsuleOverflowWidth: number;
+	capsuleWidthScale: number;
+	capsuleHeightScale: number;
 }) {
 	const t = useT();
 	return (
 		<div
 			className="pointer-events-none absolute top-[max(0px,calc((100%-38px)/2))] flex gap-2"
 			data-island-side-bubbles
-			style={{ left: `calc(100% + ${offset}px)`, ...(notchStyle ? { top: 0 } : undefined) }}
+			style={{
+				left: `calc(100% + ${offset}px)`,
+				...(notchStyle ? { top: 0 } : undefined),
+				...(separated ? { gap: capsuleGap } : {}),
+			}}
 		>
 			<AnimatePresence>
 				{entries.map((entry) => {
@@ -89,16 +104,35 @@ export function SideBubbles({
 							side
 							separated={separated}
 							notchStyle={notchStyle}
+							capsuleWidth={capsuleWidth}
+							capsuleHeight={capsuleHeight}
+							capsuleOverflowWidth={capsuleOverflowWidth}
+							capsuleWidthScale={capsuleWidthScale}
+							capsuleHeightScale={capsuleHeightScale}
 							from={-40}
 							layout
 							{...props}
 						>
 							{separated ? (
 								<>
-									<span className="grid size-5 shrink-0 place-items-center overflow-hidden [&_svg]:size-5">
+									<span
+										className="grid shrink-0 place-items-center overflow-hidden [&_svg]:size-[var(--separated-icon-size)]"
+										style={
+											{
+												width: 20 * capsuleHeightScale,
+												height: 20 * capsuleHeightScale,
+												"--separated-icon-size": `${20 * capsuleHeightScale}px`,
+											} as CSSProperties
+										}
+									>
 										{entry.view.compact?.icon ?? entry.view.icon}
 									</span>
-									<span className="min-w-0 flex-1 truncate text-left text-[11px] leading-none">{label}</span>
+									<span
+										className="min-w-0 flex-1 truncate text-left leading-none"
+										style={{ fontSize: `${11 * capsuleHeightScale}px` }}
+									>
+										{label}
+									</span>
 								</>
 							) : (
 								(entry.view.compact?.icon ?? entry.view.icon)
@@ -114,6 +148,11 @@ export function SideBubbles({
 						side
 						separated
 						notchStyle={notchStyle}
+						capsuleWidth={capsuleWidth}
+						capsuleHeight={capsuleHeight}
+						capsuleOverflowWidth={capsuleOverflowWidth}
+						capsuleWidthScale={capsuleWidthScale}
+						capsuleHeightScale={capsuleHeightScale}
 						overflowBubble
 						from={-40}
 						layout
@@ -160,6 +199,11 @@ function Bubble({
 	statusBubble,
 	separated,
 	notchStyle,
+	capsuleWidth,
+	capsuleHeight,
+	capsuleOverflowWidth,
+	capsuleWidthScale,
+	capsuleHeightScale,
 	overflowBubble,
 	from,
 	scale = 1,
@@ -178,6 +222,11 @@ function Bubble({
 	statusBubble?: boolean;
 	separated?: boolean;
 	notchStyle?: boolean;
+	capsuleWidth?: number;
+	capsuleHeight?: number;
+	capsuleOverflowWidth?: number;
+	capsuleWidthScale?: number;
+	capsuleHeightScale?: number;
 	overflowBubble?: boolean;
 	/** Horizontal offset it slides in from and out to. */
 	from: number;
@@ -198,12 +247,14 @@ function Bubble({
 			style={
 				separated
 					? {
-							width: overflowBubble
-								? SEPARATED_OVERFLOW_WIDTH
-								: notchStyle
-									? SEPARATED_NOTCH_WIDTH
-									: SEPARATED_PILL_WIDTH,
-							height: notchStyle ? 32 : 38,
+							width: overflowBubble ? capsuleOverflowWidth : capsuleWidth,
+							height: capsuleHeight,
+							paddingInline: 10 * (capsuleWidthScale ?? 1),
+							paddingTop: notchStyle ? 2 * (capsuleHeightScale ?? 1) : undefined,
+							gap: 8 * (capsuleWidthScale ?? 1),
+							fontSize: `${(overflowBubble ? 12 : 11) * (capsuleHeightScale ?? 1)}px`,
+							borderBottomLeftRadius: notchStyle ? `${16 * (capsuleHeightScale ?? 1)}px` : undefined,
+							borderBottomRightRadius: notchStyle ? `${16 * (capsuleHeightScale ?? 1)}px` : undefined,
 						}
 					: undefined
 			}

@@ -149,15 +149,35 @@ export function ambientWidth(count: number) {
 }
 
 /** Fit side capsules and reserve a compact overflow affordance when needed. */
-export function fitSeparatedCapsules(count: number, availableWidth: number, capsuleWidth: number, statusWidth = 0) {
+export function fitSeparatedCapsuleSize(attachedNotch: boolean, widthPercent: number, heightPercent: number) {
+	const widthScale = Math.max(0, widthPercent) / 100;
+	const heightScale = Math.max(0, heightPercent) / 100;
+	return {
+		widthScale,
+		heightScale,
+		width: (attachedNotch ? SEPARATED_NOTCH_WIDTH : SEPARATED_PILL_WIDTH) * widthScale,
+		height: (attachedNotch ? 32 : 38) * heightScale,
+		overflowWidth: SEPARATED_OVERFLOW_WIDTH * widthScale,
+		gap: SEPARATED_CAPSULE_GAP * widthScale,
+	};
+}
+
+export function fitSeparatedCapsules(
+	count: number,
+	availableWidth: number,
+	capsuleWidth: number,
+	statusWidth = 0,
+	gap = SEPARATED_CAPSULE_GAP,
+	overflowWidth = SEPARATED_OVERFLOW_WIDTH,
+) {
 	const maxVisible = Math.max(0, count);
-	const statusGap = statusWidth > 0 && maxVisible > 0 ? SEPARATED_CAPSULE_GAP : 0;
+	const statusGap = statusWidth > 0 && maxVisible > 0 ? gap : 0;
 	const availableForTasks = Math.max(0, availableWidth - statusWidth - statusGap);
 	for (let visible = maxVisible; visible >= 0; visible--) {
 		const overflow = maxVisible - visible;
-		const capsules = visible * capsuleWidth + Math.max(0, visible - 1) * SEPARATED_CAPSULE_GAP;
-		const overflowWidth = overflow > 0 ? (visible > 0 ? SEPARATED_CAPSULE_GAP : 0) + SEPARATED_OVERFLOW_WIDTH : 0;
-		if (capsules + overflowWidth <= availableForTasks) return { visible, overflow };
+		const capsules = visible * capsuleWidth + Math.max(0, visible - 1) * gap;
+		const overflowSpace = overflow > 0 ? (visible > 0 ? gap : 0) + overflowWidth : 0;
+		if (capsules + overflowSpace <= availableForTasks) return { visible, overflow };
 	}
 	return { visible: 0, overflow: maxVisible };
 }
