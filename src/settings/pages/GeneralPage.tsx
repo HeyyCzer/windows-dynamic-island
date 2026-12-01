@@ -1,8 +1,18 @@
 import { Activity, Download, Music2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { SideBubbles } from "../../components/island/Bubbles";
+import {
+	cornerRadius,
+	fitGeometry,
+	sideIslandLayout,
+	splitIslandTasks,
+	variantOf,
+} from "../../components/island/geometry";
+import { NotchEars } from "../../components/island/NotchEars";
 import { Card, Row } from "../../components/ui/card";
 import { NumberField, Select } from "../../components/ui/form";
+import { useAppearance } from "../../core/appearance";
 import { command, isTauri } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
@@ -23,6 +33,7 @@ import {
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
+import type { ModuleEntry } from "../../core/types";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
@@ -52,10 +63,19 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 						})}
 					</Select>
 				</Row>
-				<TaskArrangementSetting value={readNumberSetting(values, mainTaskCountSetting)} />
-				{Object.values(generalSettings).map((def) => (
-					<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
-				))}
+				<TaskArrangementSetting value={readNumberSetting(values, mainTaskCountSetting)} style={style} />
+				<ToggleRow
+					def={generalSettings.hideInFullscreen}
+					value={readSetting(values, generalSettings.hideInFullscreen)}
+				/>
+			</Card>
+			<Card>
+				<Row label={t("settings.swipeToHide.interaction")} />
+				{[generalSettings.expandOnHover, generalSettings.switchPanelsOnHover, generalSettings.swipeToHide].map(
+					(def) => (
+						<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
+					),
+				)}
 			</Card>
 			<Card>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
@@ -101,9 +121,10 @@ function SizeRows({
 	);
 }
 
-function TaskArrangementSetting({ value }: { value: number }) {
+function TaskArrangementSetting({ value, style }: { value: number; style: "windows" | "dynamic" }) {
 	const t = useT();
-	const [preview, setPreview] = useState<{ revision: number; mainCount: number; separated: boolean } | null>(null);
+	const look = { ...useAppearance(), style };
+	const [preview, setPreview] = useState<{ revision: number; mode: number } | null>(null);
 	const revision = useRef(0);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	useEffect(
@@ -117,16 +138,43 @@ function TaskArrangementSetting({ value }: { value: number }) {
 		if (next === value) return;
 		setSetting(mainTaskCountSetting, next);
 		revision.current += 1;
-		setPreview({ revision: revision.current, mainCount: next === 3 ? 1 : next, separated: next === 3 });
+		setPreview({ revision: revision.current, mode: next });
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = setTimeout(() => setPreview(null), 1600);
 	};
 
-	const icons = [
-		{ key: "activity", Icon: Activity },
-		{ key: "music", Icon: Music2 },
-		{ key: "download", Icon: Download },
-	];
+	const demos = [
+		{ id: "activity", title: "activities.title", Icon: Activity },
+		{ id: "music", title: "music.title", Icon: Music2 },
+		{ id: "downloads", title: "downloads.title", Icon: Download },
+	] as const;
+	const entries: ModuleEntry[] = demos.map(({ id, title, Icon }) => {
+		const view = { active: true, priority: 1, icon: <Icon size={15} />, expanded: null };
+		return { module: { id, title, useView: () => view }, view };
+	});
+	const layout = splitIslandTasks(entries, preview?.mode ?? value, 3, () => true);
+	const variant = variantOf(look);
+	const notch = style === "dynamic";
+	const main = fitGeometry(
+		{ ...variant.compact, width: layout.main.length > 1 ? 75 : 52 },
+		{
+			widthPercent: 85,
+			heightPercent: 85,
+			maxWidth: Infinity,
+			maxHeight: Infinity,
+			attachedNotch: notch,
+		},
+	);
+	const side = sideIslandLayout({
+		tasks: layout.side.map((item) => ({ item, label: t(item.module.title) })),
+		labeled: layout.labeled,
+		notch,
+		main,
+		widthPercent: 85,
+		heightPercent: 85,
+		space: 250,
+		status: false,
+	});
 	return (
 		<>
 			<Row label={t(mainTaskCountSetting.label)} desc={t(mainTaskCountSetting.description)}>
@@ -147,37 +195,32 @@ function TaskArrangementSetting({ value }: { value: number }) {
 						exit={{ opacity: 0, height: 0, y: -4 }}
 						transition={{ duration: 0.2 }}
 					>
-						<div className="flex h-12 items-center justify-center gap-2">
-							<motion.div
-								layout
-								className="flex h-8 items-center justify-center gap-2 rounded-full bg-black px-3 shadow-[0_5px_14px_-8px_rgba(0,0,0,0.8)]"
-								transition={{ type: "spring", stiffness: 420, damping: 28 }}
-							>
-								{icons.slice(0, preview.mainCount).map(({ key, Icon }, index) => (
-									<span key={key} className="flex items-center gap-2">
-										{index > 0 && <span className="h-4 w-px bg-white/20" />}
-										<Icon size={15} strokeWidth={2.1} className="text-white" />
-									</span>
-								))}
-							</motion.div>
-							<div className="flex items-center gap-2">
-								{icons.slice(preview.mainCount).map(({ key, Icon }, index) => (
-									<motion.div
-										key={key}
-										initial={{ opacity: 0, scale: 0.45, x: -8 }}
-										animate={{ opacity: 1, scale: 1, x: 0 }}
-										exit={{ opacity: 0, scale: 0.45, x: -8 }}
-										transition={{ type: "spring", stiffness: 420, damping: 26, delay: index * 0.06 }}
-										className={
-											preview.separated
-												? "flex h-8 min-w-20 items-center gap-1.5 rounded-full bg-black px-2.5 shadow-[0_5px_14px_-8px_rgba(0,0,0,0.8)] ring-1 ring-white/10"
-												: "grid size-8 place-items-center rounded-full bg-black shadow-[0_5px_14px_-8px_rgba(0,0,0,0.8)] ring-1 ring-white/10"
-										}
-									>
-										<Icon size={14} strokeWidth={2.1} className="shrink-0 text-white" />
-										{preview.separated && <span className="text-[10px] text-white/75">{key}</span>}
-									</motion.div>
-								))}
+						<div className="flex h-12 justify-center" style={{ paddingTop: notch ? 0 : 5 }}>
+							<div className="relative" style={{ width: main.width + side.rightExtra }}>
+								<div
+									className="absolute top-0 grid place-items-center bg-black"
+									style={{
+										...cornerRadius(main, !notch),
+										width: main.width,
+										height: main.height,
+									}}
+								>
+									{notch && <NotchEars {...main} tint="#000" transition={variant.shellSpring} />}
+									<div className="flex items-center gap-2">
+										{layout.main.map(({ module, view }) => (
+											<span key={module.id}>{view.icon}</span>
+										))}
+									</div>
+									<SideBubbles
+										row={side}
+										look={look}
+										tint="#000"
+										labeled={layout.labeled}
+										transition={variant.shellSpring}
+										onOpen={() => {}}
+										preview
+									/>
+								</div>
 							</div>
 						</div>
 					</motion.div>

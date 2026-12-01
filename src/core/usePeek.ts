@@ -8,18 +8,28 @@ const PEEK_DURATION = 3800;
  * changes), or on demand with `peek`.
  */
 export function usePeek(entries: ModuleEntry[]) {
-	const [peekId, setPeekId] = useState<string | null>(null);
+	const [notice, setNotice] = useState<{ id: string; takesOver: boolean } | null>(null);
 	const timer = useRef<number | undefined>(undefined);
+	const noticeRef = useRef(false);
 
-	const peek = useCallback((moduleId: string) => {
-		setPeekId(moduleId);
+	const peek = useCallback((moduleId: string, duration?: number) => {
+		if (!duration && noticeRef.current) return;
+		noticeRef.current = Boolean(duration);
+		setNotice({ id: moduleId, takesOver: Boolean(duration) });
 		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(() => setPeekId(null), PEEK_DURATION);
+		timer.current = window.setTimeout(
+			() => {
+				noticeRef.current = false;
+				setNotice(null);
+			},
+			duration ? Math.max(100, Math.min(30_000, duration)) : PEEK_DURATION,
+		);
 	}, []);
 
 	const endPeek = useCallback(() => {
 		window.clearTimeout(timer.current);
-		setPeekId(null);
+		noticeRef.current = false;
+		setNotice(null);
 	}, []);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -32,9 +42,15 @@ export function usePeek(entries: ModuleEntry[]) {
 			const seen = lastKeys.current.has(module.id);
 			const prev = lastKeys.current.get(module.id);
 			lastKeys.current.set(module.id, view.activityKey);
-			if (seen && view.activityKey && view.activityKey !== prev) peek(module.id);
+			if (view.activityKey && view.activityKey !== prev && (seen || view.peekDuration))
+				peek(module.id, view.peekDuration);
+			if (prev && !view.activityKey && notice?.id === module.id && notice.takesOver) endPeek();
 		}
 	}, [keySignature]);
 
-	return { peekId, peek, endPeek };
+	useEffect(() => {
+		if (notice && !entries.some((entry) => entry.module.id === notice.id)) endPeek();
+	}, [notice, entries, endPeek]);
+
+	return { peekId: notice?.id ?? null, timedPeek: notice?.takesOver ?? false, peek, endPeek };
 }

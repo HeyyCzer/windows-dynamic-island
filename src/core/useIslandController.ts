@@ -12,6 +12,12 @@ import {
 	setSetting,
 	useSettings,
 } from "./settings";
+import {
+	applyActivitySwipe,
+	currentHiddenActivities,
+	type HiddenActivity,
+	type SwipeDirection,
+} from "./swipeActivities";
 import type { IslandMode, IslandModule, ModuleEntry } from "./types";
 import { useIslandHover } from "./useIslandHover";
 import { usePeek } from "./usePeek";
@@ -41,9 +47,11 @@ export function useIslandController(modules: IslandModule[]) {
 	const forcedId = entries.find((e) => e.view.forceExpanded)?.module.id ?? null;
 	const attentionId = forcedId ?? entries.find((e) => e.view.attention)?.module.id ?? null;
 	const tabMemory = useTabMemory(attentionId);
-	const expandOnHover = readSetting(settings, generalSettings.expandOnHover);
+	const swipeEnabled = readSetting(settings, generalSettings.swipeToHide);
+	// Keep compact activities available to grab when the swipe gesture is enabled.
+	const expandOnHover = readSetting(settings, generalSettings.expandOnHover) && !swipeEnabled;
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, peek, endPeek } = usePeek(entries);
+	const { peekId, timedPeek, peek, endPeek } = usePeek(entries);
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
@@ -55,13 +63,42 @@ export function useIslandController(modules: IslandModule[]) {
 		},
 	});
 
-	const { activeTasks, primary, secondary } = useBusiest(entries);
+	const allActiveTasks = useBusiest(entries);
+	const swipeActivities = allActiveTasks.map(({ module, view }) => ({
+		id: module.id,
+		key: view.swipeActivityKey ?? view.activityKey,
+	}));
+	const [hiddenActivities, setHiddenActivities] = useState<HiddenActivity[]>([]);
+	const hiddenTasks = swipeEnabled ? currentHiddenActivities(hiddenActivities, swipeActivities) : [];
+	useEffect(() => {
+		if (hiddenTasks.length !== hiddenActivities.length) setHiddenActivities(hiddenTasks);
+	}, [hiddenActivities.length, hiddenTasks]);
+	const activeTasks = allActiveTasks.filter((entry) => !hiddenTasks.some(({ id }) => id === entry.module.id));
+	const [primary, secondary] = activeTasks;
+	const swipeTask = (
+		id: string | undefined,
+		direction: SwipeDirection,
+		restoreOnly: boolean,
+		preferRestore: boolean,
+	) => {
+		if (!swipeEnabled) return;
+		const activity = swipeActivities.find((item) => item.id === id);
+		setHiddenActivities((hidden) =>
+			applyActivitySwipe(
+				currentHiddenActivities(hidden, swipeActivities),
+				activity,
+				direction,
+				restoreOnly,
+				preferRestore,
+			),
+		);
+	};
 	const forceExpanded = forcedId !== null;
 	const enabled = useCallback((id: string) => entries.some((e) => e.module.id === id), [entries]);
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),
-		expanded: hover.open,
+		expanded: hover.open && !timedPeek,
 		forceExpanded,
 		peeking: peekId !== null,
 		busy: primary !== undefined,
@@ -159,6 +196,10 @@ export function useIslandController(modules: IslandModule[]) {
 	return {
 		entries,
 		activeTasks,
+		swipeEnabled,
+		swipeTask,
+		hiddenTaskCount: hiddenTasks.length,
+		restoreHiddenTasks: () => setHiddenActivities([]),
 		tabs,
 		reorderTabs,
 		launcher: mode === "expanded" && focusedId === LAUNCHER,
@@ -215,7 +256,7 @@ function useBusiest(entries: ModuleEntry[]) {
 	// Looked up again so the views are this render's, not the memoized ones.
 	const fresh = (e?: ModuleEntry) => (e ? entries.find((x) => x.module.id === e.module.id) : undefined);
 	const activeTasks = active.map((entry) => fresh(entry)).filter((entry): entry is ModuleEntry => Boolean(entry));
-	return { activeTasks, primary: activeTasks[0], secondary: activeTasks[1] };
+	return activeTasks;
 }
 
 /** Fullscreen apps hide the island. */

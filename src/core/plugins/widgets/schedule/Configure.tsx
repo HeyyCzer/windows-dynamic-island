@@ -1,7 +1,9 @@
 import { CalendarDaysIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { cloneElement, type ReactElement, useId, useMemo, useState } from "react";
 import { Button, IconButton } from "../../../../components/ui/button";
+import { Row } from "../../../../components/ui/card";
 import { Input, Segmented, Select } from "../../../../components/ui/form";
+import { Toggle } from "../../../../settings/components/Toggle";
 import { useLocale, useT } from "../../../i18n";
 import { IMPORT_TEMPLATE, importScheduleFile, type ScheduleImport } from "./import";
 import {
@@ -9,19 +11,24 @@ import {
 	draftEntry,
 	entriesOn,
 	ICONS,
+	identityKey,
 	KINDS,
 	localDateKey,
+	MULTITASK_KEY,
 	ordered,
 	parseLocalDate,
 	readSchedule,
 	SCHEDULE_KEY,
 	type ScheduleData,
 	type ScheduleEntry,
+	SHOW_AVATAR_KEY,
+	TEACHERS_KEY,
 	validateEntry,
 	WEEKDAYS,
 	type Weekday,
 	weekday,
 } from "./model";
+import { PortraitSettings } from "./PortraitSettings";
 
 function downloadTemplate() {
 	const url = URL.createObjectURL(new Blob([IMPORT_TEMPLATE], { type: "text/csv;charset=utf-8" }));
@@ -42,7 +49,8 @@ export function ScheduleAssistantConfigure({
 	const t = useT();
 	const locale = useLocale();
 	const raw = settings[SCHEDULE_KEY];
-	const data = useMemo(() => readSchedule(raw), [raw]);
+	const teachers = settings[TEACHERS_KEY];
+	const data = useMemo(() => readSchedule(raw, teachers), [raw, teachers]);
 	const [scope, setScope] = useState<"weekly" | "override">("weekly");
 	const [day, setDay] = useState(() => weekday(new Date()));
 	const [dateKey, setDateKey] = useState(() => localDateKey(new Date()));
@@ -86,6 +94,15 @@ export function ScheduleAssistantConfigure({
 
 	return (
 		<section className="flex flex-col gap-4" aria-label={t("scheduleAssistant.title")}>
+			<div className="border-b border-white/8">
+				<Row as="label" label={t("scheduleAssistant.multiTask")} desc={t("scheduleAssistant.multiTaskDesc")}>
+					<Toggle checked={settings[MULTITASK_KEY] !== false} onChange={(value) => onChange(MULTITASK_KEY, value)} />
+				</Row>
+				<Row as="label" label={t("scheduleAssistant.portraits.show")}>
+					<Toggle checked={settings[SHOW_AVATAR_KEY] === true} onChange={(value) => onChange(SHOW_AVATAR_KEY, value)} />
+				</Row>
+			</div>
+			<PortraitSettings data={data} settings={settings} onChange={onChange} />
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<Segmented
 					value={scope}
@@ -183,9 +200,15 @@ export function ScheduleAssistantConfigure({
 					onSubmit={(event) => {
 						event.preventDefault();
 						if (issue || (isOverride && !date)) return;
+						if (!isOverride && draft.teacher !== undefined) {
+							onChange(TEACHERS_KEY, {
+								...(teachers as Record<string, string> | undefined),
+								[identityKey(draft.name)]: draft.teacher.trim(),
+							});
+						}
 						replaceDay([
 							...entries.filter((item) => item.id !== draft.id),
-							{ ...draft, name: draft.name.trim(), room: draft.room.trim() },
+							{ ...draft, name: draft.name.trim(), room: draft.room.trim(), teacher: draft.teacher?.trim() },
 						]);
 						setDraft(null);
 					}}
@@ -205,6 +228,14 @@ export function ScheduleAssistantConfigure({
 								value={draft.room}
 								maxLength={80}
 								onChange={(e) => changeDraft({ room: e.currentTarget.value })}
+							/>
+						</Field>
+						<Field label={t("scheduleAssistant.teacher")}>
+							<Input
+								className="w-full"
+								value={draft.teacher ?? ""}
+								maxLength={80}
+								onChange={(e) => changeDraft({ teacher: e.currentTarget.value })}
 							/>
 						</Field>
 						<Field label={t("scheduleAssistant.start")}>

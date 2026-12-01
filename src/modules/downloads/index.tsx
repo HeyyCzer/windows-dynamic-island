@@ -311,6 +311,7 @@ export const downloadsModule: IslandModule = {
 		const progress = current ? percent(current) : null;
 		return {
 			active: !!current,
+			swipeActivityKey: current?.id,
 			priority: 44,
 			activityKey: state?.activityKey,
 			icon: <DownloadIcon size={14} />,

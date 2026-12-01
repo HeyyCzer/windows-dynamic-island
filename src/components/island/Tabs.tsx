@@ -1,4 +1,4 @@
-import { ChevronUpIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
+import { ChevronUpIcon, EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
 import { type CSSProperties, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
 import { tv } from "tailwind-variants";
@@ -58,6 +58,7 @@ export function Tabs({
 	navigation,
 	extra,
 	status,
+	restoreHidden,
 	backdropBlurred,
 }: {
 	entries: ModuleEntry[];
@@ -73,6 +74,7 @@ export function Tabs({
 	/** The open module's `tabBarExtra`, shown next to the gear. */
 	extra?: ReactNode;
 	status?: ReactNode;
+	restoreHidden?: () => void;
 	backdropBlurred: boolean;
 }) {
 	const t = useT();
@@ -245,6 +247,17 @@ export function Tabs({
 						<div className={s.extra()} data-no-drag>
 							{extra}
 						</div>
+					)}
+					{restoreHidden && (
+						<button
+							type="button"
+							className={s.gear()}
+							title={t("settings.swipeToHide.restore")}
+							aria-label={t("settings.swipeToHide.restore")}
+							onClick={restoreHidden}
+						>
+							<EyeIcon size={15} />
+						</button>
 					)}
 					<motion.button
 						className={s.gear()}

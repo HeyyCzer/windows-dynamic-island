@@ -1,4 +1,5 @@
 import {
+	courseIdentity,
 	ICONS,
 	type IconChoice,
 	KINDS,
@@ -17,6 +18,7 @@ const HEADERS = {
 	start: ["start", "starttime", "开始", "开始时间"],
 	end: ["end", "endtime", "结束", "结束时间"],
 	room: ["room", "classroom", "教室", "地点"],
+	teacher: ["teacher", "instructor", "教师", "老师", "任课教师"],
 	kind: ["kind", "type", "类型", "类别"],
 	color: ["color", "colour", "颜色"],
 	icon: ["icon", "图标"],
@@ -40,7 +42,7 @@ const KIND_NAMES: Record<Kind, string[]> = {
 };
 
 export const IMPORT_TEMPLATE =
-	"\uFEFFDay,Name,Start,End,Room,Kind,Color,Icon\r\n1,Mathematics,08:00,08:45,A101,lesson,#A5B4FC,book\r\n1,,12:00,13:00,,lunch,,default\r\n";
+	"\uFEFFDay,Name,Start,End,Room,Kind,Color,Icon,Teacher\r\n1,Mathematics,08:00,08:45,A101,lesson,#A5B4FC,book,\r\n1,,12:00,13:00,,lunch,,default,\r\n";
 const MAX_FILE_BYTES = 3_000_000;
 
 export interface ScheduleImportError {
@@ -109,9 +111,12 @@ export function importRows(table: Cell[][]): ScheduleImport {
 		}
 		const entry: ScheduleEntry = {
 			id: crypto.randomUUID(),
-			name: String(cell("name") ?? "")
-				.trim()
-				.slice(0, 120),
+			...courseIdentity(
+				String(cell("name") ?? "").slice(0, 120),
+				String(cell("teacher") ?? "")
+					.trim()
+					.slice(0, 80) || undefined,
+			),
 			start: parseTime(cell("start")),
 			end: parseTime(cell("end")),
 			room: String(cell("room") ?? "")

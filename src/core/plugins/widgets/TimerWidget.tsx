@@ -374,6 +374,7 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			timer
 				? {
 						active: true,
+						swipeActivityKey: timer.id,
 						priority: 86,
 						left: `${timer.name || t(timer.mode === "stopwatch" ? "marketplace.widgets.timer.stopwatch" : "marketplace.widgets.timer.countdownMode")}${!timer.running && timer.hasStarted && !timer.completed ? " · ⏸" : ""}`,
 						right: formatTime(timer.remainingSeconds),

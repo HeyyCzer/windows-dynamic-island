@@ -1477,7 +1477,7 @@
       "name": "计时器",
       "titleKey": "marketplace.plugins.timer.name",
       "descKey": "marketplace.plugins.timer.desc",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "description": "在灵动岛中设置倒计时或结束时刻；运行中显示为多任务时钟，到时通过提示音与系统通知提醒。",
       "author": {
         "name": "Shawn Chen",
@@ -1556,8 +1556,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
-      "sha256": "9a2098e9a05813c231bbb04fa8b2a460c82544fc001534fbe0dbc4ca7ab19dd7",
-      "packageSize": 44152
+      "sha256": "ac1aec261f0febfe43350183db01631746c472226aafcad28cb6ab112f53525c",
+      "packageSize": 44174
     },
     {
       "id": "com.island.uniscout",
@@ -1973,7 +1973,7 @@
       "name": "Schedule Assistant",
       "titleKey": "scheduleAssistant.title",
       "descKey": "scheduleAssistant.description",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Follow your local timetable with live class and break countdowns.",
       "author": {
         "name": "Island Community"
@@ -1998,8 +1998,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.schedule-assistant.island-plugin.json",
-      "sha256": "b30453e33b137d7916d19a2361c5bc06e9387acff5536e7149c4b5eb889b65dc",
-      "packageSize": 150784
+      "sha256": "3aaa0ae55e4d1bb9cc62076e8d53a6451419bdb93300894f9746785f6b136f65",
+      "packageSize": 163338
     },
     {
       "id": "com.study.start",

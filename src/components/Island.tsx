@@ -19,6 +19,7 @@ import {
 	useSettings,
 } from "../core/settings";
 import { moduleShortcutFocus } from "../core/shortcuts";
+import { useActivitySwipe } from "../core/useActivitySwipe";
 import { useHitRects } from "../core/useHitRects";
 import { useIslandController } from "../core/useIslandController";
 import { useIslandDrag } from "../core/useIslandDrag";
@@ -29,18 +30,18 @@ import { AmbientBubbles, SideBubbles } from "./island/Bubbles";
 import { islandContent } from "./island/content";
 import {
 	ambientWidth,
-	BUBBLE_GAP,
 	fitGeometry,
-	fitSeparatedCapsuleSize,
-	fitSeparatedCapsules,
+	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
 	SECONDARY_TASK_WIDTH,
-	SEPARATED_STATUS_WIDTH,
+	sideIslandLayout,
+	splitIslandTasks,
 	variantOf,
 } from "./island/geometry";
 import { launcherSize } from "./island/Launcher";
 import { MacCamera } from "./island/MacCamera";
+import { NotchEars } from "./island/NotchEars";
 import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
@@ -86,8 +87,14 @@ export function Island() {
 	const windows = look.style === "windows";
 	const v = variantOf(look);
 	const effectiveTop = Math.min(v.top + topMargin, Math.max(0, viewport.height - 64));
+	const size = readIslandSize(
+		s,
+		look.style,
+		mode === "expanded" || mode === "peek" ? "expanded" : mode === "compact" ? "collapsed" : "idle",
+	);
+	const taskBubbleSize = fitTaskBubbleSize(size.width, size.height);
 	const taskbarAligned = taskbarCenter !== null;
-	const attachedNotch = !taskbarAligned && !windows && effectiveTop === 0;
+	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
 	useSyncLocale();
 	useIslandFileDrop(ctl);
 
@@ -104,7 +111,7 @@ export function Island() {
 			isIslandOverlayPlugin(plugin.manifest),
 	);
 	const status = statusPlugin?.customSettings.placement !== "taskbar" && statusPlugin && statusReading && (
-		<StatusRing reading={statusReading} size={26} />
+		<StatusRing reading={statusReading} size={26 * taskBubbleSize.scale} />
 	);
 	const toolbarStatus =
 		big && statusPlugin && statusPlugin.customSettings.placement !== "taskbar" && statusReading ? (
@@ -112,41 +119,24 @@ export function Island() {
 		) : null;
 	const taskCount = readNumberSetting(s, taskCountSetting);
 	const taskArrangement = readNumberSetting(s, mainTaskCountSetting);
-	const separatedLayout = taskArrangement === 3;
-	const separatedCapsulesActive = separatedLayout && mode === "compact";
-	const mainTaskCount = separatedLayout ? 1 : Math.min(taskCount, taskArrangement);
-	const secondaryTask = mode === "compact" && mainTaskCount > 1 ? ctl.activeTasks[1] : undefined;
+	const layout = splitIslandTasks(
+		ctl.activeTasks,
+		taskArrangement,
+		taskCount,
+		(entry) => entry.view.sideEligible !== false,
+	);
+	const secondaryTask = mode === "compact" ? layout.main[1] : undefined;
 	const expandedTaskEntries =
-		separatedLayout && big && !ctl.launcher
+		layout.labeled && big && !ctl.launcher
 			? ctl.activeTasks
 					.filter((entry) => entry.module.id === focused?.module.id || entry.view.sideEligible !== false)
 					.slice(0, taskCount)
 			: [];
-	const sideTasks = separatedCapsulesActive
-		? ctl.activeTasks
-				.filter((entry) => entry.view.sideEligible !== false)
-				.filter((entry) => entry.module.id !== primary?.module.id)
-				.slice(
-					0,
-					Math.max(0, taskCount - Number(ctl.activeTasks.some((entry) => entry.module.id === primary?.module.id))),
-				)
-		: mode === "compact"
-			? ctl.activeTasks.slice(mainTaskCount, taskCount)
+	const sideTasks =
+		mode === "compact"
+			? layout.side.map((item) => ({ item, label: item.view.compact?.sideLabel?.trim() || t(item.module.title) }))
 			: [];
-	const sideStatus = windows && resting && !(macCompact && macCompactHidden) && status ? status : null;
-	const sideTaskSignature = sideTasks.map((entry) => entry.module.id).join("|");
-	const [settledSideIds, setSettledSideIds] = useState<string[]>([]);
-	useEffect(() => {
-		if (!separatedLayout) return;
-		const timer = window.setTimeout(
-			() => setSettledSideIds(sideTaskSignature ? sideTaskSignature.split("|") : []),
-			140,
-		);
-		return () => window.clearTimeout(timer);
-	}, [separatedLayout, sideTaskSignature]);
-	const stableSideTasks = separatedLayout
-		? sideTasks.filter((entry) => settledSideIds.includes(entry.module.id))
-		: sideTasks;
+	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const basePanelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
 	const panelSize =
 		expandedTaskEntries.length > 1 ? { ...basePanelSize, height: basePanelSize.height + 44 } : basePanelSize;
@@ -196,112 +186,58 @@ export function Island() {
 		};
 	}, [macCompact, mode]);
 	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
-	const size = readIslandSize(s, look.style, big ? "expanded" : mode === "compact" ? "collapsed" : "idle");
-	const ambientLeftExtra = resting ? ambientWidth(ctl.entries.filter((entry) => entry.view.ambient).length) : 0;
-	const separatedSize = fitSeparatedCapsuleSize(attachedNotch, size.width, size.height);
-	const minimumSideSpace =
-		separatedCapsulesActive && stableSideTasks.length > 0
-			? separatedSize.overflowWidth + Math.max(BUBBLE_GAP, separatedSize.gap)
-			: 0;
-	const g = fitGeometry(baseGeometry, {
+	const ambientCount = resting ? ctl.entries.filter((entry) => entry.view.ambient).length : 0;
+	const ambientLeftExtra = ambientWidth(ambientCount, taskBubbleSize.scale);
+	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
+	const fitOptions = {
 		widthPercent: size.width,
 		heightPercent: size.height,
-		maxWidth:
-			viewport.width -
-			24 -
-			(attachedNotch ? (3 * baseGeometry.ear * size.height) / 100 : 0) -
-			ambientLeftExtra -
-			minimumSideSpace,
 		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
 		attachedNotch,
-		extraWidth: secondaryTask && !macCompact ? SECONDARY_TASK_WIDTH : 0,
+		extraWidth: secondaryTask && !macCompact ? SECONDARY_TASK_WIDTH * taskBubbleSize.widthScale : 0,
+	};
+	const main = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: viewportWidth });
+	const layoutOptions = {
+		tasks: sideTasks,
+		labeled: layout.labeled,
+		notch: attachedNotch,
+		widthPercent: size.width,
+		heightPercent: size.height,
+		status: Boolean(sideStatus),
+	};
+	const desired = sideIslandLayout({ ...layoutOptions, main, space: Infinity });
+	const mainReserve = Math.min(desired.rightExtra, viewportWidth * 0.58);
+	const g = fitGeometry(baseGeometry, {
+		...fitOptions,
+		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
 	});
 	const leftExtra = (attachedNotch ? g.ear : 0) + ambientLeftExtra;
-	const sideOffset = BUBBLE_GAP + (attachedNotch ? g.ear : 0);
-	const separatedCapsuleWidth = separatedSize.width;
-	const availableSideWidth = Math.max(0, viewport.width - 24 - g.width - leftExtra - sideOffset);
-	const separatedFit = fitSeparatedCapsules(
-		stableSideTasks.length,
-		availableSideWidth,
-		separatedCapsuleWidth,
-		sideStatus ? SEPARATED_STATUS_WIDTH : 0,
-		separatedSize.gap,
-		separatedSize.overflowWidth,
-	);
-	const shownSideTasks = separatedCapsulesActive ? stableSideTasks.slice(0, separatedFit.visible) : sideTasks;
-	const foldedSideTasks = separatedCapsulesActive ? stableSideTasks.slice(separatedFit.visible) : [];
-	const separatedSideWidth = separatedCapsulesActive
-		? shownSideTasks.length * separatedCapsuleWidth +
-			Math.max(0, shownSideTasks.length - 1) * separatedSize.gap +
-			(foldedSideTasks.length ? separatedSize.overflowWidth + (shownSideTasks.length ? separatedSize.gap : 0) : 0) +
-			(sideStatus
-				? SEPARATED_STATUS_WIDTH + (shownSideTasks.length || foldedSideTasks.length ? separatedSize.gap : 0)
-				: 0)
-		: 0;
-	const sideCount = shownSideTasks.length + Number(foldedSideTasks.length > 0) + Number(Boolean(sideStatus));
-	const separatedRects: IslandOverlayRect[] = [];
-	const bubbleY = attachedNotch ? 0 : Math.max(0, (g.height - 38) / 2);
-	const capsuleY = attachedNotch ? 0 : Math.max(0, (g.height - separatedSize.height) / 2);
-	let capsuleX = leftExtra + g.width + sideOffset;
-	if (separatedCapsulesActive) {
-		for (const _entry of shownSideTasks) {
-			separatedRects.push({
-				x: capsuleX,
-				y: capsuleY,
-				width: separatedCapsuleWidth,
-				height: separatedSize.height,
-				shape: attachedNotch ? "notch" : "pill",
-				role: "task",
-			});
-			capsuleX += separatedCapsuleWidth + separatedSize.gap;
-		}
-		if (foldedSideTasks.length) {
-			if (shownSideTasks.length) capsuleX += separatedSize.gap;
-			separatedRects.push({
-				x: capsuleX,
-				y: capsuleY,
-				width: separatedSize.overflowWidth,
-				height: separatedSize.height,
-				shape: attachedNotch ? "notch" : "pill",
-				role: "overflow",
-			});
-			capsuleX += separatedSize.overflowWidth + separatedSize.gap;
-		}
-		if (sideStatus)
-			separatedRects.push({ x: capsuleX, y: bubbleY, width: 32, height: 32, shape: "circle", role: "status" });
-	} else {
-		for (let index = 0; index < sideTasks.length; index++) {
-			separatedRects.push({ x: capsuleX, y: bubbleY, width: 38, height: 38, shape: "circle", role: "task" });
-			capsuleX += 46;
-		}
-		if (sideStatus)
-			separatedRects.push({ x: capsuleX, y: bubbleY + 3, width: 32, height: 32, shape: "circle", role: "status" });
+	const side = sideIslandLayout({ ...layoutOptions, main: g, space: viewport.width - 24 - leftExtra - g.width });
+	const separatedRects: IslandOverlayRect[] = side.rects.map(({ item: _item, label: _label, ...rect }) => ({
+		...rect,
+		x: rect.x + leftExtra + g.width,
+	}));
+	for (let index = 0; index < ambientCount; index++) {
+		separatedRects.push({
+			x:
+				leftExtra -
+				taskBubbleSize.offset -
+				taskBubbleSize.diameter -
+				index * (taskBubbleSize.gap + taskBubbleSize.diameter),
+			y: 0,
+			width: taskBubbleSize.diameter,
+			height: taskBubbleSize.diameter,
+			shape: "circle",
+			role: "task",
+		});
 	}
-	if (resting) {
-		const ambientEntries = ctl.entries.filter((entry) => entry.view.ambient);
-		for (let index = 0; index < ambientEntries.length; index++) {
-			separatedRects.push({
-				x: ambientLeftExtra - 48 - index * 46,
-				y: bubbleY,
-				width: 38,
-				height: 38,
-				shape: "circle",
-				role: "task",
-			});
-		}
-	}
-	const groupWidth =
-		leftExtra +
-		g.width +
-		(separatedCapsulesActive && separatedSideWidth > 0
-			? sideOffset + separatedSideWidth
-			: (attachedNotch ? g.ear : 0) + ambientWidth(sideCount));
+	const groupWidth = leftExtra + g.width + side.rightExtra;
 	const overlayLayout: IslandOverlayLayout = {
 		mode,
 		style: windows ? "windows" : "dynamic",
 		attachedNotch,
 		macCompact,
-		separated: separatedCapsulesActive && shownSideTasks.length > 0,
+		separated: layout.labeled && side.rects.some((rect) => rect.role === "task"),
 		groupWidth,
 		groupHeight: Math.max(g.height, ...separatedRects.map((rect) => rect.y + rect.height)),
 		notch: attachedNotch ? { ear: g.ear, earHeight: g.earHeight, radius: g.radius, radiusY: g.radiusY } : undefined,
@@ -329,15 +265,12 @@ export function Island() {
 	const drag = useIslandDrag({
 		width: g.width,
 		leftExtra,
-		rightExtra: separatedCapsulesActive
-			? separatedSideWidth > 0
-				? sideOffset + separatedSideWidth
-				: 0
-			: (attachedNotch ? g.ear : 0) + ambientWidth(sideCount),
-		centerSideBubbles: separatedCapsulesActive && separatedSideWidth > 0,
+		rightExtra: side.rightExtra,
+		centerSideBubbles: side.rects.length > 0,
 		canReturn: !big,
 		onDragChange: ctl.lockHover,
 	});
+	const swipe = useActivitySwipe({ enabled: ctl.swipeEnabled, onSwipe: ctl.swipeTask, lockHover: ctl.lockHover });
 
 	// Global shortcut: the page opens (controller) and its input takes the keyboard.
 	useTauriEvent<string>("island://toggle-module", (id) => {
@@ -358,10 +291,6 @@ export function Island() {
 
 	const rim = !macCompact && big && !attachedNotch ? <Rim look={look} openTop={!windows} /> : null;
 	const bubble = { transition: v.shellSpring, rim, onOpen: ctl.expand };
-	const sideBubble = {
-		...bubble,
-		rim: !macCompact && !big ? <Rim look={look} openTop={attachedNotch} /> : null,
-	};
 
 	return (
 		<IslandContext.Provider value={api}>
@@ -380,22 +309,30 @@ export function Island() {
 					transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9, bounce: 0 }}
 				>
 					<motion.div
+						ref={swipe.shellRef}
 						className={cn(
 							"pointer-events-auto relative touch-none will-change-[width,height,transform]",
 							(anchorOnly || hideMacCompact) && "pointer-events-none",
 							drag.dragging && "cursor-grabbing **:cursor-grabbing",
 						)}
-						{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
-						data-hit-module={mode === "compact" ? primary?.module.id : undefined}
-						data-blur={islandLook.blurEffect !== "none"}
+						data-swipe-main={
+							ctl.swipeEnabled && (mode === "compact" || (mode === "idle" && ctl.hiddenTaskCount > 0))
+								? (primary?.module.id ?? "")
+								: undefined
+						}
 						{...ctl.domHover}
 						style={{
 							...drag.style,
 							marginTop: taskbarAligned ? 0 : effectiveTop,
 							transformOrigin: taskbarAligned ? "50% 50%" : drag.style.transformOrigin,
 						}}
-						onPointerDown={drag.onPointerDown}
-						onClickCapture={drag.onClickCapture}
+						onPointerDown={(event) => {
+							if (!swipe.onPointerDown(event)) drag.onPointerDown(event);
+						}}
+						onClickCapture={(event) => {
+							swipe.onClickCapture(event);
+							if (!event.defaultPrevented) drag.onClickCapture(event);
+						}}
 						onUpdate={drag.onShellUpdate}
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
@@ -413,80 +350,65 @@ export function Island() {
 							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
 						}}
 						onMouseEnter={() => {
-							if (macCompact && !macMusic && mode === "compact" && primary) {
+							if (!ctl.swipeEnabled && macCompact && !macMusic && mode === "compact" && primary) {
 								ctl.expand(primary.view.defaultTab === false ? undefined : primary.module.id);
 							} else ctl.domHover.onMouseEnter?.();
 						}}
 					>
-						{attachedNotch && (
-							<>
-								<motion.span
-									data-notch-ear
-									className="pointer-events-none absolute top-0 right-full"
-									style={{
-										background: `radial-gradient(ellipse farthest-side at 0 100%, transparent 99%, ${tint} 100%)`,
-									}}
-									initial={false}
-									animate={{ width: g.ear, height: g.earHeight }}
-									transition={transition}
-								/>
-								<motion.span
-									className="pointer-events-none absolute top-0 left-full"
-									style={{
-										background: `radial-gradient(ellipse farthest-side at 100% 100%, transparent 99%, ${tint} 100%)`,
-									}}
-									initial={false}
-									animate={{ width: g.ear, height: g.earHeight }}
-									transition={transition}
-								/>
-							</>
-						)}
-
-						<Surface
-							g={g}
-							big={big}
-							attachedNotch={attachedNotch}
-							look={islandLook}
-							transition={transition}
-							contentKey={content.key}
-							contentTop={contentTop}
-							macCompact={macCompact}
-							macCompactInline={macCompact && mode === "compact"}
-							rim={rim}
+						<div
+							className="absolute inset-0"
+							data-swipe-surface
+							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
+							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
+							data-blur={islandLook.blurEffect !== "none"}
 						>
-							{content.node}
-						</Surface>
-						{attachedNotch && !macCompact && big && (
-							<AttachedNotchRim
-								look={look}
-								width={g.width}
-								height={g.height}
-								ear={g.ear}
-								earHeight={g.earHeight}
-								radius={g.radius}
-								radiusY={g.radiusY}
-							/>
-						)}
-						{macCompact && macCameraVisible && <MacCamera />}
+							{attachedNotch && <NotchEars {...g} tint={tint} transition={transition} hit />}
+							<Surface
+								g={g}
+								big={big}
+								attachedNotch={attachedNotch}
+								look={islandLook}
+								transition={transition}
+								contentKey={content.key}
+								contentTop={contentTop}
+								macCompact={macCompact}
+								macCompactInline={macCompact && mode === "compact"}
+								rim={rim}
+							>
+								{content.node}
+							</Surface>
+							{attachedNotch && !macCompact && big && (
+								<AttachedNotchRim
+									look={look}
+									width={g.width}
+									height={g.height}
+									ear={g.ear}
+									earHeight={g.earHeight}
+									radius={g.radius}
+									radiusY={g.radiusY}
+								/>
+							)}
+							{macCompact && macCameraVisible && <MacCamera />}
+						</div>
 
-						<AmbientBubbles entries={ctl.entries} visible={resting} shrunk={mode === "idle" && !windows} {...bubble} />
+						<AmbientBubbles
+							entries={ctl.entries}
+							visible={resting}
+							shrunk={mode === "idle" && !windows}
+							size={taskBubbleSize.scale}
+							{...bubble}
+						/>
 						<SideBubbles
-							entries={shownSideTasks}
-							separated={separatedCapsulesActive}
-							notchStyle={attachedNotch}
-							capsuleWidth={separatedSize.width}
-							capsuleHeight={separatedSize.height}
-							capsuleGap={separatedSize.gap}
-							capsuleOverflowWidth={separatedSize.overflowWidth}
-							capsuleWidthScale={separatedSize.widthScale}
-							capsuleHeightScale={separatedSize.heightScale}
-							overflowCount={foldedSideTasks.length}
-							overflowId={foldedSideTasks[0]?.module.id}
+							row={side}
+							labeled={layout.labeled}
+							look={look}
+							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
 							status={sideStatus}
 							statusId={STATUS_RING_PLUGIN}
 							statusLabel={t("statusRing.name")}
-							offset={BUBBLE_GAP + (attachedNotch ? g.ear : 0)}
-							{...sideBubble}
+							swipeEnabled={ctl.swipeEnabled}
+							transition={v.shellSpring}
+							onOpen={ctl.expand}
 						/>
 						{festivePlugin && mode !== "hidden" && mode !== "swallowed" && (
 							<div

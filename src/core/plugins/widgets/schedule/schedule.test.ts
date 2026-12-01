@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { IMPORT_TEMPLATE, importRows, importScheduleFile } from "./import";
 import {
+	avatarEntry,
+	courseBoundaries,
+	courseIdentity,
 	entriesOn,
+	imageFor,
 	type Kind,
 	readSchedule,
 	remaining,
@@ -71,6 +75,40 @@ describe("Schedule Assistant status", () => {
 		expect(entriesOn(revised, monday(8, 15))).toEqual([alternate]);
 		expect(entriesOn(revised, new Date(2026, 11, 7, 8))).toEqual([]);
 		expect(entriesOn(revised, new Date(2026, 11, 14, 8))[0]).toEqual(math);
+	});
+});
+
+describe("class reminders and portraits", () => {
+	test("combines simultaneous boundaries and uses the current override", () => {
+		const after = entry("Physics", "08:45", "09:30");
+		const edited = { ...schedule, overrides: { "2026-11-30": [math, after] } };
+		const boundaries = courseBoundaries(edited, monday(8, 0));
+		expect(boundaries).toHaveLength(3);
+		expect(boundaries[1]).toMatchObject({ at: monday(8, 45).getTime(), ending: math, starting: after, next: after });
+		expect(boundaries[2].next).toBeUndefined();
+		expect(courseBoundaries({ ...edited, overrides: { "2026-11-30": [] } }, monday(8, 0))).toEqual([]);
+	});
+	test("reads teachers from legacy course names and explicit columns", () => {
+		expect(courseIdentity("商业理财 1班-章盛")).toEqual({ name: "商业理财 1班", teacher: "章盛" });
+		expect(
+			importRows([
+				["Day", "Name", "Start", "End", "Teacher"],
+				[1, "Physics", "08:00", "08:45", "Ms. Li"],
+			]).week[1]?.[0],
+		).toMatchObject({ teacher: "Ms. Li", name: "Physics" });
+		expect(readSchedule(schedule, { mathematics: "Ms. Li" }).week[1]?.[0]?.teacher).toBe("Ms. Li");
+	});
+	test("selects upcoming portraits in breaks and falls back to course logo when an avatar is deleted", () => {
+		expect(avatarEntry(scheduleStatus(schedule, monday(8, 50)))).toEqual(physics);
+		expect(avatarEntry(scheduleStatus(schedule, monday(12, 30)))).toEqual(exam);
+		expect(avatarEntry(scheduleStatus(schedule, monday(20, 0)))).toBeUndefined();
+		const teacher = "data:image/webp;base64,YQ==";
+		const logo = "data:image/webp;base64,Yg==";
+		const course = { ...math, teacher: "Ms. Li" };
+		const settings = { teacherAvatars: { "ms. li": teacher }, courseLogos: { mathematics: logo } };
+		expect(imageFor(course, settings)).toBe(teacher);
+		expect(imageFor(course, { ...settings, teacherAvatars: {} })).toBe(logo);
+		expect(imageFor(course, {})).toBeUndefined();
 	});
 });
 

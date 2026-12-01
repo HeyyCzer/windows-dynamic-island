@@ -11,6 +11,8 @@ export interface ModuleView {
 	priority: number;
 	/** Whether this active task may occupy a persistent secondary island. Defaults to true. */
 	sideEligible?: boolean;
+	/** Identifies a new activity in the same module without triggering a peek. */
+	swipeActivityKey?: string;
 	/** Whether opening the main island normally may select this panel. Defaults to true. */
 	defaultTab?: boolean;
 	/** Small glyph used in the tab bar and as the default activity icon. */
@@ -43,6 +45,8 @@ export interface ModuleView {
 	 * this module, e.g. a new track started. `undefined` never peeks.
 	 */
 	activityKey?: string;
+	/** A timed reminder may temporarily take over the current panel. */
+	peekDuration?: number;
 	/**
 	 * Left out of the tab bar (e.g. an empty shelf). It can still own the
 	 * compact island, peek, or be opened by `expand(id)`.

@@ -1,5 +1,6 @@
 import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
+import type { IslandOverlayRect } from "../../core/plugins/types";
 import type { IslandMode, ModuleEntry } from "../../core/types";
 
 export interface Geo {
@@ -144,28 +145,147 @@ export function fitGeometry(
 }
 
 /** Width taken by the ambient bubbles left of the island. */
-export function ambientWidth(count: number) {
-	return count ? BUBBLE_GAP + count * BUBBLE + (count - 1) * AMBIENT_GAP : 0;
+export function ambientWidth(count: number, scale = 1) {
+	return count ? BUBBLE_GAP * scale + count * BUBBLE * scale + (count - 1) * AMBIENT_GAP * scale : 0;
 }
 
 /** Fit side capsules and reserve a compact overflow affordance when needed. */
-export function fitSeparatedCapsuleSize(attachedNotch: boolean, widthPercent: number, heightPercent: number) {
+export function fitSeparatedCapsuleSize(
+	attachedNotch: boolean,
+	widthPercent: number,
+	heightPercent: number,
+	notchHeight?: number,
+) {
 	const widthScale = Math.max(0, widthPercent) / 100;
 	const heightScale = Math.max(0, heightPercent) / 100;
 	return {
 		widthScale,
 		heightScale,
 		width: (attachedNotch ? SEPARATED_NOTCH_WIDTH : SEPARATED_PILL_WIDTH) * widthScale,
-		height: (attachedNotch ? 32 : 38) * heightScale,
+		height: attachedNotch ? (notchHeight ?? 38 * heightScale) : 38 * heightScale,
 		overflowWidth: SEPARATED_OVERFLOW_WIDTH * widthScale,
 		gap: SEPARATED_CAPSULE_GAP * widthScale,
 	};
 }
 
+/** Icon-only side islands share the collapsed island's size preference while keeping their own proportions. */
+export function fitTaskBubbleSize(widthPercent: number, heightPercent: number) {
+	const widthScale = Math.max(0, widthPercent) / 100;
+	const heightScale = Math.max(0, heightPercent) / 100;
+	const scale = Math.sqrt(widthScale * heightScale);
+	return {
+		scale,
+		widthScale,
+		heightScale,
+		diameter: BUBBLE * scale,
+		height: BUBBLE * scale,
+		notchWidth: 52 * widthScale,
+		gap: 8 * scale,
+		offset: BUBBLE_GAP * scale,
+		icon: 20 * scale,
+		statusDiameter: SEPARATED_STATUS_WIDTH * scale,
+	};
+}
+
+export function splitIslandTasks<T>(
+	tasks: T[],
+	arrangement: number,
+	limit: number,
+	sideEligible: (task: T) => boolean,
+) {
+	const capacity = arrangement === 2 && limit >= 2 ? 2 : 1;
+	return {
+		main: tasks.slice(0, capacity),
+		side: tasks
+			.slice(capacity)
+			.filter(sideEligible)
+			.slice(0, Math.max(0, limit - capacity)),
+		labeled: arrangement === 3,
+	};
+}
+
+export function sideIslandLayout<T>({
+	tasks,
+	labeled,
+	notch,
+	widthPercent,
+	heightPercent,
+	main,
+	space,
+	status,
+}: {
+	tasks: { item: T; label: string }[];
+	labeled: boolean;
+	notch: boolean;
+	widthPercent: number;
+	heightPercent: number;
+	main: FittedGeo;
+	space: number;
+	status: boolean;
+}) {
+	const size = fitTaskBubbleSize(widthPercent, heightPercent);
+	const shape = notch ? "notch" : labeled ? "pill" : "circle";
+	const height = notch || labeled ? main.height : size.diameter;
+	const iconWidth = notch ? size.notchWidth : height;
+	const ear = notch ? Math.min(main.ear, iconWidth / 4) : 0;
+	const gap = 8 * size.widthScale;
+	const offset = BUBBLE_GAP * size.widthScale + (notch ? main.ear : 0);
+	const scaledWidths = tasks.map(({ label }) =>
+		labeled ? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent)) : iconWidth,
+	);
+	const statusWidth = status ? Math.min(main.height, size.statusDiameter) : 0;
+	const fit = fitSeparatedCapsules(
+		tasks.length,
+		space - offset,
+		scaledWidths.map((width) => width + 2 * ear),
+		statusWidth,
+		gap,
+		iconWidth + 2 * ear,
+	);
+	const rects: (IslandOverlayRect & { item?: T; label?: string; ear: number; earHeight: number })[] = [];
+	let x = offset;
+	const add = (width: number, role: IslandOverlayRect["role"], task?: { item: T; label: string }) => {
+		const isStatus = role === "status";
+		const h = isStatus ? statusWidth : height;
+		const e = isStatus ? 0 : ear;
+		const earHeight = e ? main.earHeight : 0;
+		const radius = Math.min(width / 2, h / 2);
+		rects.push({
+			...task,
+			x: x + e,
+			y: notch ? 0 : (main.height - h) / 2,
+			width,
+			height: h,
+			ear: e,
+			earHeight,
+			radius,
+			radiusY: Math.min(radius, h - earHeight),
+			shape: isStatus ? "circle" : role === "overflow" && !notch ? "circle" : shape,
+			role,
+		});
+		x += width + 2 * e + gap;
+	};
+	for (const [index, task] of tasks.slice(0, fit.visible).entries()) add(scaledWidths[index], "task", task);
+	if (fit.overflow && x + iconWidth + 2 * ear + (statusWidth ? gap + statusWidth : 0) <= space)
+		add(iconWidth, "overflow", tasks[fit.visible]);
+	if (statusWidth && x + statusWidth <= space) add(statusWidth, "status");
+	return { rects, rightExtra: rects.length ? x - gap : notch ? main.ear : 0, overflow: fit.overflow, size };
+}
+
+/** Estimate a compact capsule from its label, then clamp it to a practical range. */
+export function separatedTaskWidth(label: string, attachedNotch: boolean, widthPercent: number) {
+	const widthScale = Math.max(0, widthPercent) / 100;
+	const glyphs = [...label].reduce((width, character) => width + (character.charCodeAt(0) > 255 ? 11 : 6.25), 0);
+	const base = attachedNotch ? 48 : 52;
+	const min = attachedNotch ? 66 : 72;
+	const max = attachedNotch ? 184 : 208;
+	return Math.max(min * widthScale, Math.min(max * widthScale, (base + glyphs) * widthScale));
+}
+
 export function fitSeparatedCapsules(
 	count: number,
 	availableWidth: number,
-	capsuleWidth: number,
+	capsuleWidth: number | number[],
 	statusWidth = 0,
 	gap = SEPARATED_CAPSULE_GAP,
 	overflowWidth = SEPARATED_OVERFLOW_WIDTH,
@@ -175,7 +295,11 @@ export function fitSeparatedCapsules(
 	const availableForTasks = Math.max(0, availableWidth - statusWidth - statusGap);
 	for (let visible = maxVisible; visible >= 0; visible--) {
 		const overflow = maxVisible - visible;
-		const capsules = visible * capsuleWidth + Math.max(0, visible - 1) * gap;
+		const capsules =
+			(typeof capsuleWidth === "number"
+				? visible * capsuleWidth
+				: capsuleWidth.slice(0, visible).reduce((sum, width) => sum + width, 0)) +
+			Math.max(0, visible - 1) * gap;
 		const overflowSpace = overflow > 0 ? (visible > 0 ? gap : 0) + overflowWidth : 0;
 		if (capsules + overflowSpace <= availableForTasks) return { visible, overflow };
 	}

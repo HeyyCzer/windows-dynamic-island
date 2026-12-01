@@ -424,6 +424,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		defaultTab: manifest.id !== "com.island.pomodoro",
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: activity?.activityKey,
+		peekDuration: activity?.peekDuration,
+		swipeActivityKey: activity?.swipeActivityKey,
 		icon: renderPluginIcon(manifest.icon, 14, manifest.accentColor),
 		accent: activity?.accent || manifest.accentColor || "#a9a49b",
 		compact: {

@@ -61,6 +61,7 @@ export function islandContent(
 							type="button"
 							aria-label={t(secondaryTask.module.title)}
 							data-no-drag
+							data-swipe-task={ctl.swipeEnabled ? secondaryTask.module.id : undefined}
 							data-hit
 							data-hit-module={secondaryTask.module.id}
 							className="grid size-8 shrink-0 place-items-center border-l border-white/15 pl-1.5 text-white/85"
@@ -137,6 +138,7 @@ export function islandContent(
 				navigation={navigation}
 				extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
 				status={status}
+				restoreHidden={ctl.hiddenTaskCount ? ctl.restoreHiddenTasks : undefined}
 				backdropBlurred={look.blurEffect !== "none"}
 			/>
 		);

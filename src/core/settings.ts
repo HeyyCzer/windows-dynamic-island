@@ -114,6 +114,12 @@ export const moduleEnabled = ({
 });
 
 export const generalSettings = {
+	swipeToHide: {
+		key: "island.swipeToHide",
+		label: "settings.swipeToHide.label",
+		description: "settings.swipeToHide.desc",
+		default: false,
+	},
 	hideInFullscreen: {
 		key: "island.hideInFullscreen",
 		label: "settings.hideInFullscreen.label",

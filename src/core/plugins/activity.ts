@@ -6,6 +6,8 @@ export interface PluginActivity {
 	left?: string;
 	right?: string;
 	activityKey?: string;
+	peekDuration?: number;
+	swipeActivityKey?: string;
 	progress?: number;
 	accent?: string;
 	icon?: string;
@@ -28,9 +30,21 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 	if (
 		value &&
 		previous &&
-		(["active", "priority", "left", "right", "activityKey", "progress", "accent", "icon", "sideLabel"] as const).every(
-			(key) => Object.is(previous[key], value[key]),
-		) &&
+		(
+			[
+				"active",
+				"priority",
+				"left",
+				"right",
+				"activityKey",
+				"peekDuration",
+				"swipeActivityKey",
+				"progress",
+				"accent",
+				"icon",
+				"sideLabel",
+			] as const
+		).every((key) => Object.is(previous[key], value[key])) &&
 		JSON.stringify(previous.sports) === JSON.stringify(value.sports)
 	)
 		return;

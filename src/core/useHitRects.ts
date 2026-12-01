@@ -33,13 +33,14 @@ export function useHitRects(blurEffect: string, roundedTop: boolean) {
 			raf = requestAnimationFrame(tick);
 			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit]")).map((el) => {
 				const r = el.getBoundingClientRect();
-				const x = Math.floor(r.left - PAD);
-				const y = Math.floor(Math.max(0, r.top - PAD));
+				const pad = el.hasAttribute("data-hit-tight") ? 0 : PAD;
+				const x = Math.floor(r.left - pad);
+				const y = Math.floor(Math.max(0, r.top - pad));
 				return {
 					x,
 					y,
-					width: Math.ceil(r.right + PAD) - x,
-					height: Math.ceil(r.bottom + PAD) - y,
+					width: Math.ceil(r.right + pad) - x,
+					height: Math.ceil(r.bottom + pad) - y,
 					moduleId: el.dataset.hitModule || null,
 				};
 			});

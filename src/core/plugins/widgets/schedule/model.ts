@@ -19,6 +19,7 @@ export type IconChoice = (typeof ICONS)[number];
 export interface ScheduleEntry {
 	id: string;
 	name: string;
+	teacher?: string;
 	start: string;
 	end: string;
 	room: string;
@@ -34,6 +35,11 @@ export interface ScheduleData {
 
 export const SCHEDULE_ID = "com.island.schedule-assistant";
 export const SCHEDULE_KEY = "schedule";
+export const MULTITASK_KEY = "multiTaskDisplay";
+export const SHOW_AVATAR_KEY = "showTeacherAvatar";
+export const AVATARS_KEY = "teacherAvatars";
+export const LOGOS_KEY = "courseLogos";
+export const TEACHERS_KEY = "courseTeachers";
 export const EMPTY_SCHEDULE: ScheduleData = { week: {}, overrides: {} };
 export const DEFAULT_ACCENT = "#A5B4FC";
 export const DEFAULT_COLORS: Record<Kind, string> = {
@@ -69,6 +75,39 @@ export function ordered(entries: ScheduleEntry[]) {
 	return [...entries].sort((a, b) => a.start.localeCompare(b.start));
 }
 
+export function courseIdentity(name: string, teacher?: string) {
+	if (teacher !== undefined) return { name: name.trim(), teacher: teacher.trim() };
+	// Legacy Chinese exports put the teacher after the last dash in the course name.
+	const legacy = /^(.*?)\s*[-－–—]\s*([\p{Script=Han}·]{2,8})$/u.exec(name.trim());
+	return legacy ? { name: legacy[1].trim(), teacher: legacy[2] } : { name: name.trim() };
+}
+
+export function identityKey(value: string) {
+	return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function courseKey(name: string) {
+	return identityKey(name.replace(/\s*\d+\s*班$/u, ""));
+}
+
+export function imageFor(entry: ScheduleEntry, settings: Record<string, unknown>) {
+	const lookup = (setting: string, key: string) => {
+		const images = settings[setting] as Record<string, unknown> | undefined;
+		const source = key && images && Object.hasOwn(images, key) ? images[key] : undefined;
+		return typeof source === "string" && /^data:image\/webp;base64,[a-z\d+/=]+$/i.test(source) ? source : undefined;
+	};
+	return lookup(AVATARS_KEY, identityKey(entry.teacher ?? "")) ?? lookup(LOGOS_KEY, courseKey(entry.name));
+}
+
+export function avatarEntry(status: ReturnType<typeof scheduleStatus>) {
+	const current = status.current?.entry;
+	return !current || current.kind === "break" || current.kind === "lunch"
+		? status.next?.entry.kind === "break" || status.next?.entry.kind === "lunch"
+			? status.following.find(({ entry }) => entry.kind !== "break" && entry.kind !== "lunch")?.entry
+			: status.next?.entry
+		: current;
+}
+
 export function validateEntry(entry: ScheduleEntry, entries: ScheduleEntry[]) {
 	if (entry.kind === "lesson" && !entry.name.trim()) return "name" as const;
 	if (!(minutes(entry.start) < minutes(entry.end))) return "time" as const;
@@ -92,37 +131,51 @@ export function draftEntry(entries: ScheduleEntry[]): ScheduleEntry {
 	};
 }
 
-export function readSchedule(value: unknown): ScheduleData {
+export function readSchedule(value: unknown, teachers?: unknown): ScheduleData {
 	if (!value || typeof value !== "object") return EMPTY_SCHEDULE;
 	const candidate = value as Partial<ScheduleData>;
 	const week: ScheduleData["week"] = {};
 	for (const day of WEEKDAYS) {
 		const entries = candidate.week?.[day];
-		if (Array.isArray(entries)) week[day] = safeEntries(entries);
+		if (Array.isArray(entries)) week[day] = safeEntries(entries, teachers);
 	}
 	const overrides: ScheduleData["overrides"] = {};
 	for (const [key, entries] of Object.entries(candidate.overrides ?? {})) {
-		if (parseLocalDate(key) && Array.isArray(entries)) overrides[key] = safeEntries(entries);
+		if (parseLocalDate(key) && Array.isArray(entries)) overrides[key] = safeEntries(entries, teachers);
 	}
 	return { week, overrides };
 }
 
-function safeEntries(entries: ScheduleEntry[]) {
+function safeEntries(entries: ScheduleEntry[], teachers: unknown) {
 	return ordered(
-		entries.filter(
-			(entry) =>
-				entry &&
-				typeof entry.id === "string" &&
-				typeof entry.name === "string" &&
-				typeof entry.start === "string" &&
-				typeof entry.end === "string" &&
-				typeof entry.room === "string" &&
-				KINDS.includes(entry.kind) &&
-				ICONS.includes(entry.icon) &&
-				typeof entry.color === "string" &&
-				(entry.color === "" || /^#[0-9a-f]{6}$/i.test(entry.color)) &&
-				!validateEntry(entry, []),
-		),
+		entries
+			.filter(
+				(entry) =>
+					entry &&
+					typeof entry.id === "string" &&
+					typeof entry.name === "string" &&
+					typeof entry.start === "string" &&
+					typeof entry.end === "string" &&
+					typeof entry.room === "string" &&
+					KINDS.includes(entry.kind) &&
+					ICONS.includes(entry.icon) &&
+					typeof entry.color === "string" &&
+					(entry.color === "" || /^#[0-9a-f]{6}$/i.test(entry.color)) &&
+					!validateEntry(entry, []),
+			)
+			.map((entry) => {
+				const identity = courseIdentity(entry.name, typeof entry.teacher === "string" ? entry.teacher : undefined);
+				const key = identityKey(identity.name);
+				const teacher =
+					teachers && typeof teachers === "object" && Object.hasOwn(teachers, key)
+						? (teachers as Record<string, unknown>)[key]
+						: undefined;
+				return {
+					...entry,
+					...identity,
+					...(identity.teacher === undefined && typeof teacher === "string" ? { teacher } : {}),
+				};
+			}),
 	);
 }
 
@@ -135,6 +188,27 @@ function timeOn(date: Date, time: string) {
 	const day = new Date(date.getTime());
 	day.setHours(Math.floor(value / 60), value % 60, 0, 0);
 	return day.getTime();
+}
+
+export const NOTICE_MS = 5000;
+export function courseBoundaries(schedule: ScheduleData, date: Date) {
+	const courses = entriesOn(schedule, date).filter((entry) => entry.kind !== "break" && entry.kind !== "lunch");
+	const notices = new Map<
+		number,
+		{ at: number; key: string; starting?: ScheduleEntry; ending?: ScheduleEntry; next?: ScheduleEntry }
+	>();
+	const add = (at: number) => {
+		const notice = notices.get(at) ?? { at, key: `schedule:${localDateKey(date)}:${at}` };
+		notices.set(at, notice);
+		return notice;
+	};
+	courses.forEach((entry, index) => {
+		add(timeOn(date, entry.start)).starting = entry;
+		const end = add(timeOn(date, entry.end));
+		end.ending = entry;
+		end.next = courses[index + 1];
+	});
+	return [...notices.values()].sort((a, b) => a.at - b.at);
 }
 
 export function scheduleStatus(schedule: ScheduleData, now: Date) {

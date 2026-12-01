@@ -54,12 +54,14 @@ export function RimRing({
 export function Rim({
 	look,
 	openTop = false,
+	thicknessScale = 1,
 	notchDepth,
 	backgroundSize,
 	backgroundPosition,
 }: {
 	look: Appearance;
 	openTop?: boolean;
+	thicknessScale?: number;
 	notchDepth?: number;
 	backgroundSize?: string;
 	backgroundPosition?: string;
@@ -68,7 +70,7 @@ export function Rim({
 	return (
 		<RimRing
 			background={background}
-			width={background ? look.thickness : 1}
+			width={background ? look.thickness * thicknessScale : thicknessScale}
 			animate={look.animate}
 			openTop={openTop}
 			notchDepth={notchDepth}
@@ -81,6 +83,7 @@ export function Rim({
 /** One continuous rim path across the island body and both notch corners. */
 export function AttachedNotchRim({
 	look,
+	thicknessScale = 1,
 	width,
 	height,
 	ear,
@@ -89,6 +92,7 @@ export function AttachedNotchRim({
 	radiusY,
 }: {
 	look: Appearance;
+	thicknessScale?: number;
 	width: number;
 	height: number;
 	ear: number;
@@ -97,7 +101,7 @@ export function AttachedNotchRim({
 	radiusY: number;
 }) {
 	const background = rimBackground(look.rim);
-	const stroke = background ? look.thickness : 1;
+	const stroke = (background ? look.thickness : 1) * thicknessScale;
 	const frameWidth = width + 2 * ear;
 	const left = ear;
 	const right = ear + width;
