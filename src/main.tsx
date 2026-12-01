@@ -64,14 +64,6 @@ function RootApp() {
 	}, []);
 
 	useEffect(() => {
-		if (initialized && isTauri && initialLabel === "island") {
-			void getCurrentWindow()
-				.show()
-				.catch((error) => console.error("Island window could not be shown after initialization:", error));
-		}
-	}, [initialized]);
-
-	useEffect(() => {
 		if (isTauri) return;
 		const update = () => {
 			const current = location.hash.slice(1) || "island";
@@ -87,7 +79,9 @@ function RootApp() {
 		return () => window.removeEventListener("hashchange", update);
 	}, []);
 
-	if (!initialized) return null;
+	// Keep the island visible in its default collapsed shape while persisted
+	// settings and provider snapshots hydrate. Other windows can wait for them.
+	if (!initialized && label !== "island") return null;
 
 	return (
 		<>

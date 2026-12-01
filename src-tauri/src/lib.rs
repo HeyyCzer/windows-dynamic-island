@@ -81,6 +81,7 @@ pub fn run() {
                 window::make_overlay(&win);
                 display::place(&win)?;
                 win.set_ignore_cursor_events(true)?;
+                win.show()?;
                 file_drop::hook(&handle, &win);
             }
             window::spawn_hit_test(handle.clone());
