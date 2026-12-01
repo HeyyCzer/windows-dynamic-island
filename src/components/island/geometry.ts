@@ -69,6 +69,8 @@ export const SEPARATED_OVERFLOW_WIDTH = 38;
 export const SEPARATED_STATUS_WIDTH = 32;
 /** 32 px for the second task icon and its divider, plus the 4 px row gap. */
 export const SECONDARY_TASK_WIDTH = 36;
+/** Compact task icons use this intrinsic size and are scaled into their fitted viewport. */
+export const SIDE_ICON_BASE_SIZE = 22;
 /** Gap between ambient bubbles (px). */
 const AMBIENT_GAP = 8;
 
@@ -185,6 +187,13 @@ export function fitTaskBubbleSize(widthPercent: number, heightPercent: number) {
 		icon: 20 * scale,
 		statusDiameter: SEPARATED_STATUS_WIDTH * scale,
 	};
+}
+
+/** Fit a compact icon into a scaled side-island viewport without clipping its intrinsic content. */
+export function fitSideIslandIcon(viewportSize: number, intrinsicSize = SIDE_ICON_BASE_SIZE) {
+	const size = Math.max(0, viewportSize);
+	const baseSize = Math.max(1, intrinsicSize);
+	return { viewportSize: size, baseSize, scale: size / baseSize };
 }
 
 export function splitIslandTasks<T>(

@@ -176,6 +176,7 @@ export function useIslandController(modules: IslandModule[]) {
 		({ inside, cursorMoved, moduleId }) => {
 			if (
 				inside &&
+				cursorMoved &&
 				moduleId &&
 				expandOnHover &&
 				!entries.some((e) => e.module.id === moduleId && e.view.defaultTab === false)
@@ -215,6 +216,7 @@ export function useIslandController(modules: IslandModule[]) {
 		collapse,
 		keepOpen: hover.keepOpen,
 		lockHover: hover.lockHover,
+		pointerHoverArmed: hover.pointerHoverArmed,
 		onWheel,
 		/** Browser-only hover handlers (Tauri uses the backend hit-test). */
 		domHover: isTauri ? {} : { onMouseEnter: () => hover.onPointer(true), onMouseLeave: () => hover.onPointer(false) },

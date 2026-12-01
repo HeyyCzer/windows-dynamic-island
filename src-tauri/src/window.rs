@@ -265,6 +265,7 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut hovering = false;
         let mut hovered_module: Option<String> = None;
         let mut last_cursor = None;
+        let mut pointer_moved = false;
         let mut left_without_moving = false;
         let mut fullscreen = false;
         let mut hide_in_fullscreen = true;
@@ -333,8 +334,10 @@ pub fn spawn_hit_test(app: AppHandle) {
 
             let dragging = app.state::<DragState>().0.load(Ordering::Relaxed);
             let cursor = cursor_pos();
-            let cursor_moved = cursor != last_cursor;
+            let cursor_moved = cursor_position_changed(last_cursor, cursor);
             last_cursor = cursor;
+            let first_pointer_move = cursor_moved && !pointer_moved;
+            pointer_moved |= cursor_moved;
             let over_island = cursor_inside(&app, &win, cursor, 0.0);
             let over_module = hit_module_at(&app, &win, cursor);
             let inside = island_interactive && (dragging || over_island);
@@ -365,7 +368,14 @@ pub fn spawn_hit_test(app: AppHandle) {
             }
             // Movement after a stationary exit ends any resize grace period.
             let module_changed = inside && over_module != hovered_module;
-            if inside != hovering || module_changed || (left_without_moving && cursor_moved) {
+            if should_emit_hover_event(
+                inside,
+                hovering,
+                module_changed,
+                left_without_moving,
+                cursor_moved,
+                first_pointer_move,
+            ) {
                 hovering = inside;
                 hovered_module = if inside { over_module.clone() } else { None };
                 left_without_moving = !inside && !cursor_moved;
@@ -381,6 +391,21 @@ pub fn spawn_hit_test(app: AppHandle) {
             }
         }
     });
+}
+
+fn cursor_position_changed(previous: Option<(f64, f64)>, current: Option<(f64, f64)>) -> bool {
+    matches!((previous, current), (Some(previous), Some(current)) if previous != current)
+}
+
+fn should_emit_hover_event(
+    inside: bool,
+    hovering: bool,
+    module_changed: bool,
+    left_without_moving: bool,
+    cursor_moved: bool,
+    first_pointer_move: bool,
+) -> bool {
+    inside != hovering || module_changed || (left_without_moving && cursor_moved) || first_pointer_move
 }
 
 /// Extra room (CSS px) around the island that accepts files dragged in.
@@ -476,7 +501,24 @@ fn point_in_hit_rects(
 
 #[cfg(test)]
 mod hit_rect_tests {
-    use super::{HitRect, module_at_point, point_in_hit_rects};
+    use super::{HitRect, cursor_position_changed, module_at_point, point_in_hit_rects, should_emit_hover_event};
+
+    #[test]
+    fn initial_cursor_sample_does_not_count_as_pointer_movement() {
+        assert!(!cursor_position_changed(None, Some((500.0, 10.0))));
+        assert!(!cursor_position_changed(Some((500.0, 10.0)), Some((500.0, 10.0))));
+        assert!(cursor_position_changed(Some((500.0, 10.0)), Some((501.0, 10.0))));
+    }
+
+    #[test]
+    fn first_real_pointer_move_is_emitted_even_inside_the_same_hit_region() {
+        assert!(should_emit_hover_event(true, true, false, false, true, true));
+    }
+
+    #[test]
+    fn stationary_initial_hover_is_reported_without_a_movement_flag() {
+        assert!(should_emit_hover_event(true, false, false, false, false, false));
+    }
 
     #[test]
     fn toolbar_hit_rect_covers_its_top_and_bottom_at_high_dpi() {

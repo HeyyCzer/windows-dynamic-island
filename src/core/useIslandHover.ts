@@ -9,6 +9,11 @@ const HOVER_OUT_DELAY = 200;
 const RESIZE_GRACE_MS = 2000;
 const RESIZE_OUT_DELAY = 1200;
 
+/** A stationary cursor over a newly shown overlay is not a hover gesture. */
+export function isPointerOpeningIntent(inside: boolean, cursorMoved: boolean) {
+	return inside && cursorMoved;
+}
+
 interface Options {
 	/** Entering expands the island; when off, only a click does. */
 	expandOnHover: boolean;
@@ -27,12 +32,14 @@ interface Options {
  */
 export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	const [open, setOpen] = useState(false);
+	const [pointerHoverArmed, setPointerHoverArmed] = useState(false);
 	const openRef = useRef(false);
 	const timer = useRef<number | undefined>(undefined);
 	const latest = useRef({ expandOnHover, onOpen, onClose });
 	latest.current = { expandOnHover, onOpen, onClose };
 
 	const pointerInside = useRef(false);
+	const pointerArmed = useRef(false);
 	const locked = useRef(false);
 	const holds = useRef(new Set<string>());
 	const resizedAt = useRef(0);
@@ -57,7 +64,15 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	const onPointer = useCallback(
 		(inside: boolean, cursorMoved = true) => {
 			pointerInside.current = inside;
+			if (cursorMoved && !pointerArmed.current) {
+				pointerArmed.current = true;
+				setPointerHoverArmed(true);
+			}
 			if (locked.current || holds.current.size > 0) return;
+			if (inside && !isPointerOpeningIntent(inside, cursorMoved)) {
+				if (!openRef.current) window.clearTimeout(timer.current);
+				return;
+			}
 			const resizedAway = !inside && !cursorMoved && Date.now() - resizedAt.current < RESIZE_GRACE_MS;
 			if (!inside || latest.current.expandOnHover) transition(inside, resizedAway ? RESIZE_OUT_DELAY : undefined);
 			else window.clearTimeout(timer.current);
@@ -98,5 +113,5 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 		transition(false, 0);
 	}, [transition]);
 
-	return { open, expand, collapse, onPointer, keepOpen, lockHover, expectResize };
+	return { open, expand, collapse, onPointer, keepOpen, lockHover, expectResize, pointerHoverArmed };
 }

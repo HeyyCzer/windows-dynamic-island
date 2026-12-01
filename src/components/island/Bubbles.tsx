@@ -5,7 +5,7 @@ import { useT } from "../../core/i18n";
 import type { ModuleEntry } from "../../core/types";
 import { Marquee } from "../Marquee";
 
-import { cornerRadius, type sideIslandLayout } from "./geometry";
+import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
 
@@ -14,6 +14,7 @@ interface BubbleProps {
 	/** The rim drawn around each bubble (Windows Island style). */
 	rim: ReactNode;
 	onOpen: (moduleId: string) => void;
+	hoverEnabled?: boolean;
 }
 
 /** Modules with an `ambient` glyph, as bubbles left of the island. */
@@ -22,6 +23,7 @@ export function AmbientBubbles({
 	visible,
 	shrunk,
 	size = 1,
+	hoverEnabled = true,
 	...bubble
 }: BubbleProps & { entries: ModuleEntry[]; visible: boolean; shrunk: boolean; size?: number }) {
 	const t = useT();
@@ -49,7 +51,7 @@ export function AmbientBubbles({
 								animate={{ opacity: 1, scale: shrunk ? 0.84 : 1, x: 0 }}
 								exit={{ opacity: 0, scale: 0.3, x: 40 }}
 								transition={bubble.transition}
-								onPointerEnter={() => bubble.onOpen(module.id)}
+								onPointerEnter={hoverEnabled ? () => bubble.onOpen(module.id) : undefined}
 								onClick={(event) => {
 									event.stopPropagation();
 									bubble.onOpen(module.id);
@@ -78,6 +80,7 @@ export function SideBubbles({
 	statusId,
 	statusLabel,
 	swipeEnabled,
+	hoverEnabled = true,
 	transition,
 	onOpen,
 	preview = false,
@@ -90,6 +93,7 @@ export function SideBubbles({
 	statusId?: string;
 	statusLabel?: string;
 	swipeEnabled?: boolean;
+	hoverEnabled?: boolean;
 	preview?: boolean;
 }) {
 	const t = useT();
@@ -110,6 +114,7 @@ export function SideBubbles({
 					const notch = shape === "notch";
 					const scale = Math.min(row.size.scale, height / 38);
 					const iconSize = Math.min(width * 0.52, 20 * scale);
+					const iconFit = fitSideIslandIcon(iconSize);
 					return (
 						<motion.button
 							key={role === "task" ? id : role}
@@ -134,7 +139,7 @@ export function SideBubbles({
 							exit={{ opacity: 0, scale: 0.35, x: -20 }}
 							transition={transition}
 							whileTap={notch ? undefined : { scale: 0.94 }}
-							onPointerEnter={!swipeEnabled && !preview && id ? () => onOpen(id) : undefined}
+							onPointerEnter={!swipeEnabled && hoverEnabled && !preview && id ? () => onOpen(id) : undefined}
 							onClick={(event) => {
 								event.stopPropagation();
 								if (id) onOpen(id);
@@ -186,10 +191,20 @@ export function SideBubbles({
 										</span>
 									) : (
 										<span
-											className="grid shrink-0 place-items-center overflow-hidden [&_img]:size-full [&_svg]:size-full"
-											style={{ width: iconSize, height: iconSize }}
+											className="grid shrink-0 place-items-center overflow-hidden"
+											style={{ width: iconFit.viewportSize, height: iconFit.viewportSize }}
 										>
-											{item?.view.compact?.icon ?? item?.view.icon}
+											<span
+												className="pointer-events-none grid shrink-0 place-items-center [&_img]:size-full [&_svg]:size-full"
+												style={{
+													width: SIDE_ICON_BASE_SIZE,
+													height: SIDE_ICON_BASE_SIZE,
+													transform: `scale(${iconFit.scale})`,
+													transformOrigin: "center",
+												}}
+											>
+												{item?.view.compact?.icon ?? item?.view.icon}
+											</span>
 										</span>
 									)}
 									{hasLabel &&

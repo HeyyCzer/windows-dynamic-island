@@ -359,7 +359,14 @@ export function Island() {
 							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
 						}}
 						onMouseEnter={() => {
-							if (!ctl.swipeEnabled && macCompact && !macMusic && mode === "compact" && primary) {
+							if (
+								(!isTauri || ctl.pointerHoverArmed) &&
+								!ctl.swipeEnabled &&
+								macCompact &&
+								!macMusic &&
+								mode === "compact" &&
+								primary
+							) {
 								ctl.expand(primary.view.defaultTab === false ? undefined : primary.module.id);
 							} else ctl.domHover.onMouseEnter?.();
 						}}
@@ -405,6 +412,7 @@ export function Island() {
 							visible={resting}
 							shrunk={mode === "idle" && !windows}
 							size={taskBubbleSize.scale}
+							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							{...bubble}
 						/>
 						<SideBubbles
@@ -416,6 +424,7 @@ export function Island() {
 							statusId={STATUS_RING_PLUGIN}
 							statusLabel={t("statusRing.name")}
 							swipeEnabled={ctl.swipeEnabled}
+							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
 						/>

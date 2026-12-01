@@ -51,7 +51,7 @@ function ArtworkImage({ src, size }: { src: string; size: number }) {
 				src={src}
 				alt=""
 				draggable={false}
-				className="absolute inset-0 size-full object-cover"
+				className="absolute inset-0 size-full object-contain"
 				style={{ opacity: loaded ? 1 : 0 }}
 				onLoad={() => setLoaded(true)}
 				onError={() => setLoaded(false)}

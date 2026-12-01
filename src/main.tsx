@@ -10,8 +10,14 @@ import { SettingsApp } from "./settings/SettingsApp";
 import "./styles.css";
 
 const initialLabel = isTauri ? getCurrentWindow().label : location.hash.slice(1) || "island";
-if (initialLabel !== "status-ring") void startBridge();
-void startSettings();
+const initialization = Promise.allSettled([
+	initialLabel !== "status-ring" ? startBridge() : Promise.resolve(),
+	startSettings(),
+]).then((results) => {
+	for (const result of results) {
+		if (result.status === "rejected") console.error("Island startup state could not be loaded:", result.reason);
+	}
+});
 
 // No browser context menu (reload, inspect…) in release builds.
 if (import.meta.env.PROD) document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -45,6 +51,25 @@ class IslandErrorBoundary extends React.Component<
 
 function RootApp() {
 	const [label, setLabel] = useState(initialLabel);
+	const [initialized, setInitialized] = useState(false);
+
+	useEffect(() => {
+		let mounted = true;
+		void initialization.then(() => {
+			if (mounted) setInitialized(true);
+		});
+		return () => {
+			mounted = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (initialized && isTauri && initialLabel === "island") {
+			void getCurrentWindow()
+				.show()
+				.catch((error) => console.error("Island window could not be shown after initialization:", error));
+		}
+	}, [initialized]);
 
 	useEffect(() => {
 		if (isTauri) return;
@@ -61,6 +86,8 @@ function RootApp() {
 		window.addEventListener("hashchange", update);
 		return () => window.removeEventListener("hashchange", update);
 	}, []);
+
+	if (!initialized) return null;
 
 	return (
 		<>

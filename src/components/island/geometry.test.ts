@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
+	fitSideIslandIcon,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	sideIslandLayout,
@@ -117,4 +118,15 @@ describe("shared side-island layout", () => {
 		expect(notchResult.rects[0]?.shape).toBe("notch");
 		expect(notchResult.rects[0]?.width).toBe(84);
 	});
+});
+
+describe("scaled side-island icon fitting", () => {
+	for (const percent of [50, 75, 100, 125, 150]) {
+		it(`scales the complete intrinsic icon to ${percent}% without changing its aspect ratio`, () => {
+			const viewportSize = (22 * percent) / 100;
+			const fitted = fitSideIslandIcon(viewportSize);
+			expect(fitted.baseSize * fitted.scale).toBeCloseTo(viewportSize);
+			expect(fitted.scale).toBeCloseTo(percent / 100);
+		});
+	}
 });
