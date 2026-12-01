@@ -214,7 +214,7 @@ export function sideIslandLayout<T>({
 	space,
 	status,
 }: {
-	tasks: { item: T; label: string }[];
+	tasks: { item: T; label: string; width?: number; shape?: "pill" }[];
 	labeled: boolean;
 	notch: boolean;
 	widthPercent: number;
@@ -230,8 +230,12 @@ export function sideIslandLayout<T>({
 	const ear = notch ? Math.min(main.ear, iconWidth / 4) : 0;
 	const gap = 8 * size.widthScale;
 	const offset = BUBBLE_GAP * size.widthScale + (notch ? main.ear : 0);
-	const scaledWidths = tasks.map(({ label }) =>
-		labeled ? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent)) : iconWidth,
+	const scaledWidths = tasks.map(({ label, width }) =>
+		width !== undefined
+			? Math.max(iconWidth, width * size.widthScale)
+			: labeled
+				? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent))
+				: iconWidth,
 	);
 	const statusWidth = status ? Math.min(main.height, size.statusDiameter) : 0;
 	const fit = fitSeparatedCapsules(
@@ -244,7 +248,11 @@ export function sideIslandLayout<T>({
 	);
 	const rects: (IslandOverlayRect & { item?: T; label?: string; ear: number; earHeight: number })[] = [];
 	let x = offset;
-	const add = (width: number, role: IslandOverlayRect["role"], task?: { item: T; label: string }) => {
+	const add = (
+		width: number,
+		role: IslandOverlayRect["role"],
+		task?: { item: T; label: string; width?: number; shape?: "pill" },
+	) => {
 		const isStatus = role === "status";
 		const h = isStatus ? statusWidth : height;
 		const e = isStatus ? 0 : ear;
@@ -260,7 +268,11 @@ export function sideIslandLayout<T>({
 			earHeight,
 			radius,
 			radiusY: Math.min(radius, h - earHeight),
-			shape: isStatus ? "circle" : role === "overflow" && !notch ? "circle" : shape,
+			shape: isStatus
+				? "circle"
+				: role === "overflow" && !notch
+					? "circle"
+					: ((notch ? "notch" : task?.shape) ?? shape),
 			role,
 		});
 		x += width + 2 * e + gap;

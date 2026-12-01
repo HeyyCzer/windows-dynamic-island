@@ -1,4 +1,4 @@
-import { PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
+import { ImageIcon, PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Input, Select } from "../../../../components/ui/form";
@@ -7,7 +7,10 @@ import {
 	AVATARS_KEY,
 	courseKey,
 	identityKey,
+	isSupportedPortraitDimensions,
+	isSupportedPortraitFile,
 	LOGOS_KEY,
+	portraitCrop,
 	readTeacherDirectory,
 	SCHEDULE_KEY,
 	type ScheduleData,
@@ -17,11 +20,6 @@ import {
 } from "./model";
 
 const outputSize = 160;
-
-export function portraitCrop(width: number, height: number, zoom: number, x: number, y: number) {
-	const size = Math.min(width, height) / zoom;
-	return { size, left: ((width - size) * (x + 1)) / 2, top: ((height - size) * (y + 1)) / 2 };
-}
 
 export function PortraitSettings({
 	data,
@@ -221,6 +219,8 @@ function PortraitGroup({
 function PortraitEditor({ current, onSave }: { current?: string; onSave: (source?: string) => void }) {
 	const t = useT();
 	const canvas = useRef<HTMLCanvasElement>(null);
+	const dialog = useRef<HTMLDialogElement>(null);
+	const fileInput = useRef<HTMLInputElement>(null);
 	const request = useRef(0);
 	const [image, setImage] = useState<ImageBitmap>();
 	const [zoom, setZoom] = useState(1);
@@ -236,6 +236,12 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 	);
 	useEffect(() => () => image?.close(), [image]);
 	useEffect(() => {
+		const element = dialog.current;
+		if (!element) return;
+		if (image && !element.open) element.showModal();
+		else if (!image && element.open) element.close();
+	}, [image]);
+	useEffect(() => {
 		if (!image) return;
 		const ctx = canvas.current?.getContext("2d");
 		if (!ctx) return;
@@ -249,9 +255,13 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 		setFailed(false);
 		setLoading(true);
 		try {
-			if (!/\.(png|jpe?g|webp)$/i.test(file.name) || file.size > 12_000_000) throw Error("image");
+			if (!isSupportedPortraitFile(file)) throw Error("image");
 			const bitmap = await createImageBitmap(file);
 			if (request.current !== id) return bitmap.close();
+			if (!isSupportedPortraitDimensions(bitmap.width, bitmap.height)) {
+				bitmap.close();
+				throw Error("dimensions");
+			}
 			setImage(bitmap);
 			setZoom(1);
 			setX(0);
@@ -271,37 +281,34 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 				void load(event.dataTransfer.files[0]);
 			}}
 		>
-			<div className="flex flex-wrap items-center gap-3">
-				{image ? (
-					<canvas
-						ref={canvas}
-						width={outputSize}
-						height={outputSize}
-						className="size-19 rounded-full"
-						aria-label={t("scheduleAssistant.portraits.preview")}
-					/>
-				) : (
-					current && (
-						<img
-							src={current}
-							className="size-19 rounded-full object-cover"
-							alt={t("scheduleAssistant.portraits.preview")}
-						/>
-					)
-				)}
-				<label className="cursor-pointer rounded-lg bg-white/8 px-3 py-2 text-xs">
+			<div className="flex min-h-19 flex-wrap items-center gap-3">
+				<div
+					className="grid size-19 shrink-0 place-items-center overflow-hidden rounded-full bg-white/5 text-text-faint"
+					role="img"
+					aria-label={t("scheduleAssistant.portraits.preview")}
+				>
+					{current ? (
+						<img src={current} className="size-full object-cover" alt="" draggable={false} />
+					) : (
+						<ImageIcon size={21} strokeWidth={1.5} aria-hidden="true" />
+					)}
+				</div>
+				<Button className="w-36 justify-center" disabled={loading} onClick={() => fileInput.current?.click()}>
 					{t(loading ? "scheduleAssistant.importLoading" : "scheduleAssistant.portraits.choose")}
-					<input
-						className="sr-only"
-						type="file"
-						accept=".png,.jpg,.jpeg,.webp"
-						disabled={loading}
-						onChange={(event) => {
-							void load(event.currentTarget.files?.[0]);
-							event.currentTarget.value = "";
-						}}
-					/>
-				</label>
+				</Button>
+				<input
+					ref={fileInput}
+					tabIndex={-1}
+					className="hidden"
+					type="file"
+					accept=".png,.jpg,.jpeg,.webp"
+					aria-label={t("scheduleAssistant.portraits.choose")}
+					disabled={loading}
+					onChange={(event) => {
+						void load(event.currentTarget.files?.[0]);
+						event.currentTarget.value = "";
+					}}
+				/>
 				{current && (
 					<Button
 						onClick={() => {
@@ -313,49 +320,65 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 					</Button>
 				)}
 			</div>
-			{image && (
-				<div className="grid gap-1.5">
-					{(
-						[
-							["zoom", 1, 4, zoom, setZoom],
-							["horizontal", -1, 1, x, setX],
-							["vertical", -1, 1, y, setY],
-						] as const
-					).map(([name, min, max, value, set]) => (
-						<label key={name} className="grid grid-cols-[7rem_1fr] items-center gap-2 text-xs">
-							{t(`scheduleAssistant.portraits.${name}`)}
-							<input
-								type="range"
-								min={min}
-								max={max}
-								step={0.025}
-								value={value}
-								onChange={(event) => set(event.currentTarget.valueAsNumber)}
-							/>
-						</label>
-					))}
-					<div className="flex gap-2">
-						<Button onClick={() => setImage(undefined)}>{t("scheduleAssistant.cancel")}</Button>
-						<Button
-							variant="primary"
-							onClick={() => {
-								const source = canvas.current?.toDataURL("image/webp", 0.84);
-								if (source?.startsWith("data:image/webp;base64,")) {
-									onSave(source);
-									setImage(undefined);
-								} else setFailed(true);
-							}}
-						>
-							{t("scheduleAssistant.save")}
-						</Button>
+			<dialog
+				ref={dialog}
+				aria-label={t("scheduleAssistant.portraits.crop")}
+				className="m-auto max-h-[calc(100vh-24px)] w-[min(420px,calc(100vw-24px))] max-w-none overflow-y-auto rounded-2xl border border-hairline bg-card p-4 text-text shadow-2xl backdrop:bg-black/60"
+				onCancel={() => setImage(undefined)}
+			>
+				{image && (
+					<div className="grid gap-3">
+						<h3 className="text-sm font-semibold">{t("scheduleAssistant.portraits.crop")}</h3>
+						<canvas
+							ref={canvas}
+							width={outputSize}
+							height={outputSize}
+							className="mx-auto size-40 rounded-full"
+							aria-label={t("scheduleAssistant.portraits.preview")}
+						/>
+						<div className="grid gap-1.5">
+							{(
+								[
+									["zoom", 1, 4, zoom, setZoom],
+									["horizontal", -1, 1, x, setX],
+									["vertical", -1, 1, y, setY],
+								] as const
+							).map(([name, min, max, value, set]) => (
+								<label key={name} className="grid grid-cols-[7rem_1fr] items-center gap-2 text-xs">
+									{t(`scheduleAssistant.portraits.${name}`)}
+									<input
+										type="range"
+										min={min}
+										max={max}
+										step={0.025}
+										value={value}
+										onChange={(event) => set(event.currentTarget.valueAsNumber)}
+									/>
+								</label>
+							))}
+						</div>
+						<div className="flex justify-end gap-2">
+							<Button onClick={() => setImage(undefined)}>{t("scheduleAssistant.cancel")}</Button>
+							<Button
+								variant="primary"
+								onClick={() => {
+									const source = canvas.current?.toDataURL("image/webp", 0.84);
+									if (source?.startsWith("data:image/webp;base64,")) {
+										onSave(source);
+										setFailed(false);
+										setImage(undefined);
+									} else setFailed(true);
+								}}
+							>
+								{t("scheduleAssistant.save")}
+							</Button>
+						</div>
 					</div>
-				</div>
-			)}
-			{failed && (
-				<p className="text-xs text-warn" role="alert">
-					{t("scheduleAssistant.portraits.error")}
-				</p>
-			)}
+				)}
+			</dialog>
+			<p className="min-h-4 text-xs text-warn" role={failed ? "alert" : undefined}>
+				{failed ? t("scheduleAssistant.portraits.error") : ""}
+			</p>
 		</div>
 	);
 }

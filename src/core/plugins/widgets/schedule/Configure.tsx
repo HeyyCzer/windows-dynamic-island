@@ -25,6 +25,7 @@ import {
 	SHOW_AVATAR_KEY,
 	TEACHER_DIRECTORY_KEY,
 	TEACHERS_KEY,
+	USE_TEACHER_AVATAR_AS_ICON_KEY,
 	validateEntry,
 	WEEKDAYS,
 	type Weekday,
@@ -109,6 +110,16 @@ export function ScheduleAssistantConfigure({
 				</Row>
 				<Row as="label" label={t("scheduleAssistant.portraits.show")}>
 					<Toggle checked={settings[SHOW_AVATAR_KEY] === true} onChange={(value) => onChange(SHOW_AVATAR_KEY, value)} />
+				</Row>
+				<Row
+					as="label"
+					label={t("scheduleAssistant.portraits.useAsScheduleIcon")}
+					desc={t("scheduleAssistant.portraits.useAsScheduleIconDesc")}
+				>
+					<Toggle
+						checked={settings[USE_TEACHER_AVATAR_AS_ICON_KEY] === true}
+						onChange={(value) => onChange(USE_TEACHER_AVATAR_AS_ICON_KEY, value)}
+					/>
 				</Row>
 			</div>
 			<PortraitSettings data={data} settings={settings} onChange={onChange} />

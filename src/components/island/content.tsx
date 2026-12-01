@@ -38,6 +38,7 @@ export function islandContent(
 	status: ReactNode = null,
 	secondaryTask?: IslandController["activeTasks"][number],
 	expandedTasks: ModuleEntry[] = [],
+	secondaryScale = 1,
 ): { key: string; node: ReactNode } {
 	const { mode, primary, focused } = ctl;
 	const windows = look.style === "windows";
@@ -64,7 +65,8 @@ export function islandContent(
 							data-swipe-task={ctl.swipeEnabled ? secondaryTask.module.id : undefined}
 							data-hit
 							data-hit-module={secondaryTask.module.id}
-							className="grid size-8 shrink-0 place-items-center border-l border-white/15 pl-1.5 text-white/85"
+							className="flex h-full shrink-0 items-center justify-center border-l border-white/15 pl-1.5 text-white/85"
+							style={{ width: (secondaryTask.view.compact?.secondaryWidth ?? 32) * secondaryScale }}
 							initial={{ opacity: 0, x: 5 }}
 							animate={{ opacity: 1, x: 0 }}
 							transition={{ duration: 0.2 }}
@@ -73,15 +75,19 @@ export function islandContent(
 								ctl.expand(secondaryTask.module.id);
 							}}
 						>
-							<span
-								className={cn(
-									"grid size-6 shrink-0 place-items-center [&_svg]:size-5",
-									look.blurEffect !== "none" &&
-										"rounded-full bg-black/60 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]",
-								)}
-							>
-								{secondaryTask.view.compact?.icon ?? secondaryTask.view.icon}
-							</span>
+							{secondaryTask.view.compact?.secondary ? (
+								<span className="flex min-w-0 items-center justify-center">{secondaryTask.view.compact.secondary}</span>
+							) : (
+								<span
+									className={cn(
+										"grid size-6 shrink-0 place-items-center [&_svg]:size-5",
+										look.blurEffect !== "none" &&
+											"rounded-full bg-black/60 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]",
+									)}
+								>
+									{secondaryTask.view.compact?.icon ?? secondaryTask.view.icon}
+								</span>
+							)}
 						</motion.button>
 					)}
 				</div>

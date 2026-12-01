@@ -89,4 +89,32 @@ describe("shared side-island layout", () => {
 		expect(tight.rects.at(-1)?.role).toBe("overflow");
 		expect(tight.rightExtra).toBeLessThanOrEqual(130);
 	});
+
+	it("fits custom sports scoreboard capsules in the configured multitask shapes", () => {
+		const tasks = [{ item: "sports", label: "Live Sports", width: 84, shape: "pill" as const }];
+		const dynamic = sideIslandLayout({
+			tasks,
+			labeled: false,
+			notch: false,
+			widthPercent: 100,
+			heightPercent: 100,
+			main,
+			space: 500,
+			status: false,
+		});
+		const notchResult = sideIslandLayout({
+			tasks,
+			labeled: true,
+			notch: true,
+			widthPercent: 100,
+			heightPercent: 100,
+			main,
+			space: 500,
+			status: false,
+		});
+		expect(dynamic.rects[0]?.shape).toBe("pill");
+		expect(dynamic.rects[0]?.width).toBe(84);
+		expect(notchResult.rects[0]?.shape).toBe("notch");
+		expect(notchResult.rects[0]?.width).toBe(84);
+	});
 });

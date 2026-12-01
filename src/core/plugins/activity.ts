@@ -11,10 +11,14 @@ export interface PluginActivity {
 	progress?: number;
 	accent?: string;
 	icon?: string;
+	useActivityIconInTabs?: boolean;
 	sideLabel?: string;
 	sports?: {
 		home: string;
 		away: string;
+		homeShort?: string;
+		awayShort?: string;
+		state?: "scheduled" | "live" | "half" | "finished" | "stopped";
 		score: string;
 		clock: string;
 		phase: string;
@@ -42,6 +46,7 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"progress",
 				"accent",
 				"icon",
+				"useActivityIconInTabs",
 				"sideLabel",
 			] as const
 		).every((key) => Object.is(previous[key], value[key])) &&

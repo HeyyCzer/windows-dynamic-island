@@ -6,7 +6,10 @@ import {
 	courseIdentity,
 	entriesOn,
 	imageFor,
+	isSupportedPortraitDimensions,
+	isSupportedPortraitFile,
 	type Kind,
+	portraitCrop,
 	readSchedule,
 	readTeacherDirectory,
 	remaining,
@@ -144,6 +147,23 @@ describe("class reminders and portraits", () => {
 		expect(imageFor(course, settings)).toBe(teacher);
 		expect(imageFor(course, { ...settings, teacherAvatars: {} })).toBe(logo);
 		expect(imageFor(course, {})).toBeUndefined();
+	});
+	test("validates portrait file formats and decoded dimensions", () => {
+		for (const name of ["teacher.png", "teacher.jpg", "teacher.jpeg", "teacher.webp"])
+			expect(isSupportedPortraitFile({ name, size: 1024 })).toBe(true);
+		expect(isSupportedPortraitFile({ name: "teacher.gif", size: 1024 })).toBe(false);
+		expect(isSupportedPortraitFile({ name: "teacher.png", size: 12_000_001 })).toBe(false);
+		expect(isSupportedPortraitDimensions(6000, 4000)).toBe(true);
+		expect(isSupportedPortraitDimensions(12000, 5000)).toBe(false);
+		expect(isSupportedPortraitDimensions(0, 640)).toBe(false);
+	});
+	test("keeps portrait crops within square, landscape, and portrait image bounds", () => {
+		expect(portraitCrop(1000, 1000, 1, 0, 0)).toEqual({ size: 1000, left: 0, top: 0 });
+		expect(portraitCrop(1600, 900, 1, 0, 0)).toEqual({ size: 900, left: 350, top: 0 });
+		expect(portraitCrop(800, 1200, 1, 0, 0)).toEqual({ size: 800, left: 0, top: 200 });
+		const crop = portraitCrop(1600, 900, 1.5, 1, -1);
+		expect(crop.left + crop.size).toBe(1600);
+		expect(crop.top).toBe(0);
 	});
 });
 

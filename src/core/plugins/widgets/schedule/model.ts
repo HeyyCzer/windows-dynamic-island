@@ -33,10 +33,24 @@ export interface ScheduleData {
 	overrides: Record<string, ScheduleEntry[]>;
 }
 
+export function portraitCrop(width: number, height: number, zoom: number, x: number, y: number) {
+	const size = Math.min(width, height) / zoom;
+	return { size, left: ((width - size) * (x + 1)) / 2, top: ((height - size) * (y + 1)) / 2 };
+}
+
+export function isSupportedPortraitFile(file: { name: string; size: number }) {
+	return /\.(png|jpe?g|webp)$/i.test(file.name) && file.size <= 12_000_000;
+}
+
+export function isSupportedPortraitDimensions(width: number, height: number) {
+	return width > 0 && height > 0 && width <= 12_000 && height <= 12_000 && width * height <= 48_000_000;
+}
+
 export const SCHEDULE_ID = "com.island.schedule-assistant";
 export const SCHEDULE_KEY = "schedule";
 export const MULTITASK_KEY = "multiTaskDisplay";
 export const SHOW_AVATAR_KEY = "showTeacherAvatar";
+export const USE_TEACHER_AVATAR_AS_ICON_KEY = "useTeacherAvatarAsScheduleIcon";
 export const AVATARS_KEY = "teacherAvatars";
 export const LOGOS_KEY = "courseLogos";
 export const TEACHERS_KEY = "courseTeachers";
@@ -135,6 +149,14 @@ export function imageFor(entry: ScheduleEntry, settings: Record<string, unknown>
 		return typeof source === "string" && /^data:image\/webp;base64,[a-z\d+/=]+$/i.test(source) ? source : undefined;
 	};
 	return lookup(AVATARS_KEY, identityKey(entry.teacher ?? "")) ?? lookup(LOGOS_KEY, courseKey(entry.name));
+}
+
+export function scheduleIconImage(
+	entry: ScheduleEntry | undefined,
+	settings: Record<string, unknown>,
+	enabled: boolean,
+) {
+	return enabled && entry ? imageFor(entry, settings) : undefined;
 }
 
 export function avatarEntry(status: ReturnType<typeof scheduleStatus>) {

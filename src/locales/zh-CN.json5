@@ -30,6 +30,8 @@
     },
     portraits: {
       show: "显示教师头像",
+      useAsScheduleIcon: "使用教师头像作为课表图标",
+      useAsScheduleIconDesc: "课表相关图标优先显示当前教师头像；没有头像时回退为课程标志或课程图标。",
       teachers: "教师头像",
       addTeacher: "教师姓名",
       add: "添加教师",
@@ -38,6 +40,7 @@
       deleteTeacher: "删除教师",
       courses: "课程标志",
       empty: "请先添加或导入课表。",
+      crop: "调整图片",
       choose: "选择或拖入图片",
       preview: "圆形图片预览",
       reset: "恢复默认",

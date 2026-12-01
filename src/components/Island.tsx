@@ -134,7 +134,12 @@ export function Island() {
 			: [];
 	const sideTasks =
 		mode === "compact"
-			? layout.side.map((item) => ({ item, label: item.view.compact?.sideLabel?.trim() || t(item.module.title) }))
+			? layout.side.map((item) => ({
+					item,
+					label: item.view.compact?.sideLabel?.trim() || t(item.module.title),
+					width: item.view.compact?.secondaryWidth,
+					shape: item.view.compact?.secondaryShape,
+				}))
 			: [];
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const basePanelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
@@ -161,6 +166,7 @@ export function Island() {
 		toolbarStatus,
 		secondaryTask,
 		expandedTaskEntries,
+		taskBubbleSize.widthScale,
 	);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
@@ -194,7 +200,10 @@ export function Island() {
 		heightPercent: size.height,
 		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
 		attachedNotch,
-		extraWidth: secondaryTask && !macCompact ? SECONDARY_TASK_WIDTH * taskBubbleSize.widthScale : 0,
+		extraWidth:
+			secondaryTask && !macCompact
+				? (secondaryTask.view.compact?.secondaryWidth ?? SECONDARY_TASK_WIDTH) * taskBubbleSize.widthScale
+				: 0,
 	};
 	const main = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: viewportWidth });
 	const layoutOptions = {

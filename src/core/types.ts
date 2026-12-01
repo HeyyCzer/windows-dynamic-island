@@ -23,6 +23,12 @@ export interface ModuleView {
 		right: ReactNode;
 		/** Optional icon when the activity is shown without its compact text. */
 		icon?: ReactNode;
+		/** Optional compact scoreboard/content when this module is a secondary task. */
+		secondary?: ReactNode;
+		/** Width of the custom secondary content before global scaling. */
+		secondaryWidth?: number;
+		/** Allows a custom secondary capsule in icon-only task layouts. */
+		secondaryShape?: "pill";
 		/** Optional label used by the task's separated capsule. */
 		sideLabel?: string;
 		/** Pill width in px (default 300). */

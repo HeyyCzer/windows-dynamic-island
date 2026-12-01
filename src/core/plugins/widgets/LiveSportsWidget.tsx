@@ -278,6 +278,9 @@ export function SportsBackground({ settings }: { settings: Record<string, unknow
 				? {
 						home: current.home || current.name,
 						away: current.away || "",
+						homeShort: current.homeShort,
+						awayShort: current.awayShort,
+						state: stage(current),
 						score: current.score,
 						clock:
 							stage(current) === "scheduled" && current.time !== null

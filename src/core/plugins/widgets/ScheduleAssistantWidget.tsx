@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Marquee } from "../../../components/Marquee";
 import { LinkButton } from "../../../components/ui/button";
 import { command } from "../../bridge";
 import { type Translate, useT } from "../../i18n";
@@ -39,8 +40,10 @@ import {
 	type ScheduleEntry,
 	SHOW_AVATAR_KEY,
 	scheduleDisplayMode,
+	scheduleIconImage,
 	scheduleStatus,
 	TEACHERS_KEY,
+	USE_TEACHER_AVATAR_AS_ICON_KEY,
 } from "./schedule/model";
 
 export { ScheduleAssistantConfigure } from "./schedule/Configure";
@@ -167,11 +170,13 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 		return () => activeCourseNotice.set(undefined);
 	}, [notice]);
 	const item = status.state === "between" ? (status.next?.entry ?? status.current?.entry) : status.current?.entry;
+	const useTeacherIcon = settings[USE_TEACHER_AVATAR_AS_ICON_KEY] === true;
+	const scheduleIcon = scheduleIconImage(avatarEntry(status), settings, useTeacherIcon);
 	const title = item ? nameFor(item, t) : t("scheduleAssistant.kind.break");
 	const left = status.state === "between" && status.next ? t("scheduleAssistant.nextCompact", { name: title }) : title;
 	const accent = item?.color || DEFAULT_COLORS[item?.kind ?? "break"];
 	const right = active && status.deadline ? remaining(status.deadline, now) : "";
-	const icon = iconFor(item)[0];
+	const icon = scheduleIcon ?? iconFor(item)[0];
 	const displayMode = scheduleDisplayMode(multiTask, active, Boolean(notice));
 	useEffect(() => {
 		setPluginActivity(
@@ -186,12 +191,13 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 							right,
 							accent,
 							icon,
+							useActivityIconInTabs: useTeacherIcon,
 							swipeActivityKey: item ? `${item.id}:${status.state}` : undefined,
 							sideLabel: right ? `${title} · ${right}` : title,
 						}
 					: null,
 		);
-	}, [active, accent, displayMode, icon, item, left, notice, right, status.state, title]);
+	}, [active, accent, displayMode, icon, item, left, notice, right, status.state, title, useTeacherIcon]);
 	useEffect(() => () => setPluginActivity(SCHEDULE_ID, null), []);
 	return null;
 }
@@ -203,11 +209,21 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 	const notice = activeCourseNotice.use();
 	const reminder = mode === "peek" ? notice : undefined;
 	const portrait = settings[SHOW_AVATAR_KEY] === true ? avatarEntry(status) : undefined;
+	const useTeacherIcon = settings[USE_TEACHER_AVATAR_AS_ICON_KEY] === true;
 	const current = status.current?.entry;
 	const next = status.next?.entry;
+	const iconEntry = avatarEntry(status);
+	const scheduleIcon = scheduleIconImage(iconEntry, settings, useTeacherIcon);
 	const title = current ? nameFor(current, t) : t(`scheduleAssistant.state.${status.state}`);
 	const accent = current?.color || DEFAULT_COLORS[current?.kind ?? "break"];
-	const PhaseIcon = current ? iconFor(current)[1] : status.state === "between" ? CoffeeIcon : GraduationCapIcon;
+	const PhaseIcon =
+		useTeacherIcon && iconEntry
+			? iconFor(iconEntry)[1]
+			: current
+				? iconFor(current)[1]
+				: status.state === "between"
+					? CoffeeIcon
+					: GraduationCapIcon;
 	const showingProgress = status.state === "between" || status.state === "running";
 	return (
 		<section className="flex min-h-full min-w-0 flex-col gap-3 text-text" data-no-drag>
@@ -242,20 +258,45 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 								<div className="flex items-center justify-between gap-3">
 									<div className="min-w-0">
 										<div className="flex items-start gap-2">
-											<PhaseIcon size={17} className="mt-0.5 shrink-0" style={{ color: accent }} />
-											<div className="min-w-0 break-words text-base font-semibold leading-snug">{title}</div>
+											<AnimatePresence initial={false} mode="wait">
+												<motion.span
+													key={scheduleIcon ?? `${iconEntry?.id ?? status.state}:${PhaseIcon.displayName ?? "course"}`}
+													className="mt-0.5 grid size-5 shrink-0 place-items-center"
+													initial={{ opacity: 0, scale: 0.88 }}
+													animate={{ opacity: 1, scale: 1 }}
+													exit={{ opacity: 0, scale: 0.88 }}
+													transition={{ duration: 0.16 }}
+												>
+													{scheduleIcon ? (
+														<img
+															src={scheduleIcon}
+															alt=""
+															draggable={false}
+															className="size-full rounded-full object-cover"
+														/>
+													) : (
+														<PhaseIcon size={17} style={{ color: accent }} />
+													)}
+												</motion.span>
+											</AnimatePresence>
+											<Marquee text={title} className="min-w-0 flex-1 text-base font-semibold leading-snug" />
 										</div>
 										{current && (
-											<p className="mt-1 break-words text-[11px] text-text-dim">
-												{current.start} – {current.end}
-												{current.room && ` · ${current.room}`}
-												{current.teacher && ` · ${current.teacher}`}
-											</p>
+											<div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 text-[11px] text-text-dim">
+												<span className="shrink-0 tabular-nums">
+													{current.start} – {current.end}
+												</span>
+												{current.room && <span className="max-w-24 shrink-0 truncate">· {current.room}</span>}
+												{current.teacher && (
+													<Marquee text={current.teacher} className="min-w-0 flex-1 text-[11px] text-text-dim" />
+												)}
+											</div>
 										)}
 										{!current && status.state === "between" && next && (
-											<p className="mt-1 break-words text-[11px] text-text-dim">
-												{t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })}
-											</p>
+											<Marquee
+												text={t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })}
+												className="mt-1 min-w-0 text-[11px] text-text-dim"
+											/>
 										)}
 									</div>
 									{status.deadline !== undefined && (
@@ -294,22 +335,30 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 								<ul className="space-y-1 text-xs">
 									{status.following.map(({ entry }) => {
 										const Icon = iconFor(entry)[1];
+										const image = scheduleIconImage(entry, settings, useTeacherIcon);
 										return (
 											<li
 												key={entry.id}
 												className="flex min-w-0 items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5"
 											>
-												<Icon
-													size={13}
-													className="shrink-0"
-													style={{ color: entry.color || DEFAULT_COLORS[entry.kind] }}
-												/>
+												{image ? (
+													<img
+														src={image}
+														alt=""
+														draggable={false}
+														className="size-3.5 shrink-0 rounded-full object-cover"
+													/>
+												) : (
+													<Icon
+														size={13}
+														className="shrink-0"
+														style={{ color: entry.color || DEFAULT_COLORS[entry.kind] }}
+													/>
+												)}
 												<span className="shrink-0 tabular-nums text-text-dim">
 													{entry.start} – {entry.end}
 												</span>
-												<span className="min-w-0 flex-1 truncate" title={nameFor(entry, t)}>
-													{nameFor(entry, t)}
-												</span>
+												<Marquee text={nameFor(entry, t)} className="min-w-0 flex-1 text-xs" />
 												{entry.room && (
 													<span className="max-w-24 truncate text-text-faint" title={entry.room}>
 														{entry.room}
@@ -333,12 +382,10 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 								transition={{ duration: 0.18 }}
 							>
 								<CoursePortrait entry={portrait} source={imageFor(portrait, settings)} />
-								<span
-									className="max-w-full truncate text-xs text-text-dim"
-									title={portrait.teacher || nameFor(portrait, t)}
-								>
-									{portrait.teacher || nameFor(portrait, t)}
-								</span>
+								<Marquee
+									text={portrait.teacher || nameFor(portrait, t)}
+									className="max-w-full min-w-0 text-xs text-text-dim"
+								/>
 							</motion.div>
 						)}
 					</AnimatePresence>
@@ -386,7 +433,13 @@ function CourseReminder({
 }) {
 	const { starting, ending, next } = notice;
 	const featured = starting ?? next ?? ending;
-	const source = settings[SHOW_AVATAR_KEY] === true && featured ? imageFor(featured, settings) : undefined;
+	const showPortrait = settings[SHOW_AVATAR_KEY] === true;
+	const useTeacherIcon = settings[USE_TEACHER_AVATAR_AS_ICON_KEY] === true;
+	const source = featured
+		? showPortrait
+			? imageFor(featured, settings)
+			: scheduleIconImage(featured, settings, useTeacherIcon)
+		: undefined;
 	const title =
 		starting && ending
 			? "scheduleAssistant.reminder.change"
@@ -402,7 +455,7 @@ function CourseReminder({
 	}
 	return (
 		<div role="status" className="flex items-center gap-3 rounded-2xl bg-indigo-400/12 px-3 py-2.5">
-			{featured && settings[SHOW_AVATAR_KEY] === true && (
+			{featured && (showPortrait || useTeacherIcon) && (
 				<CoursePortrait entry={featured} source={source} size="size-12" />
 			)}
 			<div className="min-w-0 flex-1">
@@ -412,20 +465,19 @@ function CourseReminder({
 				)}
 				{starting ? (
 					<>
-						<p className="truncate text-sm font-semibold">{nameFor(starting, t)}</p>
-						<p className="text-xs text-text-dim">
-							{starting.start} – {starting.end}
-							{starting.teacher && ` · ${starting.teacher}`}
-						</p>
+						<Marquee text={nameFor(starting, t)} className="text-sm font-semibold" />
+						<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-text-dim">
+							<span className="shrink-0 tabular-nums">
+								{starting.start} – {starting.end}
+							</span>
+							{starting.teacher && <Marquee text={starting.teacher} className="min-w-0 flex-1 text-xs text-text-dim" />}
+						</div>
 					</>
 				) : (
-					<p className="text-sm">
-						{ending && nameFor(ending, t)}
-						{next
-							? ` · ${t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })} · ${next.start} · ${nextCountdown}`
-							: ` · ${t("scheduleAssistant.reminder.finished")}`}
-						{next?.teacher && ` · ${next.teacher}`}
-					</p>
+					<Marquee
+						text={`${ending ? nameFor(ending, t) : ""}${next ? ` · ${t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })} · ${next.start} · ${nextCountdown}` : ` · ${t("scheduleAssistant.reminder.finished")}`}${next?.teacher ? ` · ${next.teacher}` : ""}`}
+						className="text-sm"
+					/>
 				)}
 			</div>
 		</div>

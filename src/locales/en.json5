@@ -34,6 +34,8 @@
     },
     portraits: {
       show: "Show Teacher Avatar",
+      useAsScheduleIcon: "Use Teacher Avatar as Schedule Icon",
+      useAsScheduleIconDesc: "Use the current teacher’s avatar for Schedule Assistant icons. Falls back to the course logo or course icon.",
       teachers: "Teacher Avatars",
       addTeacher: "Teacher name",
       add: "Add teacher",
@@ -42,6 +44,7 @@
       deleteTeacher: "Delete teacher",
       courses: "Course Logos",
       empty: "Add or import timetable entries first.",
+      crop: "Adjust image",
       choose: "Choose or drop an image",
       preview: "Circular image preview",
       reset: "Restore default",

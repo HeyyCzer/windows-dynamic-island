@@ -9,6 +9,8 @@ export type Match = {
 	league: string;
 	home: string;
 	away: string;
+	homeShort: string;
+	awayShort: string;
 	time: number | null;
 	date: string;
 	status: string;
@@ -34,7 +36,71 @@ export const presets: Follow[] = [
 ];
 const text = (row: Raw, key: string) =>
 	typeof row[key] === "string" ? row[key].trim() : typeof row[key] === "number" ? String(row[key]) : "";
+const firstText = (row: Raw, ...keys: string[]) => keys.map((key) => text(row, key)).find(Boolean) ?? "";
 const isId = (value: string) => /^\d{1,12}$/.test(value);
+
+const ignoredTeamWords = new Set(["afc", "ac", "cf", "fc", "fk", "sc", "club", "football", "basketball", "team"]);
+
+/** Build a compact, readable label when an event has no official short-name field. */
+export function compactTeamName(name: string) {
+	const words =
+		name
+			.normalize("NFKD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.match(/[\p{L}\p{N}]+/gu)
+			?.filter((word) => !ignoredTeamWords.has(word.toLowerCase())) ?? [];
+	if (!words.length) return name.trim().slice(0, 3).toUpperCase();
+	if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+	if (words.length === 2) return words[0].slice(0, 3).toUpperCase();
+	return words
+		.slice(0, 3)
+		.map((word) => word[0])
+		.join("")
+		.toUpperCase();
+}
+
+function sourceShortName(row: Raw, side: "Home" | "Away") {
+	const lower = side.toLowerCase();
+	const abbreviation = firstText(
+		row,
+		`str${side}TeamAbbreviation`,
+		`str${side}TeamAbbr`,
+		`${lower}TeamAbbreviation`,
+		`${lower}Abbreviation`,
+		`${lower}Abbr`,
+	);
+	if (abbreviation) {
+		const compact = abbreviation.replace(/[^\p{L}\p{N}]/gu, "");
+		if (compact.length >= 2 && compact.length <= 4) return compact.toUpperCase();
+	}
+	const shortName = firstText(
+		row,
+		`str${side}TeamShortName`,
+		`str${side}TeamShort`,
+		`${lower}TeamShortName`,
+		`${lower}ShortName`,
+	);
+	if (!shortName) return "";
+	return shortName.length <= 10 ? shortName : compactTeamName(shortName);
+}
+
+export function compactTeamPair(home: string, away: string, homeShort = "", awayShort = "") {
+	let homeName = homeShort || compactTeamName(home);
+	let awayName = awayShort || compactTeamName(away);
+	if (homeName.toLocaleLowerCase() === awayName.toLocaleLowerCase() && home !== away) {
+		const homeWords = home.match(/[\p{L}\p{N}]+/gu) ?? [];
+		const awayWords = away.match(/[\p{L}\p{N}]+/gu) ?? [];
+		const differingIndex = homeWords.findIndex((word, index) => word.toLowerCase() !== awayWords[index]?.toLowerCase());
+		if (differingIndex >= 0) {
+			homeName = homeWords[differingIndex].slice(0, 3).toUpperCase();
+			awayName = (awayWords[differingIndex] ?? away).slice(0, 3).toUpperCase();
+		} else {
+			homeName = `${homeName} 1`;
+			awayName = `${awayName} 2`;
+		}
+	}
+	return { home: homeName, away: awayName };
+}
 export function rows(value: unknown): Raw[] {
 	if (value === null) return [];
 	if (!Array.isArray(value)) throw Error("Unexpected sports data response");
@@ -52,12 +118,16 @@ export function parseMatch(row: Raw): Match | null {
 	const parsed = timestamp ? Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(timestamp) ? timestamp : `${timestamp}Z`) : NaN;
 	const home = text(row, "intHomeScore");
 	const away = text(row, "intAwayScore");
+	const homeName = text(row, "strHomeTeam");
+	const awayName = text(row, "strAwayTeam");
 	return {
 		id,
 		name,
 		league: text(row, "strLeague"),
-		home: text(row, "strHomeTeam"),
-		away: text(row, "strAwayTeam"),
+		home: homeName,
+		away: awayName,
+		homeShort: sourceShortName(row, "Home") || compactTeamName(homeName),
+		awayShort: sourceShortName(row, "Away") || compactTeamName(awayName),
 		time: Number.isFinite(parsed) ? parsed : null,
 		date,
 		status: text(row, "strStatus"),

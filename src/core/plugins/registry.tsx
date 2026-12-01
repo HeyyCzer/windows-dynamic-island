@@ -23,9 +23,11 @@ import {
 	TrendingUpIcon,
 	UtensilsIcon,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import navopathLogo from "../../assets/navopath.png";
 import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
+import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
 import { getSetting } from "../settings";
@@ -34,6 +36,7 @@ import { pluginActivities } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
+import { compactTeamPair } from "./widgets/sportsData";
 
 const STORAGE_KEY = "island_installed_plugins";
 const translate = () => translator(resolveLocale(getSetting(languageSetting)));
@@ -50,6 +53,22 @@ export function pluginText(t: Translate, key: MessageKey | undefined, fallback: 
 }
 
 export function renderPluginIcon(iconName: string, size = 14, color?: string): ReactNode {
+	if (/^data:image\/webp;base64,[a-z\d+/=]+$/i.test(iconName))
+		return (
+			<AnimatePresence initial={false} mode="wait">
+				<motion.img
+					key={iconName}
+					src={iconName}
+					alt=""
+					draggable={false}
+					initial={{ opacity: 0, scale: 0.88 }}
+					animate={{ opacity: 1, scale: 1 }}
+					exit={{ opacity: 0, scale: 0.88 }}
+					transition={{ duration: 0.16 }}
+					style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover" }}
+				/>
+			</AnimatePresence>
+		);
 	const props = { size, ...(color ? { color } : {}) };
 	const icons = {
 		Activity: ActivityIcon,
@@ -103,6 +122,25 @@ function SportBadge({ name, image }: { name: string; image: string }) {
 				/>
 			) : (
 				name.trim().slice(0, 1).toUpperCase()
+			)}
+		</span>
+	);
+}
+
+function SportSecondaryMark({ name, shortName, image }: { name: string; shortName: string; image: string }) {
+	const [failed, setFailed] = useState(false);
+	return (
+		<span className="grid size-4 shrink-0 place-items-center overflow-hidden text-[7px] font-bold leading-none text-white/80">
+			{image && !failed ? (
+				<img
+					src={image}
+					alt=""
+					loading="lazy"
+					className="max-h-full max-w-full object-contain"
+					onError={() => setFailed(true)}
+				/>
+			) : (
+				<span>{shortName || compactTeamPair(name, "").home}</span>
 			)}
 		</span>
 	);
@@ -417,8 +455,12 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const activity = pluginActivities.get()[manifest.id];
 	const title = pluginText(t, manifest.titleKey, manifest.name);
 	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 14, activity.accent) : undefined;
+	const dynamicScheduleIcon =
+		manifest.id === "com.island.schedule-assistant" && activity?.useActivityIconInTabs ? activityIcon : undefined;
+	const staticIcon = renderPluginIcon(manifest.icon, 14, manifest.accentColor);
 	const sports = manifest.id === "com.island.live-sports" ? activity?.sports : undefined;
-	const shortTeam = (name: string) => (name.length > 12 ? `${name.slice(0, 10).trimEnd()}…` : name);
+	const shortTeams = sports ? compactTeamPair(sports.home, sports.away, sports.homeShort, sports.awayShort) : undefined;
+	const secondaryScore = sports ? (sports.state === "scheduled" ? "VS" : sports.score || "—") : "";
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
 		defaultTab: manifest.id !== "com.island.pomodoro",
@@ -426,29 +468,56 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		activityKey: activity?.activityKey,
 		peekDuration: activity?.peekDuration,
 		swipeActivityKey: activity?.swipeActivityKey,
-		icon: renderPluginIcon(manifest.icon, 14, manifest.accentColor),
+		icon: dynamicScheduleIcon ?? staticIcon,
 		accent: activity?.accent || manifest.accentColor || "#a9a49b",
 		compact: {
 			icon: activityIcon,
 			sideLabel: activity?.sideLabel,
+			secondary: sports ? (
+				<span className="flex min-w-0 items-center justify-center gap-1.5 leading-none">
+					<SportSecondaryMark
+						key={`${sports.home}:${sports.homeBadge}`}
+						name={sports.home}
+						shortName={shortTeams?.home ?? ""}
+						image={sports.homeBadge}
+					/>
+					<span className="shrink-0 font-mono text-[9px] font-semibold tabular-nums text-white/90">
+						{secondaryScore}
+					</span>
+					<SportSecondaryMark
+						key={`${sports.away}:${sports.awayBadge}`}
+						name={sports.away}
+						shortName={shortTeams?.away ?? ""}
+						image={sports.awayBadge}
+					/>
+				</span>
+			) : undefined,
+			secondaryWidth: sports ? 84 : undefined,
+			secondaryShape: sports ? ("pill" as const) : undefined,
 			left: sports ? (
 				<div className="flex min-w-0 w-full items-center justify-between gap-1.5 text-[11px]">
 					<span className="flex min-w-0 flex-1 items-center gap-1">
 						<SportBadge name={sports.home} image={sports.homeBadge} />
-						<span className="truncate">{shortTeam(sports.home)}</span>
+						<span className="whitespace-nowrap text-[10px] font-semibold tracking-wide">{shortTeams?.home}</span>
 					</span>
 					<span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-white">
 						{sports.score || sports.clock}
 					</span>
 					<span className="flex min-w-0 flex-1 items-center justify-end gap-1">
-						<span className="truncate text-right">{shortTeam(sports.away)}</span>
+						<span className="whitespace-nowrap text-right text-[10px] font-semibold tracking-wide">
+							{shortTeams?.away}
+						</span>
 						<SportBadge name={sports.away} image={sports.awayBadge} />
 					</span>
 				</div>
 			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
 					{activityIcon ?? renderPluginIcon(manifest.icon, 14)}
-					<span className="max-w-44 truncate">{activity?.left || title}</span>
+					{manifest.id === "com.island.schedule-assistant" ? (
+						<Marquee text={activity?.left || title} className="min-w-0 max-w-44 flex-1 text-xs" />
+					) : (
+						<span className="max-w-44 truncate">{activity?.left || title}</span>
+					)}
 				</span>
 			),
 			right: sports ? (
@@ -458,7 +527,9 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 					{activity?.right || t(!plugin.packageSha256 ? "pluginQuality.downloadRequired" : "pluginQuality.pluginReady")}
 				</span>
 			),
-			width: sports ? Math.max(270, Math.min(360, 162 + sports.home.length * 3 + sports.away.length * 3)) : 280,
+			width: sports
+				? Math.max(270, Math.min(310, 258 + (shortTeams?.home.length ?? 0) + (shortTeams?.away.length ?? 0)))
+				: 280,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: manifest.expandedSize || { width: 580, height: 210 },
@@ -466,7 +537,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const module: IslandModule = {
 		id: manifest.id,
 		title: (manifest.titleKey || manifest.name) as MessageKey,
-		settingsIcon: renderPluginIcon(manifest.icon, 14),
+		settingsIcon: dynamicScheduleIcon ?? renderPluginIcon(manifest.icon, 14),
 		enabledByDefault: true,
 		useView: () => view,
 	};

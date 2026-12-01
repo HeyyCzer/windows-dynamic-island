@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
 import type { ModuleEntry } from "../../core/types";
+import { Marquee } from "../Marquee";
 
 import { cornerRadius, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
@@ -105,6 +106,7 @@ export function SideBubbles({
 								? t("settings.mainTaskCount.overflow", { count: row.overflow })
 								: rect.label;
 					const hasLabel = labeled && role === "task";
+					const secondaryContent = role === "task" ? item?.view.compact?.secondary : undefined;
 					const notch = shape === "notch";
 					const scale = Math.min(row.size.scale, height / 38);
 					const iconSize = Math.min(width * 0.52, 20 * scale);
@@ -168,20 +170,39 @@ export function SideBubbles({
 								</span>
 							) : (
 								<span
-									className={hasLabel ? "flex w-full min-w-0 items-center overflow-hidden" : "grid place-items-center"}
-									style={{ paddingInline: hasLabel ? 10 * row.size.widthScale : 0, gap: 7 * row.size.widthScale }}
+									className={
+										hasLabel || secondaryContent
+											? "flex w-full min-w-0 items-center justify-center overflow-hidden"
+											: "grid place-items-center"
+									}
+									style={{
+										paddingInline: hasLabel && !secondaryContent ? 10 * row.size.widthScale : 0,
+										gap: 7 * row.size.widthScale,
+									}}
 								>
-									<span
-										className="grid shrink-0 place-items-center overflow-hidden [&_img]:size-full [&_svg]:size-full"
-										style={{ width: iconSize, height: iconSize }}
-									>
-										{item?.view.compact?.icon ?? item?.view.icon}
-									</span>
-									{hasLabel && (
-										<span className="min-w-0 truncate text-left leading-none" style={{ fontSize: 11 * scale }}>
-											{label}
+									{secondaryContent ? (
+										<span className="pointer-events-none flex min-w-0 items-center justify-center">
+											{secondaryContent}
+										</span>
+									) : (
+										<span
+											className="grid shrink-0 place-items-center overflow-hidden [&_img]:size-full [&_svg]:size-full"
+											style={{ width: iconSize, height: iconSize }}
+										>
+											{item?.view.compact?.icon ?? item?.view.icon}
 										</span>
 									)}
+									{hasLabel &&
+										!secondaryContent &&
+										(item?.module.id === "com.island.schedule-assistant" ? (
+											<span className="min-w-0 flex-1" style={{ fontSize: 11 * scale }}>
+												<Marquee text={label ?? ""} className="min-w-0 text-left leading-none" />
+											</span>
+										) : (
+											<span className="min-w-0 truncate text-left leading-none" style={{ fontSize: 11 * scale }}>
+												{label}
+											</span>
+										))}
 								</span>
 							)}
 						</motion.button>
