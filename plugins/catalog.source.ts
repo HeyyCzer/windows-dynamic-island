@@ -186,7 +186,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "计时器",
 		titleKey: "marketplace.plugins.timer.name",
 		descKey: "marketplace.plugins.timer.desc",
-		version: "1.1.1",
+		version: "1.1.2",
 		description: "在灵动岛中设置倒计时或结束时刻；运行中显示为多任务时钟，到时通过提示音与系统通知提醒。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916" },
 		category: "productivity",
@@ -200,7 +200,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "volume", label: "提示音音量（0–100）", labelKey: "pluginQuality.copy.alertVolume0100", type: "number", default: 65 },
 			{ key: "soundTone", label: "提示音样式", labelKey: "pluginQuality.copy.alertTone", type: "select", default: "classic", options: [{ label: "经典", labelKey: "pluginQuality.copy.classic", value: "classic" }, { label: "柔和", labelKey: "pluginQuality.copy.soft", value: "soft" }, { label: "清脆", labelKey: "pluginQuality.copy.bright", value: "bright" }] },
 		],
-		expandedSize: { width: 540, height: 190 },
+		expandedSize: { width: 540, height: 230 },
 	},
 	{
 		id: "com.island.pomodoro",

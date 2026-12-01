@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { languageSetting, resolveLocale, translator, useT } from "../../i18n";
+import { useIsland } from "../../island";
 import { getSetting } from "../../settings";
 
 import { timerClockTarget } from "./timerClock";
@@ -180,7 +181,7 @@ function patchTimer(id: string, change: Partial<TimerEntry>) {
 }
 function startTimer(timer: TimerEntry) {
 	if (timer.running) return;
-	if (typeof Notification !== "undefined" && Notification.permission === "default")
+	if (timer.mode !== "stopwatch" && typeof Notification !== "undefined" && Notification.permission === "default")
 		void Notification.requestPermission();
 	if (typeof AudioContext !== "undefined") {
 		try {
@@ -386,7 +387,9 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 						accent: timer.completed ? "#FBBF24" : "#A78BFA",
 						activityKey: timer.completed
 							? `timer-finished:${timer.id}:${timer.lastCompletedAt ?? "done"}`
-							: `timer:${timer.id}`,
+							: timer.mode === "stopwatch"
+								? undefined
+								: `timer:${timer.id}`,
 					}
 				: null,
 		);
@@ -398,6 +401,7 @@ const inputClass = "w-12 rounded-lg border border-white/10 bg-white/8 px-1.5 py-
 export function TimerWidget({ settings = {} }: { settings?: Record<string, unknown> }) {
 	const t = useT(),
 		snapshot = useTimerState();
+	const { collapse } = useIsland();
 	const defaultDuration = defaultTimerSeconds(settings);
 	const current = snapshot.timers.find((timer) => timer.id === snapshot.selectedId) ?? snapshot.timers[0];
 	const savedDuration =
@@ -418,7 +422,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 		publish();
 	}
 	return (
-		<div className="flex h-full min-h-0 flex-col justify-between gap-2 px-4 py-3 text-text">
+		<div className="flex min-h-full flex-col justify-between gap-2 px-4 py-3 text-text" data-no-drag>
 			<div className="flex min-w-0 items-center justify-between gap-2">
 				<div className="flex min-w-0 items-center gap-2 overflow-x-auto">
 					{snapshot.timers.map((timer, index) => (
@@ -444,7 +448,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 					+ {t("marketplace.widgets.timer.add")}
 				</button>
 			</div>
-			<div className="flex min-h-0 flex-wrap items-center justify-between gap-3 overflow-y-auto">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-col gap-2">
 					<div className="flex flex-wrap items-center gap-1.5">
 						<input
@@ -581,6 +585,11 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 							type="button"
 							onClick={() => {
 								if (running) return pauseTimer(current);
+								if (current.mode === "stopwatch") {
+									startTimer(current);
+									collapse();
+									return;
+								}
 								if (current.mode === "clock" && (!current.hasStarted || current.completed)) {
 									if (!timerClockTarget(clockTime, Date.now())) return;
 									startTimer({ ...current, clockTime });
