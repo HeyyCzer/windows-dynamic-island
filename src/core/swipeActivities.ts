@@ -29,3 +29,7 @@ export function applyActivitySwipe(
 export function swipeDirection(distance: number, threshold: number): SwipeDirection | undefined {
 	return Math.abs(distance) >= threshold ? (distance < 0 ? -1 : 1) : undefined;
 }
+
+export function isCommittedSwipe(distance: number, threshold: number, allowCommit: boolean) {
+	return allowCommit && swipeDirection(distance, threshold) !== undefined;
+}

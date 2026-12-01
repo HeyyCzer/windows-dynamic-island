@@ -62,7 +62,7 @@ export function AboutPage({ values }: { values: Values }) {
 					{t("settings.about.version", { version: __APP_VERSION__ })}
 				</span>
 			</div>
-			<Card>
+			<Card collapsible={false}>
 				<Row label={t("settings.about.source")} desc={REPO_URL.replace("https://", "")}>
 					<Button onClick={openRepo}>
 						<GitHubIcon size={14} />

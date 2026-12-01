@@ -27,7 +27,7 @@ export function ModulesPage({ values }: { values: Record<string, unknown> }) {
 		<>
 			<Title>{t("modules.title")}</Title>
 			<Lead>{t("modules.desc")}</Lead>
-			<Card>
+			<Card heading={t("modules.title")}>
 				<Reorder.Group
 					as="ul"
 					axis="y"

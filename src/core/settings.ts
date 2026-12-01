@@ -348,8 +348,22 @@ export const ISLAND_HIDDEN_KEY = "island.hidden";
  *   a clock at rest and an optional gradient rim (Windows Island's look).
  */
 export type IslandStyle = "dynamic" | "windows";
+export type SettingsInterfaceStyle = "classic" | "modern";
+export type SettingsTheme = "dark" | "light";
 
 export const appearanceSettings = {
+	settingsInterface: {
+		key: "appearance.settingsInterface",
+		label: "appearance.settingsInterface.label",
+		description: "appearance.settingsInterface.desc",
+		default: "classic",
+	} as SettingDef<SettingsInterfaceStyle>,
+	settingsTheme: {
+		key: "appearance.settingsTheme",
+		label: "appearance.settingsTheme.label",
+		description: "appearance.settingsTheme.desc",
+		default: "dark",
+	} as SettingDef<SettingsTheme>,
 	style: {
 		key: "appearance.style",
 		label: "appearance.style.label",

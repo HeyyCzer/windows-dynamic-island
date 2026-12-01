@@ -347,7 +347,11 @@ export function MarketplacePage() {
 
 					{importError && <p className="text-xs text-red-300">{importError}</p>}
 					{installed.map((item) => (
-						<Card key={item.manifest.id} className="p-3.5 overflow-hidden transition-all hover:border-white/12">
+						<Card
+							key={item.manifest.id}
+							collapsible={false}
+							className="p-3.5 overflow-hidden transition-all hover:border-white/12"
+						>
 							<div className="flex items-center justify-between gap-3 min-w-0">
 								<div
 									className="group/item flex min-w-0 flex-1 items-center gap-3 cursor-pointer"
@@ -589,7 +593,10 @@ function PluginCard({
 	const title = pluginText(t, plugin.titleKey, plugin.name);
 	const desc = pluginText(t, plugin.descKey, plugin.description);
 	return (
-		<Card className="flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition-all hover:border-white/12">
+		<Card
+			collapsible={false}
+			className="flex min-w-0 flex-col justify-between overflow-hidden p-3.5 transition-all hover:border-white/12"
+		>
 			<div className="min-w-0">
 				<div className="flex min-w-0 items-start justify-between gap-2">
 					<div

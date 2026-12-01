@@ -18,10 +18,12 @@ import {
 	ordered,
 	parseLocalDate,
 	readSchedule,
+	readTeacherDirectory,
 	SCHEDULE_KEY,
 	type ScheduleData,
 	type ScheduleEntry,
 	SHOW_AVATAR_KEY,
+	TEACHER_DIRECTORY_KEY,
 	TEACHERS_KEY,
 	validateEntry,
 	WEEKDAYS,
@@ -56,8 +58,10 @@ export function ScheduleAssistantConfigure({
 	const [dateKey, setDateKey] = useState(() => localDateKey(new Date()));
 	const [draft, setDraft] = useState<ScheduleEntry | null>(null);
 	const [preview, setPreview] = useState<ScheduleImport | null>(null);
+	const [confirmLegacyTeachers, setConfirmLegacyTeachers] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [fileError, setFileError] = useState<"size" | "read" | null>(null);
+	const teacherListId = useId();
 	const date = parseLocalDate(dateKey);
 	const isOverride = scope === "override";
 	const overrideExists = isOverride && Boolean(date) && Object.hasOwn(data.overrides, dateKey);
@@ -65,6 +69,10 @@ export function ScheduleAssistantConfigure({
 	const today = useMemo(() => localDateKey(new Date()), []);
 	const issue = draft ? validateEntry(draft, entries) : undefined;
 	const dayFormat = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "long" }), [locale]);
+	const teacherOptions = useMemo(
+		() => readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data).sort((a, b) => a.localeCompare(b, locale)),
+		[data, locale, settings],
+	);
 
 	const save = (next: ScheduleData) => onChange(SCHEDULE_KEY, next);
 	const replaceDay = (next: ScheduleEntry[]) => {
@@ -83,6 +91,7 @@ export function ScheduleAssistantConfigure({
 		setLoading(true);
 		setFileError(null);
 		setPreview(null);
+		setConfirmLegacyTeachers(false);
 		try {
 			setPreview(await importScheduleFile(file));
 		} catch (error) {
@@ -172,6 +181,11 @@ export function ScheduleAssistantConfigure({
 							>
 								{entry.name || t(`scheduleAssistant.kind.${entry.kind}`)}
 							</span>
+							{entry.teacher && (
+								<span className="max-w-28 truncate text-[11px] text-text-dim" title={entry.teacher}>
+									{entry.teacher}
+								</span>
+							)}
 							{entry.room && (
 								<span className="max-w-24 truncate text-[11px] text-text-dim" title={entry.room}>
 									{entry.room}
@@ -200,15 +214,21 @@ export function ScheduleAssistantConfigure({
 					onSubmit={(event) => {
 						event.preventDefault();
 						if (issue || (isOverride && !date)) return;
-						if (!isOverride && draft.teacher !== undefined) {
-							onChange(TEACHERS_KEY, {
-								...(teachers as Record<string, string> | undefined),
-								[identityKey(draft.name)]: draft.teacher.trim(),
-							});
+						const selectedTeacher = draft.teacher?.trim();
+						if (selectedTeacher) {
+							const directory = readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data);
+							if (!directory.some((teacher) => identityKey(teacher) === identityKey(selectedTeacher))) {
+								onChange(TEACHER_DIRECTORY_KEY, [...directory, selectedTeacher]);
+							}
 						}
 						replaceDay([
 							...entries.filter((item) => item.id !== draft.id),
-							{ ...draft, name: draft.name.trim(), room: draft.room.trim(), teacher: draft.teacher?.trim() },
+							{
+								...draft,
+								name: draft.name.trim(),
+								room: draft.room.trim(),
+								teacher: draft.teacher?.trim() || undefined,
+							},
 						]);
 						setDraft(null);
 					}}
@@ -233,11 +253,17 @@ export function ScheduleAssistantConfigure({
 						<Field label={t("scheduleAssistant.teacher")}>
 							<Input
 								className="w-full"
+								list={teacherListId}
 								value={draft.teacher ?? ""}
 								maxLength={80}
 								onChange={(e) => changeDraft({ teacher: e.currentTarget.value })}
 							/>
 						</Field>
+						<datalist id={teacherListId}>
+							{teacherOptions.map((teacher) => (
+								<option key={teacher} value={teacher} />
+							))}
+						</datalist>
 						<Field label={t("scheduleAssistant.start")}>
 							<Input
 								className="w-full"
@@ -353,10 +379,7 @@ export function ScheduleAssistantConfigure({
 					<div className="flex flex-col gap-2 rounded-xl bg-white/5 p-3">
 						<p className="text-xs text-text-dim">{t("scheduleAssistant.importSummary", { count: preview.count })}</p>
 						{preview.errors.length > 0 && (
-							<ul
-								className="max-h-32 overflow-y-auto text-xs text-warn"
-								aria-label={t("scheduleAssistant.importErrors")}
-							>
+							<ul className="text-xs text-warn" aria-label={t("scheduleAssistant.importErrors")}>
 								{preview.errors.map(({ row, reason }) => (
 									<li key={row}>
 										{t("scheduleAssistant.importRow", { row, problem: t(`scheduleAssistant.error.${reason}`) })}
@@ -365,6 +388,26 @@ export function ScheduleAssistantConfigure({
 							</ul>
 						)}
 						<p className="text-xs text-text-dim">{t("scheduleAssistant.importReplaceHint")}</p>
+						{preview.legacyTeacherSuggestions.length > 0 && (
+							<div className="grid gap-1.5 rounded-lg bg-white/4 p-2.5">
+								<label className="flex cursor-pointer items-start gap-2 text-xs text-text-dim">
+									<input
+										className="mt-0.5 accent-accent"
+										type="checkbox"
+										checked={confirmLegacyTeachers}
+										onChange={(event) => setConfirmLegacyTeachers(event.currentTarget.checked)}
+									/>
+									<span>{t("scheduleAssistant.legacyTeacherConfirm")}</span>
+								</label>
+								<ul className="text-[11px] text-text-faint">
+									{preview.legacyTeacherSuggestions.map(({ entryId, courseName, teacherName }) => (
+										<li key={entryId}>
+											{courseName} → {teacherName}
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
 						<div className="flex flex-wrap gap-2">
 							<Button onClick={() => setPreview(null)}>{t("scheduleAssistant.cancel")}</Button>
 							<Button
@@ -374,8 +417,28 @@ export function ScheduleAssistantConfigure({
 									const week = { ...data.week };
 									for (const weekday of WEEKDAYS) {
 										const imported = preview.week[weekday];
-										if (imported) week[weekday] = ordered(imported);
+										if (imported) {
+											const suggestions = new Map(preview.legacyTeacherSuggestions.map((item) => [item.entryId, item]));
+											week[weekday] = ordered(
+												imported.map((item) => {
+													const suggestion = confirmLegacyTeachers ? suggestions.get(item.id) : undefined;
+													return suggestion
+														? { ...item, name: suggestion.courseName, teacher: suggestion.teacherName }
+														: item;
+												}),
+											);
+										}
 									}
+									const directory = readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data);
+									const known = new Set(directory.map(identityKey));
+									for (const entry of Object.values(week).flat()) {
+										const teacher = entry.teacher?.trim();
+										if (teacher && !known.has(identityKey(teacher))) {
+											directory.push(teacher);
+											known.add(identityKey(teacher));
+										}
+									}
+									onChange(TEACHER_DIRECTORY_KEY, directory);
 									save({ ...data, week });
 									setDraft(null);
 									setPreview(null);

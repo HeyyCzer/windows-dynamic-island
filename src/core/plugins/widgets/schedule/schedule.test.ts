@@ -8,10 +8,14 @@ import {
 	imageFor,
 	type Kind,
 	readSchedule,
+	readTeacherDirectory,
 	remaining,
 	type ScheduleData,
 	type ScheduleEntry,
+	scheduleDisplayMode,
 	scheduleStatus,
+	suggestLegacyTeacher,
+	updateTeacherAssignments,
 } from "./model";
 
 function entry(name: string, start: string, end: string, kind: Kind = "lesson"): ScheduleEntry {
@@ -88,15 +92,46 @@ describe("class reminders and portraits", () => {
 		expect(boundaries[2].next).toBeUndefined();
 		expect(courseBoundaries({ ...edited, overrides: { "2026-11-30": [] } }, monday(8, 0))).toEqual([]);
 	});
-	test("reads teachers from legacy course names and explicit columns", () => {
-		expect(courseIdentity("商业理财 1班-章盛")).toEqual({ name: "商业理财 1班", teacher: "章盛" });
+	test("keeps course and teacher fields separate and previews legacy name splits", () => {
+		expect(courseIdentity("商业理财 1班-章盛")).toEqual({ name: "商业理财 1班-章盛" });
+		expect(suggestLegacyTeacher("商业理财 1班-章盛")).toEqual({ name: "商业理财 1班", teacher: "章盛" });
 		expect(
 			importRows([
-				["Day", "Name", "Start", "End", "Teacher"],
-				[1, "Physics", "08:00", "08:45", "Ms. Li"],
+				["Teacher", "End", "Day", "Start", "Name"],
+				["Ms. Li", "08:45", 1, "08:00", "Physics"],
 			]).week[1]?.[0],
 		).toMatchObject({ teacher: "Ms. Li", name: "Physics" });
+		const blankTeacher = importRows([
+			["Day", "Name", "Teacher", "Start", "End"],
+			[1, "Course-Teacher", "", "08:00", "08:45"],
+		]);
+		expect(blankTeacher.week[1]?.[0]?.name).toBe("Course-Teacher");
+		expect(blankTeacher.week[1]?.[0]).not.toHaveProperty("teacher");
+		expect(blankTeacher.legacyTeacherSuggestions).toEqual([]);
+		const legacy = importRows([
+			["Day", "Name", "Start", "End"],
+			[1, "Commercial Finance 1班-章盛", "08:00", "08:45"],
+		]);
+		expect(legacy.week[1]?.[0]?.name).toBe("Commercial Finance 1班-章盛");
+		expect(legacy.week[1]?.[0]).not.toHaveProperty("teacher");
+		expect(legacy.legacyTeacherSuggestions).toHaveLength(1);
 		expect(readSchedule(schedule, { mathematics: "Ms. Li" }).week[1]?.[0]?.teacher).toBe("Ms. Li");
+	});
+	test("keeps a teacher directory independent and updates or removes only associations", () => {
+		const withTeacher = { ...math, teacher: "Cesar" };
+		const data = { week: { 1: [withTeacher] }, overrides: { "2026-11-30": [withTeacher] } };
+		expect(readTeacherDirectory(["Cesar", "Manual teacher"], data)).toEqual(["Cesar", "Manual teacher"]);
+		const renamed = updateTeacherAssignments(data, "Cesar", "César");
+		expect(renamed.week[1]?.[0]?.teacher).toBe("César");
+		expect(renamed.overrides["2026-11-30"]?.[0]?.teacher).toBe("César");
+		const deleted = updateTeacherAssignments(renamed, "César");
+		expect(deleted.week[1]?.[0]?.name).toBe(math.name);
+		expect(deleted.week[1]?.[0]?.teacher).toBeUndefined();
+	});
+	test("class reminders take precedence without disabling multi-task activities", () => {
+		expect(scheduleDisplayMode(true, true, true)).toBe("reminder");
+		expect(scheduleDisplayMode(false, true, false)).toBe("idle");
+		expect(scheduleDisplayMode(true, true, false)).toBe("activity");
 	});
 	test("selects upcoming portraits in breaks and falls back to course logo when an avatar is deleted", () => {
 		expect(avatarEntry(scheduleStatus(schedule, monday(8, 50)))).toEqual(physics);
@@ -116,6 +151,7 @@ describe("Schedule Assistant import", () => {
 	test("imports the downloadable CSV template and quoted room names", async () => {
 		const template = await importScheduleFile(new File([IMPORT_TEMPLATE], "schedule.csv"));
 		expect(template).toMatchObject({ count: 2, errors: [] });
+		expect(IMPORT_TEMPLATE.split("\r\n")[0]).toBe("\uFEFFDay,Name,Teacher,Start,End");
 		const quoted = await importScheduleFile(
 			new File(['星期,名称,开始时间,结束时间,教室\n周三,语文,8:05,8:45,"教学楼,A区"'], "中文.csv"),
 		);

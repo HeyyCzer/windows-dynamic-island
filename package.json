@@ -1,7 +1,7 @@
 {
 	"name": "windows-island",
 	"private": true,
-	"version": "0.7.20",
+	"version": "0.8.1-beta.1",
 	"license": "GPL-3.0-or-later",
 	"type": "module",
 	"scripts": {

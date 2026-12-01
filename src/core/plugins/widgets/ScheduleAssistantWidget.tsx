@@ -38,6 +38,7 @@ import {
 	SCHEDULE_KEY,
 	type ScheduleEntry,
 	SHOW_AVATAR_KEY,
+	scheduleDisplayMode,
 	scheduleStatus,
 	TEACHERS_KEY,
 } from "./schedule/model";
@@ -160,7 +161,7 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 	const t = useT();
 	const { now, status, active, schedule } = useScheduleView(settings);
 	const multiTask = settings[MULTITASK_KEY] !== false;
-	const notice = useCourseNotice(schedule, !multiTask);
+	const notice = useCourseNotice(schedule, true);
 	useEffect(() => {
 		activeCourseNotice.set(notice);
 		return () => activeCourseNotice.set(undefined);
@@ -171,25 +172,26 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 	const accent = item?.color || DEFAULT_COLORS[item?.kind ?? "break"];
 	const right = active && status.deadline ? remaining(status.deadline, now) : "";
 	const icon = iconFor(item)[0];
+	const displayMode = scheduleDisplayMode(multiTask, active, Boolean(notice));
 	useEffect(() => {
 		setPluginActivity(
 			SCHEDULE_ID,
-			multiTask && active
-				? {
-						active,
-						priority: status.state === "running" ? 54 : 38,
-						left,
-						right,
-						accent,
-						icon,
-						swipeActivityKey: item ? `${item.id}:${status.state}` : undefined,
-						sideLabel: right ? `${title} · ${right}` : title,
-					}
-				: notice
-					? { activityKey: notice.key, peekDuration: NOTICE_MS }
+			displayMode === "reminder" && notice
+				? { activityKey: notice.key, peekDuration: NOTICE_MS }
+				: displayMode === "activity"
+					? {
+							active,
+							priority: status.state === "running" ? 54 : 38,
+							left,
+							right,
+							accent,
+							icon,
+							swipeActivityKey: item ? `${item.id}:${status.state}` : undefined,
+							sideLabel: right ? `${title} · ${right}` : title,
+						}
 					: null,
 		);
-	}, [active, accent, icon, item, left, multiTask, notice, right, status.state, title]);
+	}, [active, accent, displayMode, icon, item, left, notice, right, status.state, title]);
 	useEffect(() => () => setPluginActivity(SCHEDULE_ID, null), []);
 	return null;
 }
@@ -224,7 +226,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 					{t("scheduleAssistant.openSettings")}
 				</LinkButton>
 			</header>
-			{reminder && <CourseReminder notice={reminder} t={t} />}
+			{reminder && <CourseReminder notice={reminder} t={t} now={now} settings={settings} />}
 			{!reminder && (
 				<div className="flex min-w-0 flex-wrap items-end gap-4">
 					<div className="min-w-0 flex-[1_1_180px] space-y-3">
@@ -324,7 +326,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 						{portrait && (
 							<motion.div
 								key={portrait.teacher || portrait.name}
-								className="ml-auto flex w-23 shrink-0 flex-col items-center gap-1.5 pb-0.5 text-center"
+								className="ml-auto mb-3 flex w-23 shrink-0 flex-col items-center gap-1.5 pb-0.5 text-center"
 								initial={{ opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}
@@ -346,7 +348,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 	);
 }
 
-function CoursePortrait({ entry, source }: { entry: ScheduleEntry; source?: string }) {
+function CoursePortrait({ entry, source, size = "size-17" }: { entry: ScheduleEntry; source?: string; size?: string }) {
 	const name = entry.name.toLowerCase();
 	const Icon = /计算机|电脑|编程|computer|coding/.test(name)
 		? ComputerIcon
@@ -360,10 +362,10 @@ function CoursePortrait({ entry, source }: { entry: ScheduleEntry; source?: stri
 						? DumbbellIcon
 						: iconFor(entry)[1];
 	return source ? (
-		<img className="size-17 rounded-full object-cover" src={source} alt="" draggable={false} />
+		<img className={`${size} rounded-full object-cover`} src={source} alt="" draggable={false} />
 	) : (
 		<div
-			className="grid size-17 place-items-center rounded-full bg-current/8"
+			className={`grid ${size} place-items-center rounded-full bg-current/8`}
 			style={{ color: entry.color || DEFAULT_COLORS[entry.kind] }}
 		>
 			<Icon size={30} strokeWidth={1.5} />
@@ -371,34 +373,61 @@ function CoursePortrait({ entry, source }: { entry: ScheduleEntry; source?: stri
 	);
 }
 
-function CourseReminder({ notice, t }: { notice: ReturnType<typeof courseBoundaries>[number]; t: Translate }) {
+function CourseReminder({
+	notice,
+	t,
+	now,
+	settings,
+}: {
+	notice: ReturnType<typeof courseBoundaries>[number];
+	t: Translate;
+	now: Date;
+	settings: Record<string, unknown>;
+}) {
 	const { starting, ending, next } = notice;
+	const featured = starting ?? next ?? ending;
+	const source = settings[SHOW_AVATAR_KEY] === true && featured ? imageFor(featured, settings) : undefined;
 	const title =
 		starting && ending
 			? "scheduleAssistant.reminder.change"
 			: starting
 				? "scheduleAssistant.reminder.start"
 				: "scheduleAssistant.reminder.end";
+	let nextCountdown = "";
+	if (next && !starting) {
+		const nextTime = new Date(notice.at);
+		const [hours, minutes] = next.start.split(":").map(Number);
+		nextTime.setHours(hours, minutes, 0, 0);
+		nextCountdown = remaining(nextTime.getTime(), now);
+	}
 	return (
-		<div role="status" className="rounded-2xl bg-indigo-400/12 px-3 py-2.5">
-			<p className="text-[11px] font-semibold text-indigo-200">{t(title)}</p>
-			{ending && starting && (
-				<p className="text-xs text-text-dim">{t("scheduleAssistant.reminder.ended", { name: nameFor(ending, t) })}</p>
+		<div role="status" className="flex items-center gap-3 rounded-2xl bg-indigo-400/12 px-3 py-2.5">
+			{featured && settings[SHOW_AVATAR_KEY] === true && (
+				<CoursePortrait entry={featured} source={source} size="size-12" />
 			)}
-			{starting && <p className="text-sm font-semibold">{nameFor(starting, t)}</p>}
-			{starting ? (
-				<p className="text-xs text-text-dim">
-					{starting.start} – {starting.end}
-					{starting.teacher && ` · ${starting.teacher}`}
-				</p>
-			) : (
-				<p className="text-sm">
-					{ending && nameFor(ending, t)}
-					{next
-						? ` · ${t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })} · ${next.start}`
-						: ` · ${t("scheduleAssistant.reminder.finished")}`}
-				</p>
-			)}
+			<div className="min-w-0 flex-1">
+				<p className="text-[11px] font-semibold text-indigo-200">{t(title)}</p>
+				{ending && starting && (
+					<p className="text-xs text-text-dim">{t("scheduleAssistant.reminder.ended", { name: nameFor(ending, t) })}</p>
+				)}
+				{starting ? (
+					<>
+						<p className="truncate text-sm font-semibold">{nameFor(starting, t)}</p>
+						<p className="text-xs text-text-dim">
+							{starting.start} – {starting.end}
+							{starting.teacher && ` · ${starting.teacher}`}
+						</p>
+					</>
+				) : (
+					<p className="text-sm">
+						{ending && nameFor(ending, t)}
+						{next
+							? ` · ${t("scheduleAssistant.nextCompact", { name: nameFor(next, t) })} · ${next.start} · ${nextCountdown}`
+							: ` · ${t("scheduleAssistant.reminder.finished")}`}
+						{next?.teacher && ` · ${next.teacher}`}
+					</p>
+				)}
+			</div>
 		</div>
 	);
 }

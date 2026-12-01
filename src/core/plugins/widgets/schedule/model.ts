@@ -40,6 +40,7 @@ export const SHOW_AVATAR_KEY = "showTeacherAvatar";
 export const AVATARS_KEY = "teacherAvatars";
 export const LOGOS_KEY = "courseLogos";
 export const TEACHERS_KEY = "courseTeachers";
+export const TEACHER_DIRECTORY_KEY = "teacherDirectory";
 export const EMPTY_SCHEDULE: ScheduleData = { week: {}, overrides: {} };
 export const DEFAULT_ACCENT = "#A5B4FC";
 export const DEFAULT_COLORS: Record<Kind, string> = {
@@ -76,14 +77,51 @@ export function ordered(entries: ScheduleEntry[]) {
 }
 
 export function courseIdentity(name: string, teacher?: string) {
-	if (teacher !== undefined) return { name: name.trim(), teacher: teacher.trim() };
-	// Legacy Chinese exports put the teacher after the last dash in the course name.
-	const legacy = /^(.*?)\s*[-－–—]\s*([\p{Script=Han}·]{2,8})$/u.exec(name.trim());
-	return legacy ? { name: legacy[1].trim(), teacher: legacy[2] } : { name: name.trim() };
+	const cleanName = name.trim();
+	const cleanTeacher = teacher?.trim();
+	return cleanTeacher ? { name: cleanName, teacher: cleanTeacher } : { name: cleanName };
+}
+
+/** Suggest a split only for an explicitly reviewed legacy import. */
+export function suggestLegacyTeacher(name: string) {
+	const legacy = /^(.*?)\s*[-－–—]\s*([\p{L}][\p{L}\p{M} .·'’]{1,39})$/u.exec(name.trim());
+	return legacy ? { name: legacy[1].trim(), teacher: legacy[2] } : undefined;
 }
 
 export function identityKey(value: string) {
 	return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function readTeacherDirectory(value: unknown, schedule: ScheduleData): string[] {
+	const names = Array.isArray(value) ? value.filter((name): name is string => typeof name === "string") : [];
+	const scheduled = [...Object.values(schedule.week), ...Object.values(schedule.overrides)]
+		.flat()
+		.flatMap((entry) => (entry.teacher ? [entry.teacher] : []));
+	const unique = new Map<string, string>();
+	for (const name of [...names, ...scheduled]) {
+		const trimmed = name.trim();
+		const key = identityKey(trimmed);
+		if (key && !unique.has(key)) unique.set(key, trimmed);
+	}
+	return [...unique.values()];
+}
+
+export function updateTeacherAssignments(schedule: ScheduleData, teacher: string, replacement?: string): ScheduleData {
+	const matches = (value?: string) => value !== undefined && identityKey(value) === identityKey(teacher);
+	const updateEntries = (entries: ScheduleEntry[]) =>
+		entries.map((entry) =>
+			matches(entry.teacher)
+				? { ...entry, ...(replacement?.trim() ? { teacher: replacement.trim() } : { teacher: undefined }) }
+				: entry,
+		);
+	return {
+		week: Object.fromEntries(
+			Object.entries(schedule.week).map(([day, entries]) => [day, updateEntries(entries ?? [])]),
+		),
+		overrides: Object.fromEntries(
+			Object.entries(schedule.overrides).map(([date, entries]) => [date, updateEntries(entries)]),
+		),
+	};
 }
 
 export function courseKey(name: string) {
@@ -173,7 +211,9 @@ function safeEntries(entries: ScheduleEntry[], teachers: unknown) {
 				return {
 					...entry,
 					...identity,
-					...(identity.teacher === undefined && typeof teacher === "string" ? { teacher } : {}),
+					...(identity.teacher === undefined && typeof teacher === "string" && teacher.trim()
+						? { teacher: teacher.trim() }
+						: {}),
 				};
 			}),
 	);
@@ -256,4 +296,9 @@ export function remaining(deadline: number, now: Date): string {
 	const remainder = String(seconds % 60).padStart(2, "0");
 	const minute = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
 	return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${minute}:${remainder}` : `${minute}:${remainder}`;
+}
+
+export function scheduleDisplayMode(multiTask: boolean, active: boolean, hasNotice: boolean) {
+	if (hasNotice) return "reminder" as const;
+	return multiTask && active ? ("activity" as const) : ("idle" as const);
 }

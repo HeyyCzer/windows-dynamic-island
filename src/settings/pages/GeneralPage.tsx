@@ -45,7 +45,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	return (
 		<>
 			<Title>{t("settings.general")}</Title>
-			<Card>
+			<Card heading={t("settings.general")} collapsible defaultOpen>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
 				<Row as="label" label={t(taskCountSetting.label)} desc={t(taskCountSetting.description)}>
@@ -69,7 +69,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
 			</Card>
-			<Card>
+			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
 				<Row label={t("settings.swipeToHide.interaction")} />
 				{[generalSettings.expandOnHover, generalSettings.switchPanelsOnHover, generalSettings.swipeToHide].map(
 					(def) => (
@@ -77,13 +77,16 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					),
 				)}
 			</Card>
-			<Card>
+			<Card heading={t("settings.monitor.label")} collapsible>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
 			{(["windows", "dynamic"] as const).map((mode) => (
-				<Card key={mode}>
-					<Row label={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")} />
+				<Card
+					key={mode}
+					heading={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
+					collapsible
+				>
 					{(["idle", "collapsed", "expanded"] as const).map((state) => {
 						const defs = islandSizeSettings(mode, state);
 						const size = readIslandSize(values, mode, state);
@@ -91,7 +94,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					})}
 				</Card>
 			))}
-			<Card>
+			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
 				<NumberSettingRow def={positionSettings.horizontalOffset} value={readHorizontalOffset(values)} unit="px" />
 				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
 				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />

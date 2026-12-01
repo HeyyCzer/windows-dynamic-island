@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readIslandSize, readNumberSetting } from "./settings";
+import { appearanceSettings, readIslandSize, readNumberSetting, readSetting } from "./settings";
 
 test("island scale settings accept values above the old percentage cap", () => {
 	expect(
@@ -28,4 +28,21 @@ test("idle, active and expanded sizes are independent for both island styles", (
 	expect(readIslandSize(values, "windows", "idle")).toEqual({ width: 100, height: 100 });
 	expect(readIslandSize(values, "windows", "collapsed")).toEqual({ width: 160, height: 95 });
 	expect(readIslandSize(values, "windows", "expanded")).toEqual({ width: 180, height: 100 });
+});
+
+test("settings interface style defaults to Classic and persists Modern", () => {
+	expect(readSetting({}, appearanceSettings.settingsInterface)).toBe("classic");
+	expect(
+		readSetting({ [appearanceSettings.settingsInterface.key]: "modern" }, appearanceSettings.settingsInterface),
+	).toBe("modern");
+});
+
+test("settings theme defaults to Dark and stores Light independently of interface style", () => {
+	const values = {
+		[appearanceSettings.settingsInterface.key]: "classic",
+		[appearanceSettings.settingsTheme.key]: "light",
+	};
+	expect(readSetting({}, appearanceSettings.settingsTheme)).toBe("dark");
+	expect(readSetting(values, appearanceSettings.settingsTheme)).toBe("light");
+	expect(readSetting(values, appearanceSettings.settingsInterface)).toBe("classic");
 });

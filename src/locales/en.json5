@@ -35,6 +35,11 @@
     portraits: {
       show: "Show Teacher Avatar",
       teachers: "Teacher Avatars",
+      addTeacher: "Teacher name",
+      add: "Add teacher",
+      renameTeacher: "Teacher name",
+      rename: "Save name",
+      deleteTeacher: "Delete teacher",
       courses: "Course Logos",
       empty: "Add or import timetable entries first.",
       choose: "Choose or drop an image",
@@ -64,6 +69,7 @@
     "importErrors": "Import errors",
     "importRow": "Row {row} · {problem}",
     "importReplaceHint": "Imported weekdays replace their weekly schedules. Temporary changes are kept.",
+    "legacyTeacherConfirm": "I confirm these legacy course-name suffixes are teacher names and should be split during import.",
     "applyImport": "Apply import",
     "progress": "Time progress",
     "upcoming": "Later today",
@@ -397,6 +403,7 @@
     parentalTitle: "Game Parental Controls",
   },
   settings: {
+    group: "Settings",
     subtitle: "Settings",
     // Sidebar groups
     section: {
@@ -1373,6 +1380,18 @@
   },
   // Appearance page (settings): island style and rim
   appearance: {
+    settingsInterface: {
+      label: "Settings interface style",
+      desc: "Choose the classic layout or the grouped modern layout.",
+      classic: "Classic",
+      modern: "Modern",
+    },
+    settingsTheme: {
+      label: "Settings theme",
+      desc: "Change the Settings window theme independently of the island.",
+      dark: "Dark",
+      light: "Light",
+    },
     title: "Appearance",
     style: {
       label: "Style",

@@ -106,8 +106,7 @@ export function PluginPage({
 	);
 
 	const handleSettingChange = async (key: string, value: unknown) => {
-		const updated = { ...formValues, [key]: value };
-		setFormValues(updated);
+		setFormValues((current) => ({ ...current, [key]: value }));
 		if (plugin) {
 			try {
 				await updatePluginSettings(plugin.manifest.id, { [key]: value });

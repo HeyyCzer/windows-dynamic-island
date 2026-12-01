@@ -31,6 +31,11 @@
     portraits: {
       show: "显示教师头像",
       teachers: "教师头像",
+      addTeacher: "教师姓名",
+      add: "添加教师",
+      renameTeacher: "教师姓名",
+      rename: "保存姓名",
+      deleteTeacher: "删除教师",
       courses: "课程标志",
       empty: "请先添加或导入课表。",
       choose: "选择或拖入图片",
@@ -60,6 +65,7 @@
     "importErrors": "导入错误",
     "importRow": "第 {row} 行 · {problem}",
     "importReplaceHint": "导入只会替换文件中所列星期的常规课表，临时调课会保留。",
+    "legacyTeacherConfirm": "确认将这些旧格式课程名称末尾的内容识别为教师姓名，并在导入时拆分。",
     "applyImport": "应用导入",
     "progress": "时间进度",
     "upcoming": "今天接下来的安排",
@@ -393,6 +399,7 @@
     compactAlerts: "显示紧凑下载提醒",
   },
   settings: {
+    group: "设置分组",
     subtitle: "设置",
     // 侧边栏分组
     section: {
@@ -1370,6 +1377,18 @@
 
   // 外观页面（设置）：灵动岛样式与边框
   appearance: {
+    settingsInterface: {
+      label: "设置界面风格",
+      desc: "选择经典平铺布局或分组折叠式现代布局。",
+      classic: "经典",
+      modern: "现代",
+    },
+    settingsTheme: {
+      label: "设置界面主题",
+      desc: "单独调整设置窗口的明暗主题，不影响灵动岛。",
+      dark: "深色",
+      light: "浅色",
+    },
     title: "外观",
     style: {
       label: "样式",

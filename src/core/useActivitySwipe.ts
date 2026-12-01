@@ -1,6 +1,6 @@
 import { type MouseEvent, type PointerEvent, useCallback, useEffect, useRef } from "react";
 import { command, isTauri } from "./bridge";
-import { type SwipeDirection, swipeDirection } from "./swipeActivities";
+import { isCommittedSwipe, type SwipeDirection, swipeDirection } from "./swipeActivities";
 
 type Options = {
 	enabled: boolean;
@@ -45,7 +45,7 @@ export function useActivitySwipe(options: Options) {
 	const shellRef = useRef<HTMLDivElement>(null);
 	const stop = useRef<(() => void) | undefined>(undefined);
 	const animation = useRef<Animation | undefined>(undefined);
-	const suppressUntil = useRef(0);
+	const suppressedClick = useRef<{ until: number; x: number; y: number } | undefined>(undefined);
 
 	const lock = useCallback((locked: boolean) => {
 		latest.current.lockHover(locked);
@@ -91,7 +91,7 @@ export function useActivitySwipe(options: Options) {
 			const { pointerId, clientX, clientY } = event;
 			let distance = 0;
 			let active = false;
-			lock(true);
+			let locked = false;
 			const move = (next: globalThis.PointerEvent) => {
 				if (next.pointerId !== pointerId) return;
 				const dx = next.clientX - clientX;
@@ -105,15 +105,17 @@ export function useActivitySwipe(options: Options) {
 					} catch {
 						return finish(false);
 					}
+					locked = true;
+					lock(true);
 				}
 				distance = dx;
 				draw(target, distance);
 			};
 			const end = (next: globalThis.PointerEvent) => {
-				if (next.pointerId === pointerId) finish(next.type === "pointerup");
+				if (next.pointerId === pointerId) finish(next.type === "pointerup", next.clientX, next.clientY);
 			};
 			const cancel = () => finish(false);
-			const finish = (commit: boolean) => {
+			const finish = (commit: boolean, releaseX = clientX, releaseY = clientY) => {
 				window.removeEventListener("pointermove", move);
 				window.removeEventListener("pointerup", end);
 				window.removeEventListener("pointercancel", end);
@@ -121,10 +123,12 @@ export function useActivitySwipe(options: Options) {
 				if (capture.hasPointerCapture(pointerId)) capture.releasePointerCapture(pointerId);
 				stop.current = undefined;
 				if (active) {
-					suppressUntil.current = performance.now() + 170;
+					if (isCommittedSwipe(distance, threshold(capture), commit)) {
+						suppressedClick.current = { until: performance.now() + 170, x: releaseX, y: releaseY };
+					}
 					settle(target, distance, commit);
 				}
-				lock(false);
+				if (locked) lock(false);
 			};
 			stop.current = cancel;
 			window.addEventListener("pointermove", move);
@@ -137,8 +141,14 @@ export function useActivitySwipe(options: Options) {
 	);
 
 	const onClickCapture = useCallback((event: MouseEvent) => {
-		if (event.detail === 0 || performance.now() >= suppressUntil.current) return;
-		suppressUntil.current = 0;
+		const pending = suppressedClick.current;
+		if (event.detail === 0 || !pending) return;
+		if (performance.now() >= pending.until) {
+			suppressedClick.current = undefined;
+			return;
+		}
+		if (Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > 5) return;
+		suppressedClick.current = undefined;
 		event.preventDefault();
 		event.stopPropagation();
 	}, []);

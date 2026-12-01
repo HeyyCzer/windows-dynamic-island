@@ -1,8 +1,20 @@
+import { PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../components/ui/button";
-import { Select } from "../../../../components/ui/form";
+import { Input, Select } from "../../../../components/ui/form";
 import { useT } from "../../../i18n";
-import { AVATARS_KEY, courseKey, identityKey, LOGOS_KEY, type ScheduleData } from "./model";
+import {
+	AVATARS_KEY,
+	courseKey,
+	identityKey,
+	LOGOS_KEY,
+	readTeacherDirectory,
+	SCHEDULE_KEY,
+	type ScheduleData,
+	TEACHER_DIRECTORY_KEY,
+	TEACHERS_KEY,
+	updateTeacherAssignments,
+} from "./model";
 
 const outputSize = 160;
 
@@ -22,14 +34,60 @@ export function PortraitSettings({
 }) {
 	const t = useT();
 	const entries = [...Object.values(data.week), ...Object.values(data.overrides)].flat();
-	const teachers = new Map(
-		entries.flatMap(({ teacher }) => (teacher ? [[identityKey(teacher), teacher] as const] : [])),
-	);
+	const directory = readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data);
+	const teachers = new Map(directory.map((name) => [identityKey(name), name] as const));
 	const courses = new Map(
 		entries.flatMap(({ kind, name }) =>
 			name && kind !== "break" && kind !== "lunch" ? [[courseKey(name), name] as const] : [],
 		),
 	);
+	const addTeacher = (name: string) => {
+		const trimmed = name.trim();
+		if (!trimmed) return;
+		const next = readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data);
+		if (!next.some((item) => identityKey(item) === identityKey(trimmed))) {
+			onChange(TEACHER_DIRECTORY_KEY, [...next, trimmed]);
+		}
+	};
+	const renameTeacher = (current: string, replacement: string) => {
+		const name = replacement.trim();
+		if (!name || name === current) return;
+		const next = readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data).filter(
+			(item) => identityKey(item) !== identityKey(current) && identityKey(item) !== identityKey(name),
+		);
+		onChange(TEACHER_DIRECTORY_KEY, [...next, name]);
+		onChange(SCHEDULE_KEY, updateTeacherAssignments(data, current, name));
+		const avatars = { ...((settings[AVATARS_KEY] ?? {}) as Record<string, string>) };
+		const oldKey = identityKey(current);
+		const newKey = identityKey(name);
+		if (oldKey !== newKey) {
+			if (avatars[oldKey] && !avatars[newKey]) avatars[newKey] = avatars[oldKey];
+			delete avatars[oldKey];
+		}
+		onChange(AVATARS_KEY, avatars);
+		const legacy = { ...((settings[TEACHERS_KEY] ?? {}) as Record<string, string>) };
+		for (const [course, teacher] of Object.entries(legacy)) {
+			if (identityKey(teacher) === oldKey) legacy[course] = name;
+		}
+		onChange(TEACHERS_KEY, legacy);
+	};
+	const deleteTeacher = (name: string) => {
+		onChange(
+			TEACHER_DIRECTORY_KEY,
+			readTeacherDirectory(settings[TEACHER_DIRECTORY_KEY], data).filter(
+				(item) => identityKey(item) !== identityKey(name),
+			),
+		);
+		onChange(SCHEDULE_KEY, updateTeacherAssignments(data, name));
+		const avatars = { ...((settings[AVATARS_KEY] ?? {}) as Record<string, string>) };
+		delete avatars[identityKey(name)];
+		onChange(AVATARS_KEY, avatars);
+		const legacy = { ...((settings[TEACHERS_KEY] ?? {}) as Record<string, string>) };
+		for (const [course, teacher] of Object.entries(legacy)) {
+			if (identityKey(teacher) === identityKey(name)) delete legacy[course];
+		}
+		onChange(TEACHERS_KEY, legacy);
+	};
 	return (
 		<div className="grid gap-3">
 			<PortraitGroup
@@ -38,6 +96,7 @@ export function PortraitSettings({
 				imageKey={AVATARS_KEY}
 				settings={settings}
 				onChange={onChange}
+				teacherManagement={{ add: addTeacher, rename: renameTeacher, remove: deleteTeacher }}
 			/>
 			<PortraitGroup
 				title={t("scheduleAssistant.portraits.courses")}
@@ -56,44 +115,105 @@ function PortraitGroup({
 	imageKey,
 	settings,
 	onChange,
+	teacherManagement,
 }: {
 	title: string;
 	labels: Map<string, string>;
 	imageKey: string;
 	settings: Record<string, unknown>;
 	onChange: (key: string, value: unknown) => void;
+	teacherManagement?: {
+		add: (name: string) => void;
+		rename: (current: string, replacement: string) => void;
+		remove: (name: string) => void;
+	};
 }) {
 	const t = useT();
 	const [selected, setSelected] = useState("");
+	const [newTeacher, setNewTeacher] = useState("");
+	const [editedName, setEditedName] = useState("");
 	const key = labels.has(selected) ? selected : (labels.keys().next().value ?? "");
+	const label = labels.get(key) ?? "";
 	const saved = (settings[imageKey] ?? {}) as Record<string, string>;
 	const current = key && Object.hasOwn(saved, key) ? saved[key] : undefined;
+	useEffect(() => setEditedName(label), [label]);
 	return (
 		<details className="rounded-xl bg-white/4 px-3 py-2">
 			<summary className="cursor-pointer text-xs font-semibold">{title}</summary>
-			{key ? (
-				<div className="mt-3 grid gap-2">
-					<Select aria-label={title} value={key} onChange={(event) => setSelected(event.currentTarget.value)}>
-						{[...labels].map(([id, name]) => (
-							<option key={id} value={id}>
-								{name}
-							</option>
-						))}
-					</Select>
-					<PortraitEditor
-						key={key}
-						current={current}
-						onSave={(source) => {
-							const next = { ...saved };
-							if (source) Object.defineProperty(next, key, { value: source, enumerable: true, configurable: true });
-							else delete next[key];
-							onChange(imageKey, next);
-						}}
-					/>
-				</div>
-			) : (
-				<p className="mt-2 text-xs text-text-dim">{t("scheduleAssistant.portraits.empty")}</p>
-			)}
+			<div className="mt-3 grid gap-2">
+				{teacherManagement && (
+					<div className="flex min-w-0 flex-wrap gap-2">
+						<Input
+							className="min-w-0 flex-1"
+							value={newTeacher}
+							maxLength={80}
+							aria-label={t("scheduleAssistant.portraits.addTeacher")}
+							placeholder={t("scheduleAssistant.portraits.addTeacher")}
+							onChange={(event) => setNewTeacher(event.currentTarget.value)}
+						/>
+						<Button
+							disabled={!newTeacher.trim()}
+							onClick={() => {
+								teacherManagement.add(newTeacher);
+								setSelected(identityKey(newTeacher));
+								setEditedName(newTeacher.trim());
+								setNewTeacher("");
+							}}
+						>
+							<PlusIcon size={14} />
+							{t("scheduleAssistant.portraits.add")}
+						</Button>
+					</div>
+				)}
+				{key ? (
+					<>
+						<Select aria-label={title} value={key} onChange={(event) => setSelected(event.currentTarget.value)}>
+							{[...labels].map(([id, name]) => (
+								<option key={id} value={id}>
+									{name}
+								</option>
+							))}
+						</Select>
+						{teacherManagement && (
+							<div className="flex min-w-0 flex-wrap gap-2">
+								<Input
+									className="min-w-0 flex-1"
+									value={editedName}
+									maxLength={80}
+									aria-label={t("scheduleAssistant.portraits.renameTeacher")}
+									onChange={(event) => setEditedName(event.currentTarget.value)}
+								/>
+								<Button
+									disabled={!editedName.trim() || editedName.trim() === label}
+									onClick={() => {
+										teacherManagement.rename(label, editedName);
+										setSelected(identityKey(editedName));
+									}}
+								>
+									<SaveIcon size={14} />
+									{t("scheduleAssistant.portraits.rename")}
+								</Button>
+								<Button onClick={() => teacherManagement.remove(label)}>
+									<Trash2Icon size={14} />
+									{t("scheduleAssistant.portraits.deleteTeacher")}
+								</Button>
+							</div>
+						)}
+						<PortraitEditor
+							key={key}
+							current={current}
+							onSave={(source) => {
+								const next = { ...saved };
+								if (source) Object.defineProperty(next, key, { value: source, enumerable: true, configurable: true });
+								else delete next[key];
+								onChange(imageKey, next);
+							}}
+						/>
+					</>
+				) : (
+					<p className="text-xs text-text-dim">{t("scheduleAssistant.portraits.empty")}</p>
+				)}
+			</div>
 		</details>
 	);
 }

@@ -137,7 +137,7 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           releaseDraft: false
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
       # Rewrite Tauri's API asset URLs to direct release links. This lets
       # existing installations update without depending on GitHub's REST API

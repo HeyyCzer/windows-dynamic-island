@@ -1,11 +1,11 @@
 import {
-	courseIdentity,
 	ICONS,
 	type IconChoice,
 	KINDS,
 	type Kind,
 	type ScheduleData,
 	type ScheduleEntry,
+	suggestLegacyTeacher,
 	validateEntry,
 	WEEKDAYS,
 	type Weekday,
@@ -42,7 +42,7 @@ const KIND_NAMES: Record<Kind, string[]> = {
 };
 
 export const IMPORT_TEMPLATE =
-	"\uFEFFDay,Name,Start,End,Room,Kind,Color,Icon,Teacher\r\n1,Mathematics,08:00,08:45,A101,lesson,#A5B4FC,book,\r\n1,,12:00,13:00,,lunch,,default,\r\n";
+	"\uFEFFDay,Name,Teacher,Start,End\r\n1,Mathematics,Ms. Li,08:00,08:45\r\n1,Lunch,,12:00,13:00\r\n";
 const MAX_FILE_BYTES = 3_000_000;
 
 export interface ScheduleImportError {
@@ -53,6 +53,7 @@ export interface ScheduleImport {
 	week: ScheduleData["week"];
 	count: number;
 	errors: ScheduleImportError[];
+	legacyTeacherSuggestions: { entryId: string; courseName: string; teacherName: string }[];
 }
 function normalized(cell: Cell): string {
 	return String(cell ?? "")
@@ -88,13 +89,19 @@ function parseKind(cell: Cell): Kind | undefined {
 export function importRows(table: Cell[][]): ScheduleImport {
 	const week: ScheduleData["week"] = {};
 	const errors: ScheduleImportError[] = [];
+	const legacyTeacherSuggestions: ScheduleImport["legacyTeacherSuggestions"] = [];
 	const headerIndex = table.findIndex((row) => row.some((cell) => String(cell ?? "").trim()));
 	const headers = table[headerIndex]?.map(normalized) ?? [];
 	const indexes = Object.fromEntries(
 		Object.entries(HEADERS).map(([key, names]) => [key, headers.findIndex((header) => names.includes(header))]),
 	);
 	if (["day", "name", "start", "end"].some((key) => indexes[key] < 0)) {
-		return { week, count: 0, errors: [{ row: Math.max(1, headerIndex + 1), reason: "headers" }] };
+		return {
+			week,
+			count: 0,
+			errors: [{ row: Math.max(1, headerIndex + 1), reason: "headers" }],
+			legacyTeacherSuggestions,
+		};
 	}
 	let count = 0;
 	for (const [index, row] of table.entries()) {
@@ -109,14 +116,20 @@ export function importRows(table: Cell[][]): ScheduleImport {
 			errors.push({ row: rowNumber, reason: !day ? "day" : !kind ? "kind" : !ICONS.includes(icon) ? "icon" : "color" });
 			continue;
 		}
+		const id = crypto.randomUUID();
+		const name = String(cell("name") ?? "")
+			.trim()
+			.slice(0, 120);
+		const teacherName =
+			indexes.teacher >= 0
+				? String(cell("teacher") ?? "")
+						.trim()
+						.slice(0, 80)
+				: "";
 		const entry: ScheduleEntry = {
-			id: crypto.randomUUID(),
-			...courseIdentity(
-				String(cell("name") ?? "").slice(0, 120),
-				String(cell("teacher") ?? "")
-					.trim()
-					.slice(0, 80) || undefined,
-			),
+			id,
+			name,
+			...(teacherName ? { teacher: teacherName } : {}),
 			start: parseTime(cell("start")),
 			end: parseTime(cell("end")),
 			room: String(cell("room") ?? "")
@@ -131,10 +144,15 @@ export function importRows(table: Cell[][]): ScheduleImport {
 		if (reason) errors.push({ row: rowNumber, reason });
 		else {
 			week[day] = [...entries, entry];
+			if (indexes.teacher < 0) {
+				const suggestion = suggestLegacyTeacher(name);
+				if (suggestion)
+					legacyTeacherSuggestions.push({ entryId: id, courseName: suggestion.name, teacherName: suggestion.teacher });
+			}
 			count++;
 		}
 	}
-	return { week, count, errors };
+	return { week, count, errors, legacyTeacherSuggestions };
 }
 
 export async function importScheduleFile(file: File): Promise<ScheduleImport> {

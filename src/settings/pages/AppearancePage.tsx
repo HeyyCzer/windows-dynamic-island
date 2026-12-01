@@ -1,6 +1,5 @@
-import { motion } from "motion/react";
 import { RimRing } from "../../components/island/Rim";
-import { Block, Card, card, Desc, Row } from "../../components/ui/card";
+import { Block, Card, Desc, Row } from "../../components/ui/card";
 import { Segmented } from "../../components/ui/form";
 import {
 	BORDER_PRESETS,
@@ -14,7 +13,15 @@ import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useInstalledPlugins } from "../../core/plugins/registry";
-import { appearanceSettings, ISLAND_HIDDEN_KEY, type IslandStyle, readSetting, setSetting } from "../../core/settings";
+import {
+	appearanceSettings,
+	ISLAND_HIDDEN_KEY,
+	type IslandStyle,
+	readSetting,
+	type SettingsInterfaceStyle,
+	type SettingsTheme,
+	setSetting,
+} from "../../core/settings";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
@@ -38,12 +45,71 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 	const windows = style === "windows";
 	const macCompact = macAppearanceEnabled(useInstalledPlugins());
 	const hidden = values[ISLAND_HIDDEN_KEY] === true;
+	const interfaceStyle = readSetting(values, appearanceSettings.settingsInterface);
+	const settingsTheme = readSetting(values, appearanceSettings.settingsTheme);
 
 	return (
 		<>
 			<Title>{t("appearance.title")}</Title>
+			<Card collapsible={false}>
+				<Block>
+					<Row label={t("appearance.settingsInterface.label")} desc={t("appearance.settingsInterface.desc")} />
+					{interfaceStyle === "modern" ? (
+						<div className="grid grid-cols-2 gap-2.5">
+							<SettingsStyleChoice
+								value="classic"
+								selected={false}
+								label={t("appearance.settingsInterface.classic")}
+								onClick={() => setSetting(appearanceSettings.settingsInterface, "classic")}
+							/>
+							<SettingsStyleChoice
+								value="modern"
+								selected={interfaceStyle === "modern"}
+								label={t("appearance.settingsInterface.modern")}
+								onClick={() => setSetting(appearanceSettings.settingsInterface, "modern")}
+							/>
+						</div>
+					) : (
+						<Segmented
+							value={interfaceStyle}
+							options={[
+								{ value: "classic", label: t("appearance.settingsInterface.classic") },
+								{ value: "modern", label: t("appearance.settingsInterface.modern") },
+							]}
+							onChange={(value) => setSetting(appearanceSettings.settingsInterface, value as SettingsInterfaceStyle)}
+						/>
+					)}
+				</Block>
+				<Row label={t("appearance.settingsTheme.label")} desc={t("appearance.settingsTheme.desc")}>
+					{interfaceStyle === "modern" ? (
+						<div className="grid grid-cols-2 gap-2.5">
+							<ThemeChoice
+								value="dark"
+								selected={settingsTheme === "dark"}
+								label={t("appearance.settingsTheme.dark")}
+								onClick={() => setSetting(appearanceSettings.settingsTheme, "dark")}
+							/>
+							<ThemeChoice
+								value="light"
+								selected={settingsTheme === "light"}
+								label={t("appearance.settingsTheme.light")}
+								onClick={() => setSetting(appearanceSettings.settingsTheme, "light")}
+							/>
+						</div>
+					) : (
+						<Segmented
+							value={settingsTheme}
+							options={[
+								{ value: "dark", label: t("appearance.settingsTheme.dark") },
+								{ value: "light", label: t("appearance.settingsTheme.light") },
+							]}
+							onChange={(value) => setSetting(appearanceSettings.settingsTheme, value as SettingsTheme)}
+						/>
+					)}
+				</Row>
+			</Card>
 
-			<Card>
+			<Card heading={t("appearance.style.label")} collapsible>
 				<Block>
 					<Row label={t("appearance.style.label")} desc={t("appearance.style.desc")} />
 					<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -66,7 +132,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 				</Block>
 			</Card>
 
-			<motion.section className={card()} initial={false} animate={{ opacity: 1 }}>
+			<Card heading={t("appearance.border.label")} collapsible>
 				<Block>
 					<Row label={t("appearance.border.label")} desc={t("appearance.border.desc")}>
 						<span className="text-[13px] text-text-dim">
@@ -162,14 +228,87 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						onChange={(value) => setSetting(appearanceSettings.tabsPosition, value)}
 					/>
 				</Row>
-			</motion.section>
+			</Card>
 
-			<Card>
+			<Card heading={t("appearance.hide.label")} collapsible>
 				<Row as="label" label={t("appearance.hide.label")} desc={t("appearance.hide.desc")}>
 					<Toggle checked={hidden} onChange={(v) => setSetting(ISLAND_HIDDEN_KEY, v)} />
 				</Row>
 			</Card>
 		</>
+	);
+}
+
+function SettingsStyleChoice({
+	value,
+	selected,
+	label,
+	onClick,
+}: {
+	value: SettingsInterfaceStyle;
+	selected: boolean;
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={selected}
+			onClick={onClick}
+			className={cn(
+				"rounded-xl border p-2 text-left transition",
+				selected ? "border-accent bg-accent/10" : "border-hairline bg-card hover:bg-card/80",
+			)}
+		>
+			<div
+				className={cn(
+					"mb-2 flex h-14 gap-1.5 overflow-hidden rounded-lg p-1.5",
+					value === "modern" ? "bg-[#f3f4f7]" : "bg-[#121217]",
+				)}
+			>
+				<div className={cn("w-1/4 rounded-md", value === "modern" ? "bg-[#eaeaf0]" : "bg-[#0c0c10]")} />
+				<div className="flex flex-1 flex-col gap-1.5 p-1">
+					<div className={cn("h-2 w-1/2 rounded-full", value === "modern" ? "bg-[#b6b8c2]" : "bg-white/20")} />
+					<div className={cn("flex-1 rounded-md", value === "modern" ? "bg-white" : "bg-white/6")} />
+				</div>
+			</div>
+			<span className="text-[12px] font-semibold">{label}</span>
+		</button>
+	);
+}
+
+function ThemeChoice({
+	value,
+	selected,
+	label,
+	onClick,
+}: {
+	value: SettingsTheme;
+	selected: boolean;
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={selected}
+			onClick={onClick}
+			className={cn(
+				"rounded-xl border p-2 text-left transition",
+				selected ? "border-accent bg-accent/10" : "border-hairline bg-card hover:bg-card/80",
+			)}
+		>
+			<div
+				className={cn(
+					"mb-2 flex h-14 flex-col gap-1.5 overflow-hidden rounded-lg p-2",
+					value === "dark" ? "bg-[#111216]" : "bg-[#f3f4f7]",
+				)}
+			>
+				<div className={cn("h-2 w-2/5 rounded-full", value === "dark" ? "bg-white/60" : "bg-[#717582]/60")} />
+				<div className={cn("flex-1 rounded-md", value === "dark" ? "bg-[#1e1f24]" : "bg-white")} />
+			</div>
+			<span className="text-[12px] font-semibold">{label}</span>
+		</button>
 	);
 }
 

@@ -156,6 +156,73 @@ html:has([data-settings]),
 body:has([data-settings]) {
 	background: #0c0c10;
 }
+html:has([data-settings-theme="light"]),
+body:has([data-settings-theme="light"]) {
+	background: #f3f4f7;
+}
+
+/* Settings-only theme tokens: the island keeps its own palette. The default
+   values exactly match the established dark Settings appearance. */
+.settings-shell {
+	--settings-window: #0c0c10;
+	--settings-sidebar: #0c0c10;
+	--settings-main: #121217;
+	--settings-surface: rgba(255, 255, 255, 0.035);
+	--settings-surface-raised: rgba(255, 255, 255, 0.055);
+	--settings-control: rgba(255, 255, 255, 0.08);
+	--settings-divider: rgba(255, 255, 255, 0.07);
+	--settings-hover: rgba(255, 255, 255, 0.07);
+	--settings-accent: #a0a4ff;
+}
+.settings-shell[data-settings-theme="light"] {
+	--text: #24252d;
+	--text-dim: #717582;
+	--text-faint: #8b909c;
+	--hairline: #e1e3eb;
+	--card: #ffffff;
+	--accent: #575cc3;
+	--settings-window: #f3f4f7;
+	--settings-sidebar: #eaeaf0;
+	--settings-main: #f3f4f7;
+	--settings-surface: #ffffff;
+	--settings-surface-raised: #ffffff;
+	--settings-control: #eceef5;
+	--settings-divider: #e1e3eb;
+	--settings-hover: rgba(36, 37, 45, 0.06);
+	--settings-accent: #575cc3;
+	color: var(--text);
+}
+.settings-shell[data-settings-theme="light"] .settings-titlebar {
+	background: var(--settings-window);
+}
+.settings-shell[data-settings-theme="light"] .settings-sidebar {
+	background: var(--settings-sidebar);
+}
+.settings-shell .settings-content {
+	background: var(--settings-main);
+}
+.settings-shell[data-settings-theme="light"] [class*="bg-white/"] {
+	background-color: var(--settings-control);
+}
+.settings-shell[data-settings-theme="light"] [class*="border-white/"] {
+	border-color: var(--settings-divider);
+}
+.settings-shell[data-settings-theme="light"] [class*="bg-white/"][class~="text-white"] {
+	color: var(--text);
+}
+.settings-shell[data-settings-theme="light"] select option {
+	background: var(--settings-surface);
+	color: var(--text);
+}
+.settings-shell[data-settings-theme="light"] * {
+	scrollbar-color: rgba(36, 37, 45, 0.22) transparent;
+}
+.settings-shell[data-settings-theme="light"] *::-webkit-scrollbar-thumb {
+	background: rgba(36, 37, 45, 0.2);
+}
+.settings-shell[data-settings-interface="modern"] :focus-visible {
+	outline-color: var(--accent);
+}
 
 /* Browser preview wallpaper (never applied inside Tauri). */
 body.preview {

@@ -1,9 +1,10 @@
 import { CommandIcon, InfoIcon, LayoutGridIcon, PaletteIcon, SettingsIcon, StoreIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
+import { SettingsInterfaceContext } from "../components/ui/card";
 import { useSyncLocale, useT } from "../core/i18n";
-import { useSettings } from "../core/settings";
+import { appearanceSettings, readSetting, useSettings } from "../core/settings";
 import { NavItem, NavSection } from "./components/NavItem";
 import { TitleBar } from "./components/TitleBar";
 import { AboutPage } from "./pages/AboutPage";
@@ -36,6 +37,14 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
+	const content = useRef<HTMLElement>(null);
+
+	useLayoutEffect(() => {
+		if (content.current && content.current.dataset.route !== pathname) {
+			content.current.scrollTop = 0;
+			content.current.dataset.route = pathname;
+		}
+	}, [pathname]);
 
 	// Listen for remote navigate events (e.g. from island widget clicking "配置")
 	useEffect(() => {
@@ -54,12 +63,19 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	}, [navigate]);
 
 	const isMarketplaceActive = pathname === "/marketplace" || pathname.startsWith("/plugins");
+	const interfaceStyle = readSetting(values, appearanceSettings.settingsInterface);
+	const theme = readSetting(values, appearanceSettings.settingsTheme);
 
 	return (
-		<div className="flex h-full flex-col" data-settings>
+		<div
+			className="settings-shell flex h-full min-h-0 min-w-0 flex-col"
+			data-settings
+			data-settings-interface={interfaceStyle}
+			data-settings-theme={theme}
+		>
 			<TitleBar />
 			<div className="flex min-h-0 flex-1">
-				<nav className="flex w-53 flex-none flex-col gap-0.5 px-2.5 pt-2 pb-4">
+				<nav className="settings-sidebar flex min-h-0 w-53 flex-none flex-col gap-0.5 overflow-y-auto px-2.5 pt-2 pb-4">
 					<NavSection label={t("settings.section.app")} />
 					<NavItem to="/" icon={<SettingsIcon size={15} />} label={t("settings.general")} />
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />
@@ -76,20 +92,25 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					<div className="flex-1" />
 					<NavItem to="/about" icon={<InfoIcon size={15} />} label={t("settings.about.title")} />
 				</nav>
-				<main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-tl-xl bg-[#121217] shadow-[inset_1px_1px_0_var(--hairline)] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-3 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-white/12 [&::-webkit-scrollbar-thumb]:bg-clip-padding">
-					<Page>
-						<Routes>
-							<Route index element={<GeneralPage values={values} />} />
-							<Route path="appearance" element={<AppearancePage values={values} />} />
-							<Route path="modules" element={<ModulesPage values={values} />} />
-							<Route path="modules/:id" element={<ModulePage values={values} />} />
-							<Route path="plugins/:id" element={<PluginPage values={values} />} />
-							<Route path="marketplace" element={<MarketplacePage />} />
-							<Route path="shortcuts" element={<ShortcutsPage values={values} />} />
-							<Route path="about" element={<AboutPage values={values} />} />
-						</Routes>
-					</Page>
-				</main>
+				<SettingsInterfaceContext.Provider value={interfaceStyle}>
+					<main
+						ref={content}
+						className="settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded-tl-xl shadow-[inset_1px_1px_0_var(--hairline)] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-3 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-white/12 [&::-webkit-scrollbar-thumb]:bg-clip-padding"
+					>
+						<Page>
+							<Routes>
+								<Route index element={<GeneralPage values={values} />} />
+								<Route path="appearance" element={<AppearancePage values={values} />} />
+								<Route path="modules" element={<ModulesPage values={values} />} />
+								<Route path="modules/:id" element={<ModulePage values={values} />} />
+								<Route path="plugins/:id" element={<PluginPage values={values} />} />
+								<Route path="marketplace" element={<MarketplacePage />} />
+								<Route path="shortcuts" element={<ShortcutsPage values={values} />} />
+								<Route path="about" element={<AboutPage values={values} />} />
+							</Routes>
+						</Page>
+					</main>
+				</SettingsInterfaceContext.Provider>
 			</div>
 		</div>
 	);
@@ -101,7 +122,7 @@ function Page({ children }: { children: ReactNode }) {
 	return (
 		<motion.div
 			key={pathname}
-			className="mx-auto flex max-w-170 flex-col gap-3.5 px-9 pt-7 pb-10 select-text"
+			className="mx-auto flex min-h-full w-full min-w-0 max-w-170 flex-col gap-3.5 px-9 pt-7 pb-10 select-text"
 			initial={{ opacity: 0, y: 6 }}
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.18, ease: "easeOut" }}
