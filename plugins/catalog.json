@@ -1969,6 +1969,39 @@
       "packageSize": 52109
     },
     {
+      "id": "com.island.schedule-assistant",
+      "name": "Schedule Assistant",
+      "titleKey": "scheduleAssistant.title",
+      "descKey": "scheduleAssistant.description",
+      "version": "1.0.0",
+      "description": "Follow your local timetable with live class and break countdowns.",
+      "author": {
+        "name": "Island Community"
+      },
+      "category": "productivity",
+      "icon": "GraduationCap",
+      "accentColor": "#A5B4FC",
+      "tags": [
+        "schedule",
+        "school",
+        "timetable",
+        "课表"
+      ],
+      "configure": "custom",
+      "expandedSize": {
+        "width": 500,
+        "height": 262
+      },
+      "sdkVersion": 1,
+      "permissions": [
+        "在灵动岛窗口执行代码",
+        "使用宿主提供的界面与系统接口"
+      ],
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.schedule-assistant.island-plugin.json",
+      "sha256": "b30453e33b137d7916d19a2361c5bc06e9387acff5536e7149c4b5eb889b65dc",
+      "packageSize": 150784
+    },
+    {
       "id": "com.study.start",
       "name": "学习启动",
       "version": "1.0.0",

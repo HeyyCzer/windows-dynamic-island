@@ -2,6 +2,21 @@ import type { PluginManifest } from "../src/core/plugins/types";
 
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
+		id: "com.island.schedule-assistant",
+		name: "Schedule Assistant",
+		titleKey: "scheduleAssistant.title",
+		descKey: "scheduleAssistant.description",
+		version: "1.0.0",
+		description: "Follow your local timetable with live class and break countdowns.",
+		author: { name: "Island Community" },
+		category: "productivity",
+		icon: "GraduationCap",
+		accentColor: "#A5B4FC",
+		tags: ["schedule", "school", "timetable", "课表"],
+		configure: "custom",
+		expandedSize: { width: 500, height: 262 },
+	},
+	{
 		id: "com.island.mini-games",
 		name: "Mini Games",
 		titleKey: "games.title",

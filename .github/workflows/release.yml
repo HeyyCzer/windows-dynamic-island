@@ -52,6 +52,7 @@ jobs:
       - name: Build marketplace packages
         run: |
           bun run plugins:build --only=com.island.timer
+          bun run plugins:build --only=com.island.schedule-assistant
           bun run plugins:build --only=com.island.pomodoro
           bun run plugins:build --only=com.island.festive-island
           bun run plugins:build --only=com.island.mini-games

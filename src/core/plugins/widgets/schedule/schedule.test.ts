@@ -1,0 +1,114 @@
+import { describe, expect, test } from "bun:test";
+import { IMPORT_TEMPLATE, importRows, importScheduleFile } from "./import";
+import {
+	entriesOn,
+	type Kind,
+	readSchedule,
+	remaining,
+	type ScheduleData,
+	type ScheduleEntry,
+	scheduleStatus,
+} from "./model";
+
+function entry(name: string, start: string, end: string, kind: Kind = "lesson"): ScheduleEntry {
+	return { id: name, name, start, end, kind, icon: "default", room: "A101", color: "" };
+}
+
+const math = entry("Mathematics", "08:00", "08:45");
+const recess = entry("Recess", "08:45", "09:00", "break");
+const physics = entry("Physics", "09:00", "09:45");
+const lunch = entry("Lunch", "12:00", "13:00", "lunch");
+const exam = entry("Exam", "14:00", "15:00", "exam");
+const event = entry("Assembly", "15:00", "15:30", "event");
+const study = entry("Study", "18:00", "19:00", "study");
+const schedule: ScheduleData = { week: { 1: [math, recess, physics, lunch, exam, event, study] }, overrides: {} };
+
+function monday(h: number, m: number, s = 0) {
+	return new Date(2026, 10, 30, h, m, s);
+}
+
+describe("Schedule Assistant status", () => {
+	test("starts and ends classes at their local boundaries", () => {
+		expect(scheduleStatus(schedule, monday(7, 59, 59)).state).toBe("free");
+		const beginning = scheduleStatus(schedule, monday(8, 0));
+		expect(beginning.current?.entry).toEqual(math);
+		expect(beginning.progress).toBe(0);
+		expect(remaining(beginning.deadline ?? 0, monday(8, 0))).toBe("45:00");
+		expect(scheduleStatus(schedule, monday(9, 0)).current?.entry).toEqual(physics);
+	});
+	test("counts to the next scheduled entry in recess and gaps", () => {
+		const status = scheduleStatus(schedule, monday(8, 50));
+		expect(status.state).toBe("between");
+		expect(status.next?.entry).toEqual(physics);
+		expect(remaining(status.deadline ?? 0, monday(8, 50))).toBe("10:00");
+		const gap = scheduleStatus(schedule, monday(11, 59, 59));
+		expect(gap.state).toBe("between");
+		expect(gap.next?.entry).toEqual(lunch);
+		expect(remaining(gap.deadline ?? 0, monday(11, 59, 59))).toBe("00:01");
+	});
+	test("runs special activities and stops exposing an active task after school", () => {
+		for (const [hour, kind] of [
+			[12, "lunch"],
+			[14, "exam"],
+			[15, "event"],
+			[18, "study"],
+		] as const) {
+			expect(scheduleStatus(schedule, monday(hour, 5)).current?.entry.kind).toBe(kind);
+		}
+		expect(scheduleStatus(schedule, monday(19, 0)).state).toBe("dismissed");
+		expect(scheduleStatus(schedule, new Date(2026, 11, 1, 8)).state).toBe("free");
+	});
+	test("date exceptions replace the weekly schedule for only that date and survive serialization", () => {
+		const alternate = entry("Remote class", "10:00", "11:00");
+		const revised = readSchedule(
+			JSON.parse(
+				JSON.stringify({
+					...schedule,
+					overrides: { "2026-11-30": [alternate], "2026-12-07": [] },
+				}),
+			),
+		);
+		expect(entriesOn(revised, monday(8, 15))).toEqual([alternate]);
+		expect(entriesOn(revised, new Date(2026, 11, 7, 8))).toEqual([]);
+		expect(entriesOn(revised, new Date(2026, 11, 14, 8))[0]).toEqual(math);
+	});
+});
+
+describe("Schedule Assistant import", () => {
+	test("imports the downloadable CSV template and quoted room names", async () => {
+		const template = await importScheduleFile(new File([IMPORT_TEMPLATE], "schedule.csv"));
+		expect(template).toMatchObject({ count: 2, errors: [] });
+		const quoted = await importScheduleFile(
+			new File(['星期,名称,开始时间,结束时间,教室\n周三,语文,8:05,8:45,"教学楼,A区"'], "中文.csv"),
+		);
+		expect(quoted.week[3]?.[0]).toMatchObject({ name: "语文", start: "08:05", room: "教学楼,A区" });
+	});
+	test("maps Excel times, localized kinds and a custom icon and color", () => {
+		const sheet = importRows([
+			["Day", "Course", "Start time", "End time", "Type", "Color", "Icon"],
+			[7, "排练", 0.5, new Date("1899-12-31T12:45:00Z"), "特殊活动", "#A1B2C3", "palette"],
+		]);
+		expect(sheet.week[7]?.[0]).toMatchObject({
+			start: "12:00",
+			end: "12:45",
+			kind: "event",
+			color: "#A1B2C3",
+			icon: "palette",
+		});
+	});
+	test("shows the row for ambiguous or overlapping entries before import", () => {
+		const sheet = importRows([
+			["Day", "Name", "Start", "End"],
+			["Mon", "Class", "08:00", "09:00"],
+			["星期一", "Overlap", "08:30", "09:15"],
+			["44", "Invalid day", "08:30", "09:15"],
+			["Sun", "Invalid time", "99:01", "99:59"],
+		]);
+		expect(sheet.errors).toEqual([
+			{ row: 3, reason: "overlap" },
+			{ row: 4, reason: "day" },
+			{ row: 5, reason: "time" },
+		]);
+		expect(sheet.count).toBe(1);
+	});
+});

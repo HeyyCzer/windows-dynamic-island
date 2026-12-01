@@ -1,12 +1,19 @@
 import { listen } from "@tauri-apps/api/event";
 import {
 	ActivityIcon,
+	BookOpenIcon,
 	CameraIcon,
+	ClipboardCheckIcon,
 	CloudSunIcon,
 	CoffeeIcon,
 	CompassIcon,
+	DumbbellIcon,
+	FlaskConicalIcon,
 	Gamepad2Icon,
+	GraduationCapIcon,
 	MessageSquareIcon,
+	MoonIcon,
+	PaletteIcon,
 	PuzzleIcon,
 	SearchIcon,
 	ShieldCheckIcon,
@@ -14,6 +21,7 @@ import {
 	StickyNoteIcon,
 	TimerIcon,
 	TrendingUpIcon,
+	UtensilsIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import navopathLogo from "../../assets/navopath.png";
@@ -49,6 +57,14 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 		Timer: TimerIcon,
 		CloudSun: CloudSunIcon,
 		Coffee: CoffeeIcon,
+		BookOpen: BookOpenIcon,
+		ClipboardCheck: ClipboardCheckIcon,
+		Dumbbell: DumbbellIcon,
+		FlaskConical: FlaskConicalIcon,
+		GraduationCap: GraduationCapIcon,
+		Moon: MoonIcon,
+		Palette: PaletteIcon,
+		Utensils: UtensilsIcon,
 		StickyNote: StickyNoteIcon,
 		TrendingUp: TrendingUpIcon,
 		Gamepad2: Gamepad2Icon,
@@ -400,6 +416,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const { manifest } = plugin;
 	const activity = pluginActivities.get()[manifest.id];
 	const title = pluginText(t, manifest.titleKey, manifest.name);
+	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 14, activity.accent) : undefined;
 	const sports = manifest.id === "com.island.live-sports" ? activity?.sports : undefined;
 	const shortTeam = (name: string) => (name.length > 12 ? `${name.slice(0, 10).trimEnd()}…` : name);
 	const view = {
@@ -410,6 +427,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		icon: renderPluginIcon(manifest.icon, 14, manifest.accentColor),
 		accent: activity?.accent || manifest.accentColor || "#a9a49b",
 		compact: {
+			icon: activityIcon,
+			sideLabel: activity?.sideLabel,
 			left: sports ? (
 				<div className="flex min-w-0 w-full items-center justify-between gap-1.5 text-[11px]">
 					<span className="flex min-w-0 flex-1 items-center gap-1">
@@ -426,7 +445,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				</div>
 			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
-					{renderPluginIcon(manifest.icon, 14)}
+					{activityIcon ?? renderPluginIcon(manifest.icon, 14)}
 					<span className="max-w-44 truncate">{activity?.left || title}</span>
 				</span>
 			),

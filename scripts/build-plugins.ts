@@ -26,6 +26,9 @@ async function buildPluginCss(widget: string) {
 			...(widget === "FestiveIslandWidget"
 				? [{ base: root, pattern: "src/core/plugins/widgets/festive/**/*.tsx", negated: false }]
 				: []),
+			...(widget === "ScheduleAssistantWidget"
+				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
+				: []),
 			{ base: root, pattern: "src/core/plugins/widgets/NeedsConfigCard.tsx", negated: false },
 			{ base: root, pattern: "src/components/ui/**/*.{ts,tsx}", negated: false },
 			{ base: root, pattern: "src/settings/components/Toggle.tsx", negated: false },
@@ -119,6 +122,7 @@ const entries: Record<string, string> = {
 	"com.island.smooth-tabs": "SmoothTabsWidget",
 	"com.island.pomodoro": "PomodoroWidget",
 	"com.island.timer": "TimerWidget",
+	"com.island.schedule-assistant": "ScheduleAssistantWidget",
 	"com.island.crypto-ticker": "CryptoTickerWidget",
 	"com.island.work-countdown": "WorkCountdownWidget",
 	"com.island.weather": "WeatherWidget",
@@ -180,6 +184,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		background = "import {StatusRingBackground as Background} from '../../src/core/plugins/widgets/StatusRingWidget';";
 	if (source.id === "com.island.smooth-tabs")
 		background = "import {SmoothTabsBackground as Background} from '../../src/core/plugins/widgets/SmoothTabsWidget';";
+	if (source.id === "com.island.schedule-assistant")
+		background =
+			"import {ScheduleAssistantBackground as Background,ScheduleAssistantConfigure} from '../../src/core/plugins/widgets/ScheduleAssistantWidget';";
 	const widgetExports =
 		source.id === "com.island.desktop-glass"
 			? ",DesktopGlassBackground"
@@ -193,7 +200,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	const islandAppearance =
 		source.id === "com.island.festive-island"
 			? ",Appearance:FestiveIslandAppearance,Configure:FestiveIslandConfigure"
-			: "";
+			: source.id === "com.island.schedule-assistant"
+				? ",Configure:ScheduleAssistantConfigure"
+				: "";
 	const entry = `import * as React from 'react';import {${widget}${widgetExports}} from '../../src/core/plugins/widgets/${widget}';${diagnose ? `import {${diagnose}} from '../diagnostics';` : ""}const sdk=globalThis.__ISLAND_PLUGIN_SDK__;${background}sdk.registerPlugin(${JSON.stringify(source.id)},${JSON.stringify(manifest.version)},{Panel:${widget}${source.id === "com.island.desktop-glass" ? ",Background:DesktopGlassBackground" : background ? ",Background" : ""}${islandAppearance}${diagnose ? `,diagnose:${diagnose}` : ""}});`;
 	const entryPath = join(generated, `${source.id}.tsx`);
 	await writeFile(entryPath, entry);
