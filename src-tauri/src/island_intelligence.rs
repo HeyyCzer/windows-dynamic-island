@@ -46,7 +46,7 @@ pub struct ChatRequest {
     pub messages: Vec<ChatMessage>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StreamEvent {
     request_id: String,
@@ -113,14 +113,6 @@ fn provider_settings(settings: &Value) -> Result<(String, String, String, u64), 
     };
     let api_key = get_string(settings, key_name)?.to_owned();
     let model = get_string(settings, model_key)?.to_owned();
-    let base = match provider.as_str() {
-        "openai" => "https://api.openai.com/v1".to_owned(),
-        "gemini" => "https://generativelanguage.googleapis.com/v1beta".to_owned(),
-        "qwen" => settings["qwenBaseUrl"].as_str().unwrap_or("https://dashscope.aliyuncs.com/compatible-mode/v1").to_owned(),
-        "deepseek" => "https://api.deepseek.com".to_owned(),
-        "custom" => get_string(settings, "customBaseUrl")?.to_owned(),
-        _ => unreachable!(),
-    };
     let timeout = settings["connectionTimeout"]
         .as_u64()
         .unwrap_or(45)
@@ -568,7 +560,7 @@ pub async fn island_intelligence_transcribe(
     let mut response = agent.post("https://api.openai.com/v1/audio/transcriptions")
         .header("Authorization", &format!("Bearer {key}"))
         .header("Content-Type", &format!("multipart/form-data; boundary={boundary}"))
-        .send_bytes(&body).map_err(|_| "Speech recognition request failed")?;
+        .send(&body).map_err(|_| "Speech recognition request failed")?;
     let status = response.status().as_u16();
     let text = response.body_mut().with_config().limit(1024 * 1024).read_to_string()
         .map_err(|_| "Could not read speech recognition response")?;
@@ -655,7 +647,7 @@ pub async fn island_intelligence_show_effect(
         .append_pair("reduceMotion", if reduce_motion { "1" } else { "0" })
         .finish();
     let url = WebviewUrl::App(format!("index.html?{query}").into());
-    let mut labels = Vec::new();
+    let mut labels: Vec<String> = Vec::new();
     for (index, monitor) in monitors.iter().enumerate() {
         let size = monitor.size();
         if size.width < 320 || size.height < 240 || size.width > 16_384 || size.height > 16_384 {
