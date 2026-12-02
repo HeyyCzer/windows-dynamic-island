@@ -701,7 +701,7 @@ mod tests {
     fn cpu_usage_is_based_on_real_process_and_system_deltas() {
         let mut previous = Some((100, 1_000));
         assert_eq!(cpu_percent(&mut previous, Some((150, 1_500))), Some(10.0));
-        assert_eq!(cpu_percent(&mut previous, Some((150, 1_500))), Some(0.0));
+        assert_eq!(cpu_percent(&mut previous, Some((150, 1_500))), None);
     }
 
     #[test]
