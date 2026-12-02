@@ -56,6 +56,7 @@ export function useIslandController(modules: IslandModule[]) {
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
 		onClose: () => {
+			shortcutModule.current = null;
 			if (entries.some((e) => e.module.id === tabMemory.tab && e.view.defaultTab === false)) {
 				tabMemory.setTab(null);
 			}
@@ -137,12 +138,11 @@ export function useIslandController(modules: IslandModule[]) {
 	const expand = useCallback(
 		(moduleId?: string) => {
 			shortcutModule.current = null;
-			hover.keepOpen(false, "shortcut");
 			if (moduleId) tabMemory.openOn(moduleId);
 			endPeek();
 			hover.expand();
 		},
-		[tabMemory.openOn, endPeek, hover.expand, hover.keepOpen],
+		[tabMemory.openOn, endPeek, hover.expand],
 	);
 
 	const collapse = useCallback(() => {
@@ -159,14 +159,13 @@ export function useIslandController(modules: IslandModule[]) {
 				return false;
 			}
 			shortcutModule.current = id;
-			hover.keepOpen(true, "shortcut");
 
 			tabMemory.openOn(id);
 			endPeek();
 			hover.expand();
 			return true;
 		},
-		[collapse, hover.keepOpen, hover.expand, tabMemory.openOn, endPeek, enabled],
+		[collapse, hover.expand, tabMemory.openOn, endPeek, enabled],
 	);
 
 	// The pinned video went back to the island: show the player for a moment.

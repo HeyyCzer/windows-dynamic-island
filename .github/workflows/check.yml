@@ -38,6 +38,9 @@ jobs:
       - name: Lint frontend
         run: bunx biome ci --error-on-warnings .
 
+      - name: Test frontend
+        run: bun test
+
       # Also produces `dist/`, which `tauri::generate_context!` embeds.
       - name: Build frontend
         run: bun run build

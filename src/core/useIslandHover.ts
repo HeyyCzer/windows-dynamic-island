@@ -9,6 +9,11 @@ const HOVER_OUT_DELAY = 200;
 const RESIZE_GRACE_MS = 2000;
 const RESIZE_OUT_DELAY = 1200;
 
+/** Keyboard shortcuts open the island but must not pin it open against pointer exit. */
+export function shouldRetainOpenHold(reason: string): boolean {
+	return reason !== "shortcut";
+}
+
 /** A stationary cursor over a newly shown overlay is not a hover gesture. */
 export function isPointerOpeningIntent(inside: boolean, cursorMoved: boolean) {
 	return inside && cursorMoved;
@@ -91,7 +96,7 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 
 	const keepOpen = useCallback(
 		(on: boolean, reason = "default") => {
-			if (on) holds.current.add(reason);
+			if (on && shouldRetainOpenHold(reason)) holds.current.add(reason);
 			else holds.current.delete(reason);
 			if (holds.current.size > 0) window.clearTimeout(timer.current);
 			else if (!locked.current && !pointerInside.current) transition(false);
