@@ -127,10 +127,28 @@ fn strip_rect(monitor: &Monitor) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
 
 fn apply(win: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
     let (position, size) = strip_rect(monitor);
+    // The blur HWND is independent of the WebView. Hide its old monitor bounds
+    // before placement so a monitor/DPI change cannot leave a stale glass patch.
+    crate::blur::hide(win.app_handle());
     // Position first: crossing to a monitor with another scale makes Windows
     // resize the window on its own, and the size below then fixes it up.
     win.set_position(position)?;
-    win.set_size(size)
+    win.set_size(size)?;
+    crate::diagnostics::record(
+        win.app_handle(),
+        "info",
+        "window",
+        &format!(
+            "Island overlay moved to {} at ({},{}), {}x{} physical pixels, scale {:.2}x.",
+            monitor.name().cloned().unwrap_or_else(|| "display".into()),
+            position.x,
+            position.y,
+            size.width,
+            size.height,
+            monitor.scale_factor(),
+        ),
+    );
+    Ok(())
 }
 
 /// Put the island on its monitor now (startup, tray "Recenter").

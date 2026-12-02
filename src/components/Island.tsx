@@ -62,6 +62,7 @@ export function Island() {
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
+	const [islandAnimating, setIslandAnimating] = useState(false);
 	const [taskbarCenter, setTaskbarCenter] = useState<number | null>(null);
 	useTauriEvent<number | null>("island://taskbar-center", setTaskbarCenter);
 	useEffect(() => {
@@ -92,6 +93,40 @@ export function Island() {
 		look.style,
 		mode === "expanded" || mode === "peek" ? "expanded" : mode === "compact" ? "collapsed" : "idle",
 	);
+	const taskCount = readNumberSetting(s, taskCountSetting);
+	const taskArrangement = readNumberSetting(s, mainTaskCountSetting);
+	useEffect(() => {
+		if (!isTauri) return;
+		void command("diagnostics_island_state", {
+			mode,
+			style: look.style,
+			layout: taskArrangement === 1 ? "single" : taskArrangement === 2 ? "pair" : "separated",
+			maxTasks: taskCount,
+			animation: islandAnimating ? "animating" : "idle",
+			activeTasks: ctl.activeTasks.length,
+			widthPercent: size.width,
+			heightPercent: size.height,
+			regions: collectIslandRegions(),
+		});
+	}, [mode, look.style, taskArrangement, taskCount, islandAnimating, ctl.activeTasks.length, size.width, size.height]);
+	useEffect(() => {
+		if (!isTauri) return;
+		const report = (error: unknown, source = "") => {
+			const stack = error instanceof Error ? error.stack?.split("\n").slice(1, 7).join("\n") : "";
+			if (!stack) return;
+			const category = source.includes("plugin") || stack.toLowerCase().includes("plugin") ? "plugin" : "rendering";
+			const name = error instanceof Error ? error.name : "Error";
+			void command("diagnostics_frontend_error", { category, message: `${name}\n${stack}` });
+		};
+		const onError = (event: ErrorEvent) => report(event.error, event.filename);
+		const onRejection = (event: PromiseRejectionEvent) => report(event.reason);
+		window.addEventListener("error", onError);
+		window.addEventListener("unhandledrejection", onRejection);
+		return () => {
+			window.removeEventListener("error", onError);
+			window.removeEventListener("unhandledrejection", onRejection);
+		};
+	}, []);
 	const taskBubbleSize = fitTaskBubbleSize(size.width, size.height);
 	const taskbarAligned = taskbarCenter !== null;
 	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
@@ -117,8 +152,6 @@ export function Island() {
 		big && statusPlugin && statusPlugin.customSettings.placement !== "taskbar" && statusReading ? (
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
-	const taskCount = readNumberSetting(s, taskCountSetting);
-	const taskArrangement = readNumberSetting(s, mainTaskCountSetting);
 	const layout = splitIslandTasks(
 		ctl.activeTasks,
 		taskArrangement,
@@ -355,6 +388,8 @@ export function Island() {
 							y: hidden ? -g.height - 12 - effectiveTop : 0,
 						}}
 						transition={transition}
+						onAnimationStart={() => setIslandAnimating(true)}
+						onAnimationComplete={() => setIslandAnimating(false)}
 						onClick={() => {
 							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
 						}}
@@ -442,4 +477,28 @@ export function Island() {
 			</div>
 		</IslandContext.Provider>
 	);
+}
+
+function collectIslandRegions() {
+	const regions: { label: string; x: number; y: number; width: number; height: number; visible: boolean }[] = [];
+	const main = document.querySelector<HTMLElement>("[data-island-surface]");
+	if (main) regions.push(toIslandRegion(main, "main-island"));
+	for (const [index, element] of Array.from(
+		document.querySelectorAll<HTMLElement>("[data-island-secondary-bubble]"),
+	).entries()) {
+		regions.push(toIslandRegion(element, `side-island-${index + 1}`));
+	}
+	return regions;
+}
+
+function toIslandRegion(element: HTMLElement, label: string) {
+	const rect = element.getBoundingClientRect();
+	return {
+		label,
+		x: rect.x,
+		y: rect.y,
+		width: rect.width,
+		height: rect.height,
+		visible: rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== "hidden",
+	};
 }

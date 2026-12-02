@@ -8,6 +8,8 @@
 //! is inside one of the rects reported by the frontend.
 
 use std::sync::Mutex;
+#[cfg(windows)]
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -26,6 +28,9 @@ const TOPMOST_REASSERT_TICKS: u32 = 120;
 
 /// Strip height in logical pixels (fits the tallest expanded panel + shadow + top margin).
 pub const STRIP_HEIGHT: f64 = 760.0;
+
+#[cfg(windows)]
+static DIAGNOSTIC_APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// The last window in front that wasn't one of ours: what "ask about the
 /// screen" captures, and where focus goes back to after typing in the island.
@@ -723,10 +728,12 @@ pub fn make_overlay(win: &WebviewWindow) {
     let Ok(hwnd) = win.hwnd() else {
         return;
     };
+    let _ = DIAGNOSTIC_APP.set(win.app_handle().clone());
     let hwnd = HWND(hwnd.0);
     unsafe {
         if !SetWindowSubclass(hwnd, Some(overlay_proc), OVERLAY_SUBCLASS, 0).as_bool() {
             log::warn!("island: could not subclass the window");
+            crate::diagnostics::record(win.app_handle(), "warning", "window", "Could not install island overlay style guard.");
             return;
         }
         // Rewrite the current styles through the filter.
@@ -742,6 +749,7 @@ pub fn make_overlay(win: &WebviewWindow) {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
     }
+    crate::diagnostics::record(win.app_handle(), "info", "window", "Island overlay window initialized.");
 }
 
 #[cfg(not(windows))]
@@ -763,7 +771,8 @@ unsafe extern "system" fn overlay_proc(
     use windows::Win32::UI::Shell::DefSubclassProc;
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_EXSTYLE, GWL_STYLE, STYLESTRUCT, SWP_NOACTIVATE, WINDOWPOS, WM_NCACTIVATE, WM_NCPAINT,
-        WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WM_DISPLAYCHANGE, WM_DPICHANGED, WM_POWERBROADCAST, WM_SHOWWINDOW, WM_STYLECHANGING, WM_WINDOWPOSCHANGING,
+        WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW, WS_SYSMENU,
     };
 
@@ -775,6 +784,79 @@ unsafe extern "system" fn overlay_proc(
         // Still delivered (tao tracks focus with it); lParam -1 tells
         // `DefWindowProc` not to repaint the non-client area.
         WM_NCACTIVATE => return unsafe { DefSubclassProc(hwnd, msg, wparam, LPARAM(-1)) },
+        WM_DISPLAYCHANGE => {
+            if let Some(app) = DIAGNOSTIC_APP.get() {
+                crate::blur::hide(app);
+                let _ = app.emit("island://refresh-overlay", ());
+                crate::diagnostics::record_throttled(
+                    app,
+                    "native-display-change",
+                    Duration::from_secs(3),
+                    "info",
+                    "display",
+                    "Windows reported a display mode change.",
+                );
+            }
+        }
+        WM_DPICHANGED => {
+            if let Some(app) = DIAGNOSTIC_APP.get() {
+                crate::blur::hide(app);
+                let _ = app.emit("island://refresh-overlay", ());
+                crate::diagnostics::record_throttled(
+                    app,
+                    "native-dpi-change",
+                    Duration::from_secs(3),
+                    "info",
+                    "display",
+                    "Windows reported a DPI change for the island window.",
+                );
+            }
+        }
+        WM_POWERBROADCAST => {
+            if let Some(app) = DIAGNOSTIC_APP.get() {
+                crate::blur::hide(app);
+                let _ = app.emit("island://refresh-overlay", ());
+                let state = match wparam.0 as u32 {
+                    0x0004 => "System is suspending.",
+                    0x0007 => "System resumed from suspend.",
+                    0x0012 => "System resumed automatically.",
+                    _ => "Windows reported a power-state change.",
+                };
+                crate::diagnostics::record_throttled(
+                    app,
+                    "native-power-state",
+                    Duration::from_secs(3),
+                    "info",
+                    "power",
+                    state,
+                );
+            }
+        }
+        WM_SHOWWINDOW => {
+            if let Some(app) = DIAGNOSTIC_APP.get() {
+                if wparam.0 == 0 {
+                    crate::blur::hide(app);
+                    crate::diagnostics::record_throttled(
+                        app,
+                        "native-island-hidden",
+                        Duration::from_millis(500),
+                        "info",
+                        "window",
+                        "Island window hidden; desktop glass was cleared.",
+                    );
+                } else {
+                    let _ = app.emit("island://refresh-overlay", ());
+                    crate::diagnostics::record_throttled(
+                        app,
+                        "native-island-shown",
+                        Duration::from_millis(500),
+                        "info",
+                        "window",
+                        "Island window shown.",
+                    );
+                }
+            }
+        }
         WM_STYLECHANGING if lparam.0 != 0 => {
             let change = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
             let which = wparam.0 as i32;

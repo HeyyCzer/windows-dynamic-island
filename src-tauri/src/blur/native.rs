@@ -123,8 +123,38 @@ pub fn update(app: &AppHandle, rect: Option<BlurRect>, effect: &str) {
             backdrop.hide();
             return;
         };
+        let Some(island) = app.get_webview_window(crate::window::ISLAND_LABEL) else {
+            backdrop.hide();
+            return;
+        };
+        // The backdrop has its own HWND, separate from the transparent WebView.
+        // Never let a stale blur window remain visible after the island is hidden.
+        if island.is_visible().ok() != Some(true) {
+            backdrop.hide();
+            return;
+        }
+        let valid_bounds = island
+            .inner_size()
+            .ok()
+            .zip(island.scale_factor().ok())
+            .is_some_and(|(size, scale)| {
+                scale.is_finite()
+                    && scale > 0.0
+                    && rect.fits_window(size.width as f64 / scale, size.height as f64 / scale)
+            });
+        if !valid_bounds {
+            backdrop.hide();
+            crate::diagnostics::record(
+                app,
+                "warning",
+                "rendering",
+                "Rejected desktop-glass bounds outside the island window.",
+            );
+            return;
+        }
         if let Err(error) = backdrop.update(app, rect, sigma) {
             backdrop.hide();
+            crate::diagnostics::record(app, "error", "rendering", &format!("Desktop-glass update failed: {error}"));
             log::warn!("desktop backdrop: {error}");
         }
     });

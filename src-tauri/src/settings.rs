@@ -235,8 +235,10 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .decorations(false)
         .background_color(tauri::webview::Color(12, 12, 16, 255))
         .build()?;
+    crate::diagnostics::record(app, "info", "window", "Settings window created.");
     win.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
+            crate::diagnostics::record(&handle, "info", "window", "Settings window destroyed.");
             restore_island(&handle);
         }
     });

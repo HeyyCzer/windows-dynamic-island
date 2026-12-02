@@ -45,7 +45,8 @@ export function unloadPlugin(id: string) {
 	const state = runtime.get()[id];
 	try {
 		state?.module?.dispose?.();
-	} catch {
+	} catch (error) {
+		reportPluginError(id, error);
 		console.error("Plugin cleanup failed", id);
 	}
 	if (state) {
@@ -135,6 +136,7 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 	})()
 		.catch((err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
+			reportPluginError(id, err);
 			if ((generations.get(id) || 0) === generation) {
 				const resource = resources.get(id);
 				if (resource) {
@@ -156,6 +158,12 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 		});
 	pending.set(requestKey, load);
 	return load;
+}
+
+function reportPluginError(id: string, error: unknown) {
+	if (!isTauri) return;
+	const stack = error instanceof Error ? error.stack?.split("\n").slice(1, 7).join("\n") : "";
+	if (stack) void command("diagnostics_frontend_error", { category: "plugin", message: `${id}\n${stack}` });
 }
 
 function useRuntime(plugin: InstalledPlugin) {

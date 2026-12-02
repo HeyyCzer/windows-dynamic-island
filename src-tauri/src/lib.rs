@@ -2,6 +2,7 @@ mod autostart;
 mod blur;
 mod capture_privacy;
 mod display;
+mod diagnostics;
 pub mod download_cleanup;
 mod file_drop;
 mod hub;
@@ -25,7 +26,7 @@ mod window;
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 use hub::Hub;
@@ -68,6 +69,9 @@ pub fn run() {
             let handle = app.handle().clone();
             download_cleanup::remove_legacy_tracker();
             app.manage(settings::Settings::load(&handle));
+            app.manage(diagnostics::Diagnostics::new(&handle));
+            diagnostics::record(&handle, "info", "application", "Application started.");
+            diagnostics::start_sampler(handle.clone());
             blur::setup(&handle)?;
 
             let hub = Arc::new(Hub::new(handle.clone()));
@@ -80,6 +84,35 @@ pub fn run() {
 
             if let Some(win) = app.get_webview_window(window::ISLAND_LABEL) {
                 window::make_overlay(&win);
+                let diagnostic_handle = handle.clone();
+                win.on_window_event(move |event| match event {
+                    WindowEvent::Moved(_) => diagnostics::record_throttled(
+                        &diagnostic_handle,
+                        "island-moved",
+                        std::time::Duration::from_secs(3),
+                        "info",
+                        "window",
+                        "Island window moved.",
+                    ),
+                    WindowEvent::Resized(_) => diagnostics::record_throttled(
+                        &diagnostic_handle,
+                        "island-resized",
+                        std::time::Duration::from_secs(3),
+                        "info",
+                        "window",
+                        "Island window size changed.",
+                    ),
+                    WindowEvent::ScaleFactorChanged { .. } => diagnostics::record_throttled(
+                        &diagnostic_handle,
+                        "island-dpi",
+                        std::time::Duration::from_secs(3),
+                        "info",
+                        "display",
+                        "Island DPI scale changed.",
+                    ),
+                    WindowEvent::Destroyed => diagnostics::record(&diagnostic_handle, "info", "window", "Island window destroyed."),
+                    _ => {}
+                });
                 display::place(&win)?;
                 win.set_ignore_cursor_events(true)?;
                 win.show()?;
@@ -110,6 +143,12 @@ pub fn run() {
             window::restore_focus,
             display::list_monitors,
             display::island_taskbar_center,
+            diagnostics::diagnostics_snapshot,
+            diagnostics::diagnostics_logs,
+            diagnostics::diagnostics_clear_logs,
+            diagnostics::diagnostics_set_page_open,
+            diagnostics::diagnostics_island_state,
+            diagnostics::diagnostics_frontend_error,
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,

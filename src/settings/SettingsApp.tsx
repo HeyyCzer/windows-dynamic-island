@@ -1,4 +1,12 @@
-import { CommandIcon, InfoIcon, LayoutGridIcon, PaletteIcon, SettingsIcon, StoreIcon } from "lucide-react";
+import {
+	ActivityIcon,
+	CommandIcon,
+	InfoIcon,
+	LayoutGridIcon,
+	PaletteIcon,
+	SettingsIcon,
+	StoreIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
@@ -9,6 +17,7 @@ import { NavItem, NavSection } from "./components/NavItem";
 import { TitleBar } from "./components/TitleBar";
 import { AboutPage } from "./pages/AboutPage";
 import { AppearancePage } from "./pages/AppearancePage";
+import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { MarketplacePage } from "./pages/MarketplacePage";
 import { ModulePage } from "./pages/ModulePage";
@@ -89,6 +98,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 						label={t("marketplace.title")}
 					/>
 					<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
+					<NavItem to="/diagnostics" icon={<ActivityIcon size={14} />} label={t("diagnostics.title")} />
 					<div className="flex-1" />
 					<NavItem to="/about" icon={<InfoIcon size={15} />} label={t("settings.about.title")} />
 				</nav>
@@ -106,6 +116,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 								<Route path="plugins/:id" element={<PluginPage values={values} />} />
 								<Route path="marketplace" element={<MarketplacePage />} />
 								<Route path="shortcuts" element={<ShortcutsPage values={values} />} />
+								<Route path="diagnostics" element={<DiagnosticsPage values={values} />} />
 								<Route path="about" element={<AboutPage values={values} />} />
 							</Routes>
 						</Page>

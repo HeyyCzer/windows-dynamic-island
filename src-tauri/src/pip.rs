@@ -67,6 +67,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .visible(false)
         .background_color(tauri::webview::Color(0, 0, 0, 255))
         .build()?;
+    crate::diagnostics::record(app, "info", "window", "Picture-in-picture window created.");
 
     let scale = win.scale_factor()?;
     let size = win.outer_size()?;
@@ -91,6 +92,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     win.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
+            crate::diagnostics::record(&handle, "info", "window", "Picture-in-picture window destroyed.");
             let _ = handle.emit(CHANGED_EVENT, false);
         }
     });

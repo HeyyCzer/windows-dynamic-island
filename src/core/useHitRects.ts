@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect } from "react";
 import { command, isTauri } from "./bridge";
@@ -18,6 +19,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean) {
 		let last = "";
 		let disposed = false;
 		let stopWatchingMove: (() => void) | undefined;
+		let stopWatchingRefresh: (() => void) | undefined;
 		// Moving the native window can leave all CSS bounds unchanged.
 		void getCurrentWindow()
 			.onMoved(() => {
@@ -26,6 +28,14 @@ export function useHitRects(blurEffect: string, roundedTop: boolean) {
 			.then((unlisten) => {
 				if (disposed) unlisten();
 				else stopWatchingMove = unlisten;
+			})
+			.catch(console.error);
+		void listen("island://refresh-overlay", () => {
+			last = "";
+		})
+			.then((unlisten) => {
+				if (disposed) unlisten();
+				else stopWatchingRefresh = unlisten;
 			})
 			.catch(console.error);
 
@@ -76,6 +86,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean) {
 		return () => {
 			disposed = true;
 			stopWatchingMove?.();
+			stopWatchingRefresh?.();
 			cancelAnimationFrame(raf);
 		};
 	}, [blurEffect, roundedTop]);
