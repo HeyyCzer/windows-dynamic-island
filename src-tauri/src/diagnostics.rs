@@ -100,10 +100,12 @@ impl Diagnostics {
             .unwrap_or_else(|_| std::env::temp_dir().join("island-for-windows"))
             .join("diagnostics.jsonl");
         let logs = std::fs::read_to_string(&log_path)
-            .ok()
-            .into_iter()
-            .flat_map(|text| text.lines().filter_map(|line| serde_json::from_str(line).ok()))
-            .collect::<VecDeque<DiagnosticLog>>();
+            .map(|text| {
+                text.lines()
+                    .filter_map(|line| serde_json::from_str(line).ok())
+                    .collect::<VecDeque<DiagnosticLog>>()
+            })
+            .unwrap_or_default();
         let logs = logs.into_iter().rev().take(LOG_LIMIT).collect::<Vec<_>>().into_iter().rev().collect();
         Self {
             started: Instant::now(),
@@ -621,7 +623,7 @@ fn window_info(app: &AppHandle) -> Vec<WindowInfo> {
 #[cfg(windows)]
 fn native_windows(labels: &std::collections::HashMap<isize, String>) -> Vec<WindowInfo> {
     use windows::Win32::{
-        Foundation::{BOOL, HWND, LPARAM, RECT},
+        Foundation::{HWND, LPARAM, RECT},
         Graphics::{Dwm::DwmIsCompositionEnabled, Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST}},
         System::Threading::GetCurrentProcessId,
         UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::{EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, WS_EX_LAYERED}},
@@ -631,7 +633,7 @@ fn native_windows(labels: &std::collections::HashMap<isize, String>) -> Vec<Wind
         labels: std::collections::HashMap<isize, String>,
         entries: Vec<WindowInfo>,
     }
-    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> windows::core::BOOL {
         let scan = unsafe { &mut *(lparam.0 as *mut Scan) };
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
@@ -716,3 +718,4 @@ mod tests {
         assert_eq!(scrub("password= \"secret value\""), "password= \"[redacted]\"");
     }
 }
+
