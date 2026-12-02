@@ -100,8 +100,10 @@ pub(crate) fn save_plugins(
     expected: Option<Value>,
 ) -> Result<Value, String> {
     let settings = app.state::<Settings>();
+    let previous_plugins;
     let snapshot = {
         let mut data = settings.data.lock().unwrap();
+        previous_plugins = data.get("plugins.installed").cloned().unwrap_or_else(|| Value::Array(Vec::new()));
         if let Some(expected) = expected {
             let mut public = data
                 .get("plugins.installed")
@@ -148,6 +150,7 @@ pub(crate) fn save_plugins(
         *data = next;
         data.clone()
     };
+    crate::providers::credentials::delete_replaced_plugin_credentials(&previous_plugins, &value);
     let _ = app.emit(CHANGED_EVENT, public_settings(snapshot));
     Ok(value)
 }
@@ -385,3 +388,4 @@ pub fn get_autostart(app: AppHandle) -> bool {
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
     crate::autostart::set(&app, enabled)
 }
+

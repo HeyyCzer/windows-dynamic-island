@@ -74,6 +74,33 @@ pub(crate) fn store_plugin_settings(plugins: &mut serde_json::Value) -> Result<(
     Ok(())
 }
 
+/// Remove credential entries whose references were replaced or removed by a plugin save.
+pub(crate) fn delete_replaced_plugin_credentials(previous: &serde_json::Value, next: &serde_json::Value) {
+    let Some(previous) = previous.as_array() else { return };
+    let next = next.as_array();
+    for plugin in previous {
+        let Some(id) = plugin["manifest"]["id"].as_str() else { continue };
+        let Some(old_settings) = plugin["customSettings"].as_object() else { continue };
+        let new_settings = next
+            .and_then(|rows| rows.iter().find(|row| row["manifest"]["id"] == id))
+            .and_then(|row| row["customSettings"].as_object());
+        for (key, value) in old_settings {
+            let Some(reference) = value.as_str() else { continue };
+            let target = if reference == PLUGIN_REFERENCE {
+                Some(plugin_target(id, key))
+            } else {
+                reference_id(reference).map(|version| format!("{}/{version}", plugin_target(id, key)))
+            };
+            if new_settings.and_then(|settings| settings.get(key)) == Some(value) {
+                continue;
+            }
+            if let Some(target) = target {
+                let _ = delete(&target);
+            }
+        }
+    }
+}
+
 pub(crate) fn resolve_plugin_settings(id: &str, plugin: &serde_json::Value) -> serde_json::Value {
     let mut settings = plugin["customSettings"].clone();
     if let Some(settings) = settings.as_object_mut() {
@@ -216,3 +243,4 @@ pub fn write(_target: &str, _secret: &str) -> Result<(), String> {
 pub fn delete(_target: &str) -> Result<(), String> {
     Ok(())
 }
+

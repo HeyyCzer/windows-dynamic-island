@@ -404,6 +404,11 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         .get("diagnostics.detailedLogging")
         .and_then(|value| value.as_bool())
         .unwrap_or(false);
+    let island_intelligence = crate::island_intelligence::diagnostic_status(
+        &app.state::<crate::settings::Settings>(),
+        &app.state::<crate::island_intelligence::Requests>(),
+        &app.state::<crate::island_intelligence::EffectWindows>(),
+    );
 
     let (cpu_percent, history, island, rendering_errors, should_log_detailed, warnings) = {
         let mut inner = diagnostics.inner.lock().unwrap();
@@ -466,6 +471,7 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         "activeWindows": active_window_count,
         "activeActivities": active_activities,
         "renderingErrors": rendering_errors,
+        "islandIntelligence": island_intelligence,
         "windows": active_windows,
         "island": {
             "mode": island.mode,
@@ -719,4 +725,5 @@ mod tests {
         assert_eq!(scrub("password= \"secret value\""), "password= \"[redacted]\"");
     }
 }
+
 

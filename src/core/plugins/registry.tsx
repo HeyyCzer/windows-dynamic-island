@@ -214,9 +214,10 @@ function withMemoryCredentials(plugin: InstalledPlugin): InstalledPlugin {
 	memoryCredentials.set(plugin.manifest.id, secrets);
 	return { ...plugin, customSettings };
 }
-export function useResolvedPluginSettings(plugin: InstalledPlugin | undefined) {
+export function useResolvedPluginSettings(plugin: InstalledPlugin | undefined, resolveCredentials = true) {
 	const [resolved, setResolved] = useState<{ plugin: InstalledPlugin; settings: Record<string, unknown> }>();
-	const needsResolution = !!plugin && Object.values(plugin.customSettings).some(isPluginCredentialReference);
+	const needsResolution =
+		resolveCredentials && !!plugin && Object.values(plugin.customSettings).some(isPluginCredentialReference);
 	useEffect(() => {
 		if (!plugin || !needsResolution) return;
 		let current = true;
@@ -584,3 +585,4 @@ export function createPluginModule(plugin: InstalledPlugin): IslandModule {
 		},
 	};
 }
+

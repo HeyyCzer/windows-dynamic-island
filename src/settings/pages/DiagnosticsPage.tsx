@@ -5,6 +5,7 @@ import { Card, Desc, RowText } from "../../components/ui/card";
 import { command, isTauri } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { readSetting, type SettingDef, setSetting } from "../../core/settings";
+import type { MessageKey } from "../../locales/keys.gen";
 import { Title } from "../components/Heading";
 import { Toggle } from "../components/Toggle";
 
@@ -45,6 +46,22 @@ type Snapshot = {
 	activeWindows: number;
 	activeActivities: number;
 	renderingErrors: number;
+	islandIntelligence: {
+		installed: boolean;
+		enabled: boolean;
+		provider: string;
+		credentialConfigured: boolean;
+		connectionState: string;
+		lastLatencyMs: number | null;
+		activeRequests: number;
+		renderingState: string;
+		overlayWindows: number;
+		animationFps: number | null;
+		memoryUsageBytes: number | null;
+		audioCapture: boolean;
+		apiErrors: number;
+		renderingErrors: number;
+	};
 	windows: WindowInfo[];
 	island: {
 		mode: string;
@@ -59,6 +76,17 @@ type Snapshot = {
 	};
 	history: Sample[];
 	sampledAt: string;
+};
+
+const aiConnectionKeys: Record<string, MessageKey> = {
+	connected: "diagnostics.ai.connection.connected",
+	error: "diagnostics.ai.connection.error",
+	"not-tested": "diagnostics.ai.connection.not-tested",
+	inactive: "diagnostics.ai.connection.inactive",
+};
+const aiRenderingKeys: Record<string, MessageKey> = {
+	active: "diagnostics.ai.rendering.active",
+	idle: "diagnostics.ai.rendering.idle",
 };
 
 const detailedLogging: SettingDef<boolean> = {
@@ -206,6 +234,71 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 						})}
 					</span>
 				</div>
+			</Card>
+
+			<Card collapsible heading={t("diagnostics.aiTitle")}>
+				<div className="grid grid-cols-2 gap-2 py-3 sm:grid-cols-3">
+					{(
+						[
+							[
+								"aiInstalled",
+								snapshot?.islandIntelligence.installed
+									? t("diagnostics.ai.installed")
+									: t("diagnostics.ai.notInstalled"),
+							],
+							["aiProvider", snapshot?.islandIntelligence.provider ?? "N/A"],
+							[
+								"aiConnection",
+								snapshot
+									? t(
+											aiConnectionKeys[snapshot.islandIntelligence.connectionState] ??
+												"diagnostics.ai.connection.inactive",
+										)
+									: "N/A",
+							],
+							[
+								"aiKey",
+								snapshot?.islandIntelligence.credentialConfigured
+									? t("diagnostics.ai.configured")
+									: t("diagnostics.ai.notConfigured"),
+							],
+							[
+								"aiLatency",
+								snapshot?.islandIntelligence.lastLatencyMs == null
+									? "N/A"
+									: `${snapshot.islandIntelligence.lastLatencyMs} ms`,
+							],
+							["aiRequests", formatCount(snapshot?.islandIntelligence.activeRequests ?? null)],
+							[
+								"aiRendering",
+								snapshot
+									? t(aiRenderingKeys[snapshot.islandIntelligence.renderingState] ?? "diagnostics.ai.rendering.idle")
+									: "N/A",
+							],
+							["aiOverlays", formatCount(snapshot?.islandIntelligence.overlayWindows ?? null)],
+							[
+								"aiFps",
+								snapshot?.islandIntelligence.animationFps == null
+									? "N/A"
+									: `${snapshot.islandIntelligence.animationFps} FPS`,
+							],
+							["aiMemory", formatBytes(snapshot?.islandIntelligence.memoryUsageBytes ?? null)],
+							[
+								"aiAudio",
+								snapshot
+									? snapshot.islandIntelligence.audioCapture
+										? t("diagnostics.ai.active")
+										: t("diagnostics.ai.inactive")
+									: "N/A",
+							],
+							["aiErrors", formatCount(snapshot?.islandIntelligence.apiErrors ?? null)],
+							["aiRenderErrors", formatCount(snapshot?.islandIntelligence.renderingErrors ?? null)],
+						] as const
+					).map(([key, value]) => (
+						<Metric key={key} label={t(`diagnostics.ai.${key}`)} value={value} />
+					))}
+				</div>
+				<Desc>{t("diagnostics.aiPrivacy")}</Desc>
 			</Card>
 
 			<Card collapsible defaultOpen heading={t("diagnostics.windowTitle")}>
@@ -401,3 +494,4 @@ function formatBytes(value: number | null) {
 function formatCount(value: number | null) {
 	return value == null ? "N/A" : value.toLocaleString();
 }
+

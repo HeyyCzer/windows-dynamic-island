@@ -15,6 +15,8 @@ export interface Diagnostic {
 }
 export interface PluginModule {
 	Panel: ComponentType<{ settings: Record<string, unknown> }>;
+	/** Keep Credential Manager values native-only for plugins that call protected commands. */
+	resolveCredentials?: boolean;
 	Background?: ComponentType<{ settings: Record<string, unknown> }>;
 	Appearance?: ComponentType<{ settings: Record<string, unknown>; layout: IslandOverlayLayout }>;
 	Configure?: ComponentType<{
@@ -176,7 +178,7 @@ function useRuntime(plugin: InstalledPlugin) {
 export function ExternalPluginPanel({ plugin }: { plugin: InstalledPlugin }) {
 	const state = useRuntime(plugin);
 	const t = useT();
-	const settings = useResolvedPluginSettings(plugin);
+	const settings = useResolvedPluginSettings(plugin, !!state?.module && state.module.resolveCredentials !== false);
 	const Panel = state?.module?.Panel;
 	if (Panel && settings) return <Panel key={state.key} settings={settings} />;
 	return (
@@ -205,7 +207,7 @@ export function ExternalPluginPanel({ plugin }: { plugin: InstalledPlugin }) {
 export function ExternalPluginAppearance({ plugin, layout }: { plugin: InstalledPlugin; layout: IslandOverlayLayout }) {
 	const state = useRuntime(plugin);
 	const Appearance = state?.module?.Appearance;
-	const settings = useResolvedPluginSettings(plugin);
+	const settings = useResolvedPluginSettings(plugin, !!state?.module && state.module.resolveCredentials !== false);
 	return Appearance && settings ? <Appearance key={state.key} settings={settings} layout={layout} /> : null;
 }
 
@@ -232,7 +234,7 @@ export function ExternalPluginConfigure({
 function Background({ plugin }: { plugin: InstalledPlugin }) {
 	const state = useRuntime(plugin);
 	const Owner = state?.module?.Background;
-	const settings = useResolvedPluginSettings(plugin);
+	const settings = useResolvedPluginSettings(plugin, !!state?.module && state.module.resolveCredentials !== false);
 	return Owner && settings ? <Owner key={state.key} settings={settings} /> : null;
 }
 export function PluginBackgrounds({ plugins }: { plugins: InstalledPlugin[] }) {
@@ -269,3 +271,4 @@ export async function diagnosePlugin(plugin: InstalledPlugin, settings: Record<s
 	const redact = (value: string) => secrets.reduce((text, secret) => text.replaceAll(secret, "••••"), value);
 	return { ...result, message: redact(result.message), details: result.details && redact(result.details) };
 }
+

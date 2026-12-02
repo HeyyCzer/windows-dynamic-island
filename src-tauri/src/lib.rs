@@ -7,6 +7,7 @@ pub mod download_cleanup;
 mod file_drop;
 mod hub;
 mod i18n;
+mod island_intelligence;
 mod navopath;
 mod uniscout;
 mod sports;
@@ -62,6 +63,8 @@ pub fn run() {
                 .build(),
         )
         .manage(status_ring::TaskbarRing::default())
+        .manage(island_intelligence::Requests::default())
+        .manage(island_intelligence::EffectWindows::default())
         .manage(window::HitState::default())
         .manage(window::DragState::default())
         .manage(i18n::Locale::default())
@@ -173,6 +176,15 @@ pub fn run() {
             plugins::plugin_save_settings,
             plugins::plugin_resolve_settings,
             plugins::plugin_steam_friends,
+            island_intelligence::island_intelligence_chat,
+            island_intelligence::island_intelligence_cancel,
+            island_intelligence::island_intelligence_models,
+            island_intelligence::island_intelligence_test_connection,
+            island_intelligence::island_intelligence_transcribe,
+            island_intelligence::island_intelligence_speak,
+            island_intelligence::island_intelligence_set_audio_capture,
+            island_intelligence::island_intelligence_show_effect,
+            island_intelligence::island_intelligence_stop_effect,
             updater::check_update,
             updater::install_update,
             i18n::set_locale,
@@ -196,3 +208,4 @@ fn open_module(app: &AppHandle, id: &str) {
 	}
 	let _ = app.emit("island://toggle-module", id);
 }
+

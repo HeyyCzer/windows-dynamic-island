@@ -116,6 +116,7 @@ const sdkPlugin: BunPlugin = {
 	},
 };
 const entries: Record<string, string> = {
+	"com.island.island-intelligence": "IslandIntelligenceWidget",
 	"com.island.live-sports": "LiveSportsWidget",
 	"com.island.uniscout": "UniScoutWidget",
 	"com.island.status-ring": "StatusRingWidget",
@@ -166,7 +167,7 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		...source,
 		sdkVersion: source.sdkVersion ?? 1,
 		guide: PLUGIN_GUIDES[source.id],
-		permissions: ["在灵动岛窗口执行代码", "使用宿主提供的界面与系统接口"],
+		permissions: source.permissions ?? ["在灵动岛窗口执行代码", "使用宿主提供的界面与系统接口"],
 	};
 	const diagnose = diagnosticNames[source.id];
 	let background = "";
@@ -202,8 +203,13 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 			? ",Appearance:FestiveIslandAppearance,Configure:FestiveIslandConfigure"
 			: source.id === "com.island.schedule-assistant"
 				? ",Configure:ScheduleAssistantConfigure"
-				: "";
-	const entry = `import * as React from 'react';import {${widget}${widgetExports}} from '../../src/core/plugins/widgets/${widget}';${diagnose ? `import {${diagnose}} from '../diagnostics';` : ""}const sdk=globalThis.__ISLAND_PLUGIN_SDK__;${background}sdk.registerPlugin(${JSON.stringify(source.id)},${JSON.stringify(manifest.version)},{Panel:${widget}${source.id === "com.island.desktop-glass" ? ",Background:DesktopGlassBackground" : background ? ",Background" : ""}${islandAppearance}${diagnose ? `,diagnose:${diagnose}` : ""}});`;
+				: source.id === "com.island.island-intelligence"
+					? ",Configure:IslandIntelligenceConfigure,dispose:IslandIntelligenceDispose"
+					: "";
+	const intelligenceExports =
+		source.id === "com.island.island-intelligence" ? ",IslandIntelligenceConfigure,IslandIntelligenceDispose" : "";
+	const credentialPolicy = source.id === "com.island.island-intelligence" ? ",resolveCredentials:false" : "";
+	const entry = `import * as React from 'react';import {${widget}${widgetExports}${intelligenceExports}} from '../../src/core/plugins/widgets/${widget}';${diagnose ? `import {${diagnose}} from '../diagnostics';` : ""}const sdk=globalThis.__ISLAND_PLUGIN_SDK__;${background}sdk.registerPlugin(${JSON.stringify(source.id)},${JSON.stringify(manifest.version)},{Panel:${widget}${source.id === "com.island.desktop-glass" ? ",Background:DesktopGlassBackground" : background ? ",Background" : ""}${islandAppearance}${credentialPolicy}${diagnose ? `,diagnose:${diagnose}` : ""}});`;
 	const entryPath = join(generated, `${source.id}.tsx`);
 	await writeFile(entryPath, entry);
 	const result = await Bun.build({
@@ -245,3 +251,4 @@ for (const plugin of community) {
 const index = `${JSON.stringify({ formatVersion: 1, sdkVersion: 1, version: release.version, plugins: descriptors }, null, 2)}\n`;
 await writeFile(join(root, "plugins/catalog.json"), index);
 console.log(`Built ${selectedId ? 1 : descriptors.length} independent packages`);
+

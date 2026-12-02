@@ -1,6 +1,6 @@
 [package]
 name = "dynamic-island"
-version = "0.8.10"
+version = "0.8.11"
 description = "Island for Windows"
 license = "GPL-3.0-or-later"
 edition = "2024"
@@ -120,3 +120,4 @@ lto = true # Enables link-time-optimizations.
 opt-level = "s" # Prioritizes small binary size. Use `3` if you prefer speed.
 panic = "abort" # Higher performance by disabling panic handlers.
 strip = true # Ensures debug symbols are removed.
+

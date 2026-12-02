@@ -68,6 +68,7 @@ jobs:
           bun run plugins:build --only=com.island.navopath
           bun run plugins:build --only=com.island.obsidian
           bun run plugins:build --only=com.island.vpn
+          bun run plugins:build --only=com.island.island-intelligence
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
@@ -190,3 +191,4 @@ jobs:
         run: |
           $packages = @(Get-ChildItem plugins/dist -Filter '*.island-plugin.json' | ForEach-Object FullName)
           gh release upload plugins @packages plugins/catalog.json --clobber
+

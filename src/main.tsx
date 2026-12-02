@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { Island } from "./components/Island";
 import { StatusRingTaskbar } from "./components/island/StatusRingTaskbar";
@@ -10,9 +10,15 @@ import { SettingsApp } from "./settings/SettingsApp";
 import "./styles.css";
 
 const initialLabel = isTauri ? getCurrentWindow().label : location.hash.slice(1) || "island";
+const IntelligenceOverlay = lazy(() =>
+	import("./modules/island-intelligence/IslandIntelligenceOverlay").then((module) => ({
+		default: module.IslandIntelligenceOverlay,
+	})),
+);
+const isIntelligenceOverlay = (label: string) => label.startsWith("island-intelligence-overlay-");
 const initialization = Promise.allSettled([
-	initialLabel !== "status-ring" ? startBridge() : Promise.resolve(),
-	startSettings(),
+	initialLabel !== "status-ring" && !isIntelligenceOverlay(initialLabel) ? startBridge() : Promise.resolve(),
+	!isIntelligenceOverlay(initialLabel) ? startSettings() : Promise.resolve(),
 ]).then((results) => {
 	for (const result of results) {
 		if (result.status === "rejected") console.error("Island startup state could not be loaded:", result.reason);
@@ -79,6 +85,13 @@ function RootApp() {
 		return () => window.removeEventListener("hashchange", update);
 	}, []);
 
+	if (isIntelligenceOverlay(label))
+		return (
+			<Suspense fallback={null}>
+				<IntelligenceOverlay />
+			</Suspense>
+		);
+
 	// Keep the island visible in its default collapsed shape while persisted
 	// settings and provider snapshots hydrate. Other windows can wait for them.
 	if (!initialized && label !== "island") return null;
@@ -119,3 +132,4 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 		<RootApp />
 	</React.StrictMode>,
 );
+
