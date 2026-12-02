@@ -311,6 +311,7 @@ pub fn diagnostics_set_page_open(app: AppHandle, open: bool) {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Tauri maps these fields directly to the frontend invoke payload.
 pub fn diagnostics_island_state(
     app: AppHandle,
     mode: String,
