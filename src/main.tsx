@@ -132,4 +132,3 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 		<RootApp />
 	</React.StrictMode>,
 );
-
