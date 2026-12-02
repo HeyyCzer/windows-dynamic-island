@@ -1708,4 +1708,3 @@ export type MessageKey =
 	| "system.memory.top"
 	| "system.memory.detail"
 	| "system.decimal";
-
