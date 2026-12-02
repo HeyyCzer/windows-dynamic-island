@@ -494,4 +494,3 @@ function formatBytes(value: number | null) {
 function formatCount(value: number | null) {
 	return value == null ? "N/A" : value.toLocaleString();
 }
-
