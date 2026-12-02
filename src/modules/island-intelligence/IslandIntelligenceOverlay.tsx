@@ -308,4 +308,3 @@ export function IslandIntelligenceOverlay() {
 		<canvas ref={canvasRef} className="pointer-events-none fixed inset-0 block" style={{ background: "transparent" }} />
 	);
 }
-
