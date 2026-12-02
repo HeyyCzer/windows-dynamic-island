@@ -1,6 +1,6 @@
 import { Activity, CalendarDays, Music2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { SideBubbles } from "../../components/island/Bubbles";
 import {
 	cornerRadius,
@@ -10,7 +10,7 @@ import {
 	variantOf,
 } from "../../components/island/geometry";
 import { NotchEars } from "../../components/island/NotchEars";
-import { Card, Row } from "../../components/ui/card";
+import { Card, Row, SettingsInterfaceContext } from "../../components/ui/card";
 import { NumberField, Select } from "../../components/ui/form";
 import { useAppearance } from "../../core/appearance";
 import { command, isTauri } from "../../core/bridge";
@@ -35,10 +35,12 @@ import {
 } from "../../core/settings";
 import type { ModuleEntry } from "../../core/types";
 import { Title } from "../components/Heading";
+import { IslandSizeEditor } from "../components/IslandSizeEditor";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
+	const interfaceStyle = useContext(SettingsInterfaceContext);
 	const plugins = useInstalledPlugins();
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
@@ -81,19 +83,23 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
-			{(["windows", "dynamic"] as const).map((mode) => (
-				<Card
-					key={mode}
-					heading={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
-					collapsible
-				>
-					{(["idle", "collapsed", "expanded"] as const).map((state) => {
-						const defs = islandSizeSettings(mode, state);
-						const size = readIslandSize(values, mode, state);
-						return <SizeRows key={defs.width.key} defs={defs} size={size} />;
-					})}
-				</Card>
-			))}
+			{interfaceStyle === "modern" ? (
+				<IslandSizeEditor values={values} />
+			) : (
+				(["windows", "dynamic"] as const).map((mode) => (
+					<Card
+						key={mode}
+						heading={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
+						collapsible
+					>
+						{(["idle", "collapsed", "expanded"] as const).map((state) => {
+							const defs = islandSizeSettings(mode, state);
+							const size = readIslandSize(values, mode, state);
+							return <SizeRows key={defs.width.key} defs={defs} size={size} />;
+						})}
+					</Card>
+				))
+			)}
 			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
 				<NumberSettingRow def={positionSettings.horizontalOffset} value={readHorizontalOffset(values)} unit="px" />
 				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />

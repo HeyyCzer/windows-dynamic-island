@@ -190,8 +190,13 @@ export function fitTaskBubbleSize(widthPercent: number, heightPercent: number) {
 }
 
 /** Fit a compact icon into a scaled side-island viewport without clipping its intrinsic content. */
-export function fitSideIslandIcon(viewportSize: number, intrinsicSize = SIDE_ICON_BASE_SIZE) {
-	const size = Math.max(0, viewportSize);
+export function fitSideIslandIcon(
+	viewportWidth: number,
+	viewportHeight = viewportWidth,
+	intrinsicSize = SIDE_ICON_BASE_SIZE,
+	safeInset = 0,
+) {
+	const size = Math.max(0, Math.min(viewportWidth, viewportHeight) - Math.max(0, safeInset) * 2);
 	const baseSize = Math.max(1, intrinsicSize);
 	return { viewportSize: size, baseSize, scale: size / baseSize };
 }

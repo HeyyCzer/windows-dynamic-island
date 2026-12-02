@@ -200,6 +200,7 @@ export function Island() {
 		secondaryTask,
 		expandedTaskEntries,
 		taskBubbleSize.widthScale,
+		taskBubbleSize.heightScale,
 	);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;

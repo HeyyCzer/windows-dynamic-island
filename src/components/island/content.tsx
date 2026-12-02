@@ -39,6 +39,7 @@ export function islandContent(
 	secondaryTask?: IslandController["activeTasks"][number],
 	expandedTasks: ModuleEntry[] = [],
 	secondaryScale = 1,
+	secondaryHeightScale = 1,
 ): { key: string; node: ReactNode } {
 	const { mode, primary, focused } = ctl;
 	const windows = look.style === "windows";
@@ -80,10 +81,14 @@ export function islandContent(
 							) : (
 								<span
 									className={cn(
-										"grid size-6 shrink-0 place-items-center [&_svg]:size-5",
+										"grid shrink-0 place-items-center [&_img]:size-full [&_svg]:size-full",
 										look.blurEffect !== "none" &&
 											"rounded-full bg-black/60 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]",
 									)}
+									style={{
+										width: 20 * Math.min(secondaryScale, secondaryHeightScale),
+										height: 20 * Math.min(secondaryScale, secondaryHeightScale),
+									}}
 								>
 									{secondaryTask.view.compact?.icon ?? secondaryTask.view.icon}
 								</span>

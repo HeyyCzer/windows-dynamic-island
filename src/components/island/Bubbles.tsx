@@ -113,8 +113,18 @@ export function SideBubbles({
 					const secondaryContent = role === "task" ? item?.view.compact?.secondary : undefined;
 					const notch = shape === "notch";
 					const scale = Math.min(row.size.scale, height / 38);
-					const iconSize = Math.min(width * 0.52, 20 * scale);
-					const iconFit = fitSideIslandIcon(iconSize);
+					// Fit against the final capsule bounds on both axes, with an inner
+					// safety inset. A percentage-derived icon size could still meet the
+					// clip edge after the rendered capsule height was constrained.
+					const iconWidth = Math.min(width * 0.52, 20 * row.size.scale);
+					const iconHeight = height * 0.58;
+					const iconFit = fitSideIslandIcon(
+						iconWidth,
+						iconHeight,
+						SIDE_ICON_BASE_SIZE,
+						Math.min(0.6, Math.min(iconWidth, iconHeight) * 0.035),
+					);
+					const secondaryScale = Math.min(1, width / 84, height / 38);
 					return (
 						<motion.button
 							key={role === "task" ? id : role}
@@ -186,8 +196,16 @@ export function SideBubbles({
 									}}
 								>
 									{secondaryContent ? (
-										<span className="pointer-events-none flex min-w-0 items-center justify-center">
-											{secondaryContent}
+										<span
+											className="pointer-events-none relative grid shrink-0 place-items-center overflow-hidden"
+											style={{ width, height }}
+										>
+											<span
+												className="flex min-w-max items-center justify-center"
+												style={{ transform: `scale(${secondaryScale})`, transformOrigin: "center" }}
+											>
+												{secondaryContent}
+											</span>
 										</span>
 									) : (
 										<span

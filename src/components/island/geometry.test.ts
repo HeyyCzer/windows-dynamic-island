@@ -129,4 +129,10 @@ describe("scaled side-island icon fitting", () => {
 			expect(fitted.scale).toBeCloseTo(percent / 100);
 		});
 	}
+
+	it("fits to the shorter capsule axis and keeps an inner safety margin", () => {
+		const fitted = fitSideIslandIcon(18, 12, 22, 0.5);
+		expect(fitted.viewportSize).toBe(11);
+		expect(fitted.baseSize * fitted.scale).toBeCloseTo(11);
+	});
 });
