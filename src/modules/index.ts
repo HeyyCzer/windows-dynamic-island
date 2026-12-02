@@ -6,7 +6,6 @@ import { aiAgentsModule } from "./ai-agents";
 import { askModule } from "./ask";
 import { clipboardModule } from "./clipboard";
 import { clockModule } from "./clock";
-import { downloadsModule } from "./downloads";
 import { findModule } from "./find";
 import { githubModule } from "./github";
 import { hydrationModule } from "./hydration";
@@ -27,7 +26,6 @@ export const builtinModules: IslandModule[] = [
 	activitiesModule,
 	shelfModule,
 	clipboardModule,
-	downloadsModule,
 	githubModule,
 	hydrationModule,
 	monitorModule,

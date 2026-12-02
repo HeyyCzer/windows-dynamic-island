@@ -1,9 +1,0 @@
-{
-  "manifest_version": 3,
-  "name": "Island for Windows Download Tracker",
-  "version": "1.0.0",
-  "description": "Shares download progress with Island for Windows on this device.",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAi4sOec7rLL9dn6bryyYh876TrH+3xZRAfu9se0zicEiPr4grKM/MD78hS6KSD1P5KMGvMmulv0nNuLuYNTS0TLuCWUzaKY2ov/2qQTNn3V6hlT8gEPCOAqmluPOAgxXjGla5ihvoHA7Fmw8o6uSiSfppDzmYMzmyVtj7B9L+QQt45yt9Krzf5vR98cSMkmVS6c+nMFxtXJgC9qhhVSqjYTo7UEFc78Ugot30bR/UPS9OSna/iQ/phKx+NkFXEYzRBraf37fGs/jXDMGkXt1PD+6/JnTuLorlXqGKIwia0KPgVXxQ1S3FVQZCx4h0K6XshpcxEfRv0jCgAnDpJPVPmQIDAQAB",
-  "permissions": ["downloads", "nativeMessaging", "alarms", "storage"],
-  "background": { "service_worker": "worker.js" }
-}

@@ -390,17 +390,6 @@
     title: "迷你游戏",
     parentalTitle: "游戏家长控制",
   },
-  downloads: {
-    title: "下载追踪",
-    bits: "追踪 Windows BITS",
-    speed: "显示下载速度",
-    history: "保存下载历史",
-    notifyStart: "下载开始提醒",
-    notifyComplete: "下载完成提醒",
-    notifyFailed: "下载失败提醒",
-    autoExpand: "提醒时展开",
-    compactAlerts: "显示紧凑下载提醒",
-  },
   settings: {
     group: "设置分组",
     subtitle: "设置",

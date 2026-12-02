@@ -26,17 +26,6 @@
     title: "Mini jogos",
     parentalTitle: "Controle parental de jogos",
   },
-  downloads: {
-    title: "Downloads",
-    bits: "Acompanhar Windows BITS",
-    speed: "Mostrar velocidade",
-    history: "Salvar histórico",
-    notifyStart: "Download iniciado",
-    notifyComplete: "Download concluído",
-    notifyFailed: "Falha no download",
-    autoExpand: "Expandir ao notificar",
-    compactAlerts: "Mostrar alertas compactos",
-  },
   settings: {
     subtitle: "Configurações",
     section: {

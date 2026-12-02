@@ -2,7 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    if dynamic_island_lib::download_bridge::run_if_invoked() {
+    if dynamic_island_lib::download_cleanup::ignore_legacy_host_invocation() {
         return;
     }
     // Claude Code statusline bridge: short-lived CLI mode, no GUI.

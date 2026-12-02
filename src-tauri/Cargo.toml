@@ -1,6 +1,6 @@
 [package]
 name = "dynamic-island"
-version = "0.8.6"
+version = "0.8.7"
 description = "Island for Windows"
 license = "GPL-3.0-or-later"
 edition = "2024"
@@ -70,7 +70,6 @@ windows = { version = "0.62", features = [
   "Media_Ocr",
   "Storage_Streams",
   "Win32_Foundation",
-  "Win32_Networking_BackgroundIntelligentTransferService",
   "Win32_Graphics_Direct2D_Common",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",

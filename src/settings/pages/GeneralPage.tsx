@@ -1,4 +1,4 @@
-import { Activity, Download, Music2 } from "lucide-react";
+import { Activity, CalendarDays, Music2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { SideBubbles } from "../../components/island/Bubbles";
@@ -149,7 +149,7 @@ function TaskArrangementSetting({ value, style }: { value: number; style: "windo
 	const demos = [
 		{ id: "activity", title: "activities.title", Icon: Activity },
 		{ id: "music", title: "music.title", Icon: Music2 },
-		{ id: "downloads", title: "downloads.title", Icon: Download },
+		{ id: "clock", title: "clock.title", Icon: CalendarDays },
 	] as const;
 	const entries: ModuleEntry[] = demos.map(({ id, title, Icon }) => {
 		const view = { active: true, priority: 1, icon: <Icon size={15} />, expanded: null };

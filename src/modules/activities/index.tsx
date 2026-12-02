@@ -30,7 +30,6 @@ const MODULE_SOURCES: Record<string, string> = {
 	notification: "notifications",
 	ask: "ask",
 	monitor: "monitor",
-	downloads: "downloads",
 };
 
 export const activitiesModule: IslandModule = {

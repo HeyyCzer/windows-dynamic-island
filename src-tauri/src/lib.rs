@@ -2,7 +2,7 @@ mod autostart;
 mod blur;
 mod capture_privacy;
 mod display;
-pub mod download_bridge;
+pub mod download_cleanup;
 mod file_drop;
 mod hub;
 mod i18n;
@@ -66,6 +66,7 @@ pub fn run() {
         .manage(i18n::Locale::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            download_cleanup::remove_legacy_tracker();
             app.manage(settings::Settings::load(&handle));
             blur::setup(&handle)?;
 
@@ -102,8 +103,6 @@ pub fn run() {
             status_ring::status_ring_taskbar,
             status_ring::status_ring_open_island,
             providers::provider_action,
-            download_bridge::download_connections,
-            download_bridge::configure_download_connection,
             window::set_hit_rects,
             window::set_dragging,
             window::is_fullscreen_active,

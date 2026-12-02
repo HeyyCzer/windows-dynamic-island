@@ -1,4 +1,4 @@
-# Live Sports and Download Tracker
+# Live Sports
 
 ## Live Sports
 
@@ -32,28 +32,6 @@ player and other search routes may be restricted. Use **Details** on a match
 to view the source website. Team artwork, full timelines and technical
 statistics are not included. Check provider terms before app store distribution.
 
-## Download Tracker
-
-Open **Settings → Modules → Download Tracker**. The Windows BITS adapter uses
-the current account's download jobs through the BITS COM interfaces. It reads
-state, byte counts, available timestamps and a destination for single-file jobs.
-Pausing, resuming and cancelling are available for active BITS jobs. Download
-history is opt-in and clearing it does not delete files. A BITS job can disappear
-between samples, so the tracker cannot promise to capture every short job.
-
-For Chrome or Edge, choose **Set up connection** under **Browser connection**,
-then load the prepared extension directory using the browser's **Load unpacked**
-action. No port or token is needed. Vivaldi registration is included but its
-native host discovery and browser identification need testing. Firefox, Steam,
-Microsoft Store, Delivery Optimization, and Explorer copy/move are not currently
-tracked. Browser controls and automatic browser extension store installation
-are not included.
-
-The browser uses its downloads API and Native Messaging. It sends download
-status, local filename/path, times, and byte counts to the app on the same
-computer. It does not request page or browsing-history permissions. Download
-Tracker shows in-island alerts; Windows system toast delivery is not included.
-
 ## Changed files
 
 - Sports provider: `src-tauri/src/sports.rs`, `src/core/plugins/widgets/sportsData.ts`
@@ -61,11 +39,3 @@ Tracker shows in-island alerts; Windows system toast delivery is not included.
 - Sports UI and packaging: `src/core/plugins/widgets/LiveSportsWidget.tsx`,
   `plugins/catalog.source.ts`, `plugins/catalog.json`, `scripts/build-plugins.ts`
   and `.github/workflows/release.yml`.
-- Download provider and companion: `src-tauri/src/providers/downloads.rs`,
-  `src-tauri/src/download_bridge.rs`, `extensions/download-tracker/manifest.json`
-  and `extensions/download-tracker/worker.js`.
-- Download UI: `src/modules/downloads/index.tsx`, the module registry,
-  the Activities source mappings, and the English, Chinese, and Brazilian
-  Portuguese locales and generated keys under `src/locales`.
-- Native registration: `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`,
-  `src-tauri/src/main.rs` and `src-tauri/src/providers/mod.rs`.

@@ -18,7 +18,6 @@ pub mod clipboard;
 mod clock;
 pub mod codex;
 pub mod credentials;
-mod downloads;
 pub mod find;
 pub mod github;
 pub mod monitor;
@@ -59,7 +58,6 @@ pub fn registry() -> Vec<Arc<dyn Provider>> {
         Arc::new(find::FindProvider::default()),
         Arc::new(shelf::ShelfProvider::default()),
         Arc::new(clipboard::ClipboardProvider::default()),
-        Arc::new(downloads::DownloadProvider::default()),
         Arc::new(claude::ClaudeProvider::default()),
         Arc::new(codex::CodexProvider),
         Arc::new(antigravity::AntigravityProvider::default()),
