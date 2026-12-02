@@ -47,7 +47,7 @@ pub fn remove_legacy_tracker() {
 pub fn ignore_legacy_host_invocation() -> bool {
     #[cfg(windows)]
     {
-        return std::env::args().skip(1).any(|argument| argument == LEGACY_ORIGIN);
+        std::env::args().skip(1).any(|argument| argument == LEGACY_ORIGIN)
     }
     #[cfg(not(windows))]
     false
