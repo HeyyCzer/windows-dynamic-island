@@ -250,7 +250,7 @@ fn stream_request(
         .timeout_global(Some(Duration::from_secs(timeout)))
         .build()
         .into();
-    let (url, request, gemini) = if provider == "gemini" {
+    let (_url, request, gemini) = if provider == "gemini" {
         let mut parts = Vec::new();
         let mut system = Vec::new();
         for message in messages {
@@ -298,7 +298,6 @@ fn stream_request(
         let error = read_body(request).map(|v| safe_api_error(&v.to_string())).unwrap_or_else(|e| e);
         return Err(format!("Provider returned HTTP {status}: {error}"));
     }
-    let started = Instant::now();
     let mut reader = BufReader::new(request.into_body().into_reader());
     let mut line = String::new();
     let mut bytes_read = 0_u64;
@@ -605,6 +604,7 @@ pub async fn island_intelligence_speak(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Tauri exposes each effect setting as a command argument.
 pub async fn island_intelligence_show_effect(
     window: WebviewWindow,
     app: AppHandle,
