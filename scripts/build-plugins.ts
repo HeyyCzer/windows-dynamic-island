@@ -251,4 +251,3 @@ for (const plugin of community) {
 const index = `${JSON.stringify({ formatVersion: 1, sdkVersion: 1, version: release.version, plugins: descriptors }, null, 2)}\n`;
 await writeFile(join(root, "plugins/catalog.json"), index);
 console.log(`Built ${selectedId ? 1 : descriptors.length} independent packages`);
-
