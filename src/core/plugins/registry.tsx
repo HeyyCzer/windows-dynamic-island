@@ -585,4 +585,3 @@ export function createPluginModule(plugin: InstalledPlugin): IslandModule {
 		},
 	};
 }
-
