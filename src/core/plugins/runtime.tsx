@@ -271,4 +271,3 @@ export async function diagnosePlugin(plugin: InstalledPlugin, settings: Record<s
 	const redact = (value: string) => secrets.reduce((text, secret) => text.replaceAll(secret, "••••"), value);
 	return { ...result, message: redact(result.message), details: result.details && redact(result.details) };
 }
-
