@@ -244,7 +244,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 			</header>
 			{reminder && <CourseReminder notice={reminder} t={t} now={now} settings={settings} />}
 			{!reminder && (
-				<div className="flex min-w-0 flex-wrap items-end gap-4">
+				<div className="flex min-w-0 flex-wrap items-start gap-4">
 					<div className="min-w-0 flex-[1_1_180px] space-y-3">
 						<AnimatePresence initial={false} mode="wait">
 							<motion.div
@@ -375,7 +375,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 						{portrait && (
 							<motion.div
 								key={portrait.teacher || portrait.name}
-								className="ml-auto mb-3 flex w-23 shrink-0 flex-col items-center gap-1.5 pb-0.5 text-center"
+								className="ml-auto flex w-23 shrink-0 flex-col items-center gap-1.5 text-center"
 								initial={{ opacity: 0 }}
 								animate={{ opacity: 1 }}
 								exit={{ opacity: 0 }}

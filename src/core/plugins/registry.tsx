@@ -526,7 +526,13 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				</div>
 			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
-					{activityIcon ?? renderPluginIcon(manifest.icon, 14)}
+					{manifest.id === "com.island.schedule-assistant" ? (
+						<span className="grid size-4 shrink-0 place-items-center overflow-visible [&_img]:shrink-0 [&_svg]:shrink-0">
+							{activityIcon ?? renderPluginIcon(manifest.icon, 14)}
+						</span>
+					) : (
+						(activityIcon ?? renderPluginIcon(manifest.icon, 14))
+					)}
 					{manifest.id === "com.island.schedule-assistant" ? (
 						<Marquee text={activity?.left || title} className="min-w-0 max-w-44 flex-1 text-xs" />
 					) : (
