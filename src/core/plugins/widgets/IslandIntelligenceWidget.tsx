@@ -1192,4 +1192,3 @@ export function IslandIntelligenceConfigure({
 export function IslandIntelligenceDispose() {
 	if (isTauri) void command("island_intelligence_stop_effect").catch(() => {});
 }
-
