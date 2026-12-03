@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const { chromium } = createRequire(path.join(process.env.ISLAND_QA_PLAYWRIGHT, "package.json"))("playwright-core");
 const evidence = path.resolve("island-qa-evidence");
 const exe = process.env.ISLAND_QA_EXE;
-const port = 9222;
+const port = 9229;
 assert.ok(exe);
 await mkdir(evidence, { recursive: true });
 const catalog = JSON.parse(await readFile("plugins/catalog.json", "utf8"));
@@ -40,7 +41,13 @@ await writeFile(
 		"plugins.installed": [{ manifest, enabled: false, source: "local", customSettings: {} }],
 	}),
 );
-const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
+const env = {
+	...process.env,
+	WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP, "island-qa-webview2-data"),
+	WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1 --enable-logging`,
+	CHROME_LOG_FILE: path.join(evidence, "webview2.log"),
+	RUST_BACKTRACE: "1",
+};
 const log = [];
 const failures = [];
 async function until(probe, message, ms = 20000) {
@@ -56,7 +63,13 @@ async function until(probe, message, ms = 20000) {
 	}
 	throw new Error(message);
 }
-const app = spawn(exe, [], { env, stdio: "ignore" });
+const prelaunch = spawnSync("pwsh", ["-NoProfile", "-Command", "Get-Process -Name dynamic-island -ErrorAction SilentlyContinue | Stop-Process -Force"], { encoding: "utf8" });
+assert.equal(prelaunch.status, 0, prelaunch.stderr || "Cannot stop an installer-started copy");
+const app = spawn(exe, [], { env, cwd: path.dirname(exe), stdio: ["ignore", "pipe", "pipe"] });
+let appOutput = "";
+app.stdout.on("data", (chunk) => { appOutput += chunk; });
+app.stderr.on("data", (chunk) => { appOutput += chunk; });
+app.on("exit", (code, signal) => { appOutput += `\nApp exit: ${code} ${signal ?? ""}\n`; });
 app.on("error", (err) => failures.push(String(err)));
 let browser;
 async function byLabel(label) {
@@ -93,7 +106,15 @@ async function check(name, operation, page) {
 	}
 }
 try {
-	await until(async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, "WebView2 CDP endpoint unavailable", 45000);
+	await until(() => new Promise((resolve) => {
+		if (app.exitCode !== null || app.signalCode !== null) return resolve(false);
+		const request = http.get({ hostname: "127.0.0.1", port, path: "/json/version", timeout: 1000 }, (response) => {
+			response.resume();
+			resolve(response.statusCode === 200);
+		});
+		request.on("error", () => resolve(false));
+		request.on("timeout", () => { request.destroy(); resolve(false); });
+	}), "WebView2 CDP endpoint unavailable after isolated startup", 75000);
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20000 });
 	const island = await byLabel("island");
 	await island.locator("[data-island-surface]").waitFor({ state: "visible" });
@@ -202,6 +223,10 @@ try {
 } catch (error) {
 	failures.push(String(error));
 } finally {
+	const status = spawnSync("pwsh", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('dynamic-island.exe','msedgewebview2.exe') } | Select-Object Name,ProcessId,ParentProcessId,@{Name='HasExpectedPort';Expression={ $_.CommandLine -like '*--remote-debugging-port=${port}*' }} | Format-Table | Out-String`], { encoding: "utf8" });
+	const diagnostics = `App PID: ${app.pid}; exit: ${app.exitCode}; signal: ${app.signalCode}\n${appOutput}\n${status.stdout ?? ""}\n${status.stderr ?? ""}`;
+	await writeFile(path.join(evidence, "startup-diagnostics.txt"), diagnostics);
+	if (failures.length) console.log(diagnostics);
 	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((f) => `FAIL ${f}`)].join("\n"));
 	console.log([...log, ...failures].join("\n"));
 	await browser?.close().catch(() => {});
