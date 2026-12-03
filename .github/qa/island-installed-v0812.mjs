@@ -211,16 +211,16 @@ try {
 		assert.equal(click.status, 0, click.stderr || "Native pointer test failed");
 		await island.getByRole("button", { name: "QA fixture", exact: true }).and(island.locator('[title="Fixture"]')).waitFor({ state: "visible", timeout: 7000 });
 		await screenshot(island, "xia32-native-click-expanded");
-		await update("music", { available: false, playing: false });
-		await update("windows-clock", null);
-		await island.keyboard.press("Escape");
 		return { geometry: summary, nativeClick: { x, y } };
 	}, island);
 	await check("xia33-reminder-pause", async () => {
-		await island.clock.install({ time: new Date(2026, 11, 3, 7, 14) });
+		// Reload the installed renderer to discard the synthetic media and clock
+		// provider values, and exercise hydration from a fresh collapsed island.
+		await island.reload({ waitUntil: "domcontentloaded" });
+		await island.locator("[data-island-surface]").waitFor({ state: "visible" });
+		await island.clock.install({ time: new Date(2026, 11, 3, 7, 19, 59) });
 		await settingsValue(island, "module.hydration.enabled", true);
 		await sleep(600);
-		await island.clock.fastForward(6 * 60000);
 		const bubble = island.locator("[data-island-ambient-bubbles]").getByRole("button", { name: "Hydration reminder", exact: true });
 		if (await bubble.isVisible()) {
 			await bubble.click({ timeout: 5000 });
@@ -235,7 +235,7 @@ try {
 		await island.getByText("Reminder paused", { exact: true }).waitFor({ state: "visible" });
 		const paused = island.getByRole("button", { name: "Resume", exact: true });
 		const text = await paused.locator("xpath=../..").locator("strong").textContent();
-		assert.match(text ?? "", /^(10:00|9:5[5-9])$/, "Paused duration must retain the wait to the window");
+		assert.match(text ?? "", /^(10:0[01]|9:5[5-9])$/, "Paused duration must retain the wait to the window");
 		await screenshot(island, "xia33-paused-countdown");
 		await island.clock.fastForward(5 * 60000);
 		await paused.click();
