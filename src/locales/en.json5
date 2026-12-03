@@ -1254,6 +1254,12 @@
       label: "Show countdown bubble",
       desc: "Shows the remaining time beside the island.",
     },
+    limitHours: {
+      label: "Limit reminder hours",
+      desc: "Use local time. If both times match, reminders can appear all day.",
+    },
+    reminderStart: "Reminders start",
+    reminderEnd: "Reminders end",
     interval: {
       label: "Reminder interval",
       desc: "How long to wait between hydration reminders.",

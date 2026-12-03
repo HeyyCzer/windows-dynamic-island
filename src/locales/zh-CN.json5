@@ -1251,6 +1251,12 @@
       label: "显示倒计时气泡",
       desc: "在灵动岛旁显示剩余时间气泡。",
     },
+    limitHours: {
+      label: "限制提醒时段",
+      desc: "按本地时间提醒。开始与结束时间相同表示全天。",
+    },
+    reminderStart: "开始提醒时间",
+    reminderEnd: "结束提醒时间",
     interval: {
       label: "提醒间隔",
       desc: "两次喝水提醒之间的等待时间。",

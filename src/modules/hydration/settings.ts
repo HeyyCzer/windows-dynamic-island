@@ -14,7 +14,25 @@ export const hydrationSettings = {
 		description: "hydration.showBubble.desc",
 		default: false,
 	},
+	limitHours: {
+		key: "hydration.limitHours",
+		label: "hydration.limitHours.label",
+		description: "hydration.limitHours.desc",
+		default: false,
+	},
 } satisfies Record<string, SettingDef>;
+
+export const hydrationReminderStart: SettingDef<string> = {
+	key: "hydration.reminderStart",
+	label: "hydration.reminderStart",
+	default: "07:30",
+};
+
+export const hydrationReminderEnd: SettingDef<string> = {
+	key: "hydration.reminderEnd",
+	label: "hydration.reminderEnd",
+	default: "19:30",
+};
 
 /** Minutes between two hydration reminders. */
 export const hydrationInterval: SettingDef<number> = {

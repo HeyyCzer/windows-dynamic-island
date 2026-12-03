@@ -7,23 +7,37 @@ import type { IslandModule, ModuleView } from "../../core/types";
 import { HydrationBubble } from "./components/HydrationBubble";
 import { HydrationPanel } from "./components/HydrationPanel";
 import { HydrationSettings } from "./components/HydrationSettings";
-import { hydrationInterval, hydrationSettings, hydrationSnooze } from "./settings";
+import { getPausedReminderRemaining, getReminderSchedule } from "./reminderSchedule";
+import {
+	hydrationInterval,
+	hydrationReminderEnd,
+	hydrationReminderStart,
+	hydrationSettings,
+	hydrationSnooze,
+} from "./settings";
 
 const MINUTE = 60_000;
+const noReminder = { deadline: null, due: false };
 
 /**
- * Keeps just the deadline in state and uses one timeout to wake the island at
- * zero. The text components tick locally, avoiding an island-wide re-render
- * every second while the countdown is visible.
+ * Wakes at the next reminder or at the end of its window. Countdown text
+ * ticks locally, avoiding an island-wide re-render every second.
  */
-function useHydrationTimer(intervalMinutes: number, snoozeMinutes: number, autoStart: boolean, enabled: boolean) {
+function useHydrationTimer(
+	intervalMinutes: number,
+	snoozeMinutes: number,
+	autoStart: boolean,
+	enabled: boolean,
+	start: string | null,
+	end: string | null,
+) {
 	const intervalMs = intervalMinutes * MINUTE;
 	const snoozeMs = snoozeMinutes * MINUTE;
-	const [deadline, setDeadline] = useState<number | null>(() =>
+	const [earliest, setEarliest] = useState<number | null>(() =>
 		autoStart && enabled ? Date.now() + intervalMs : null,
 	);
 	const [pausedRemaining, setPausedRemaining] = useState<number | null>(null);
-	const [due, setDue] = useState(false);
+	const [reminder, setReminder] = useState<{ deadline: number | null; due: boolean }>(noReminder);
 	// Each pause/restart invalidates any timeout created for an older deadline.
 	const generation = useRef(0);
 	const config = `${intervalMinutes}:${autoStart}:${enabled}`;
@@ -35,42 +49,39 @@ function useHydrationTimer(intervalMinutes: number, snoozeMinutes: number, autoS
 		if (previousConfig.current === config) return;
 		previousConfig.current = config;
 		generation.current += 1;
-		setDue(false);
+		setReminder(noReminder);
 		setPausedRemaining(null);
-		setDeadline(autoStart && enabled ? Date.now() + intervalMs : null);
+		setEarliest(autoStart && enabled ? Date.now() + intervalMs : null);
 	}, [autoStart, config, enabled, intervalMs]);
 
 	useEffect(() => {
-		if (!deadline) {
-			setDue(false);
-			return;
-		}
-		const wait = deadline - Date.now();
+		if (!enabled || earliest === null || !Number.isFinite(earliest)) return;
+		let timeout: number;
 		const currentGeneration = generation.current;
-		if (wait <= 0) {
-			if (currentGeneration === generation.current) setDue(true);
-			return;
-		}
-		const timeout = window.setTimeout(() => {
-			if (currentGeneration === generation.current) setDue(true);
-		}, wait);
+		const refresh = () => {
+			if (currentGeneration !== generation.current) return;
+			const now = Date.now();
+			const { deadline, due, wakeAt } = getReminderSchedule(earliest, now, start, end);
+			setReminder({ deadline, due });
+			if (wakeAt !== null) timeout = window.setTimeout(refresh, wakeAt - now);
+		};
+		refresh();
 		return () => window.clearTimeout(timeout);
-	}, [deadline]);
+	}, [earliest, enabled, start, end]);
 
 	const begin = useCallback(
 		(duration = intervalMs) => {
 			generation.current += 1;
-			setDue(false);
+			setReminder(noReminder);
 			setPausedRemaining(null);
-			setDeadline(Date.now() + duration);
+			setEarliest(Date.now() + duration);
 		},
 		[intervalMs],
 	);
 
 	return {
-		deadline,
+		...reminder,
 		pausedRemaining,
-		due,
 		// `onClick` passes a MouseEvent as its first argument, so expose a
 		// zero-argument action rather than handing `begin` to the button.
 		start: () => begin(),
@@ -79,9 +90,9 @@ function useHydrationTimer(intervalMinutes: number, snoozeMinutes: number, autoS
 		resume: () => begin(pausedRemaining ?? intervalMs),
 		pause: () => {
 			generation.current += 1;
-			setDue(false);
-			setPausedRemaining(deadline ? Math.max(0, deadline - Date.now()) : null);
-			setDeadline(null);
+			setReminder(noReminder);
+			setPausedRemaining(getPausedReminderRemaining(earliest, Date.now(), start, end));
+			setEarliest(null);
 		},
 	};
 }
@@ -100,7 +111,17 @@ export const hydrationModule: IslandModule = {
 		const showBubble = useSetting(hydrationSettings.showBubble);
 		const interval = useSetting(hydrationInterval);
 		const snooze = useSetting(hydrationSnooze);
-		const timer = useHydrationTimer(interval, snooze, autoStart, enabled);
+		const limitHours = useSetting(hydrationSettings.limitHours);
+		const start = useSetting(hydrationReminderStart);
+		const end = useSetting(hydrationReminderEnd);
+		const timer = useHydrationTimer(
+			interval,
+			snooze,
+			autoStart,
+			enabled,
+			limitHours ? start : null,
+			limitHours ? end : null,
+		);
 
 		return {
 			active: timer.due,

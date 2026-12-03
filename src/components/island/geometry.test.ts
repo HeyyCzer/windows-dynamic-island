@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+	fitGeometry,
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
@@ -78,17 +79,47 @@ describe("shared side-island layout", () => {
 		}
 	}
 
-	it("scales icon-only capsules and gaps and uses a compact overflow", () => {
+	it("keeps icon-only capsule height aligned while scaling gaps and uses a compact overflow", () => {
 		const tasks = Array.from({ length: 5 }, (_, item) => ({ item, label: "An example activity" }));
 		const opts = { tasks, labeled: false, notch: false, heightPercent: 100, main, space: 999, status: false };
 		const full = sideIslandLayout({ ...opts, widthPercent: 100 });
 		const small = sideIslandLayout({ ...opts, widthPercent: 50 });
-		expect(small.rects[0].height).toBeLessThan(full.rects[0].height);
+		expect(small.rects[0].height).toBe(full.rects[0].height);
 		expect(small.rects[0].x).toBeLessThan(full.rects[0].x);
 		const tight = sideIslandLayout({ ...opts, widthPercent: 100, space: 130 });
 		expect(tight.overflow).toBeGreaterThan(0);
 		expect(tight.rects.at(-1)?.role).toBe("overflow");
 		expect(tight.rightExtra).toBeLessThanOrEqual(130);
+	});
+
+	it("aligns icon-only side-island height with the fitted main island at non-uniform sizes", () => {
+		const base = { width: 265, height: 38, radius: 19, ear: 0 };
+		for (const [widthPercent, heightPercent] of [
+			[150, 75],
+			[75, 150],
+			[125, 125],
+		] as const) {
+			const fittedMain = fitGeometry(base, {
+				widthPercent,
+				heightPercent,
+				maxWidth: 1000,
+				maxHeight: 1000,
+				attachedNotch: false,
+			});
+			const result = sideIslandLayout({
+				tasks: [{ item: "task", label: "Task" }],
+				labeled: false,
+				notch: false,
+				widthPercent,
+				heightPercent,
+				main: fittedMain,
+				space: 1000,
+				status: false,
+			});
+			const sideIsland = result.rects[0];
+			expect(sideIsland?.height).toBe(fittedMain.height);
+			expect(sideIsland?.y).toBe(0);
+		}
 	});
 
 	it("fits custom sports scoreboard capsules in the configured multitask shapes", () => {

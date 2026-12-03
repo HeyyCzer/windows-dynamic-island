@@ -7,6 +7,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish_marketplace:
+        description: Also publish marketplace packages
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -50,6 +55,7 @@ jobs:
           cargo test --locked --lib
 
       - name: Build marketplace packages
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
         run: |
           bun run plugins:build --only=com.island.timer
           bun run plugins:build --only=com.island.schedule-assistant
@@ -131,6 +137,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         with:
           tauriScript: bun tauri
+          releaseCommitish: ${{ github.sha }}
           tagName: v__VERSION__
           releaseName: Island for Windows v__VERSION__
           releaseBody: ${{ steps.notes.outputs.body }}
@@ -185,6 +192,7 @@ jobs:
           gh release upload "v$version" $zip --clobber
 
       - name: Publish marketplace packages
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh

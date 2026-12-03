@@ -1,22 +1,56 @@
 import { useEffect, useState } from "react";
 import { Divider, Row } from "../../../components/ui/card";
-import { NumberField, Select } from "../../../components/ui/form";
+import { Input, NumberField, Select } from "../../../components/ui/form";
 import { useT } from "../../../core/i18n";
 import { setSetting, useSetting } from "../../../core/settings";
-import { hydrationInterval, hydrationSnooze } from "../settings";
+import { isReminderTime } from "../reminderSchedule";
+import {
+	hydrationInterval,
+	hydrationReminderEnd,
+	hydrationReminderStart,
+	hydrationSettings,
+	hydrationSnooze,
+} from "../settings";
 
 const INTERVALS = [15, 30, 45, 60, 90, 120];
 const SNOOZES = [5, 10, 15, 30];
 const CUSTOM = "custom";
 const MAX_MINUTES = 1440;
 
-/** Duration controls live beside the module's standard toggle settings. */
+/** Time and duration controls live beside the module's standard toggles. */
 export function HydrationSettings() {
 	const t = useT();
 	const interval = useSetting(hydrationInterval);
 	const snooze = useSetting(hydrationSnooze);
+	const limitHours = useSetting(hydrationSettings.limitHours);
+	const start = useSetting(hydrationReminderStart);
+	const end = useSetting(hydrationReminderEnd);
 	return (
 		<>
+			{limitHours && (
+				<>
+					<Row as="label" label={t(hydrationReminderStart.label)}>
+						<Input
+							type="time"
+							value={start}
+							onChange={(event) => {
+								if (isReminderTime(event.target.value)) setSetting(hydrationReminderStart, event.target.value);
+							}}
+						/>
+					</Row>
+					<Divider />
+					<Row as="label" label={t(hydrationReminderEnd.label)}>
+						<Input
+							type="time"
+							value={end}
+							onChange={(event) => {
+								if (isReminderTime(event.target.value)) setSetting(hydrationReminderEnd, event.target.value);
+							}}
+						/>
+					</Row>
+					<Divider />
+				</>
+			)}
 			<DurationRow
 				label={t("hydration.interval.label")}
 				description={t("hydration.interval.desc")}

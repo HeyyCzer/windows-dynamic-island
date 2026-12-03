@@ -200,6 +200,15 @@ pub fn open_settings(app: AppHandle) -> Result<(), String> {
 const SIZE: (f64, f64) = (860.0, 620.0);
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
+    open_with_home(app, false)
+}
+
+/// Reopen Settings at its home page when the user launches a second app instance.
+pub fn open_home(app: &AppHandle) -> tauri::Result<()> {
+    open_with_home(app, true)
+}
+
+fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     SETTINGS_OPEN.store(true, Ordering::Relaxed);
     crate::blur::hide(app);
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
@@ -207,6 +216,9 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
             win.unminimize()?;
             win.show()?;
             win.set_focus()?;
+            if reset_to_home {
+                let _ = win.emit("settings://navigate-home", ());
+            }
             Ok(())
         })();
         if result.is_err() {

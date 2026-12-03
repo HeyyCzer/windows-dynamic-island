@@ -1,0 +1,62 @@
+name: Island v0.8.12 installed acceptance
+on:
+  push:
+    branches: ['release/island-0.8.12']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: bun install --frozen-lockfile
+      - run: bun run lint && bun run build && bun test
+      - name: Native lint and regression tests
+        working-directory: src-tauri
+        run: cargo clippy --locked -- -D warnings && cargo test --locked --lib
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build unsigned NSIS package without publishing
+        run: bun run app:build:local --bundles nsis
+      - name: Install and run isolated Windows interaction acceptance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = New-Item -ItemType Directory -Force island-qa-evidence
+          git rev-parse HEAD | Set-Content (Join-Path $evidence.FullName 'commit.txt')
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*setup.exe' | Select-Object -First 1
+          if (!$installer) { throw 'Missing NSIS setup' }
+          $target = Join-Path $env:RUNNER_TEMP 'IslandCandidate'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$target") -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exit: $($setup.ExitCode)" }
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          if (!(Test-Path $env:ISLAND_QA_EXE)) { throw 'Installed executable not found' }
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-playwright'
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
+          node .github/qa/island-installed-v0812.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'One or more installed UI tests did not pass' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-installed-ui-${{ github.sha }}
+          path: island-qa-evidence/
+          if-no-files-found: warn
+          retention-days: 5

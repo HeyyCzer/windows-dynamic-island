@@ -38,9 +38,9 @@ pub use providers::claude::statusline::run_bridge as run_statusline_bridge;
 
 pub fn run() {
     tauri::Builder::default()
-        // Must be registered first. Launching the app again opens settings.
+        // Must be registered first. Relaunching opens settings at its home page.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            let _ = settings::open(app);
+            let _ = settings::open_home(app);
         }))
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())

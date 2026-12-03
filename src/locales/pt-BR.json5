@@ -728,6 +728,12 @@
       label: "Exibir bolha com tempo",
       desc: "Mostra o tempo restante ao lado da ilha.",
     },
+    limitHours: {
+      label: "Limitar horário dos lembretes",
+      desc: "Usa a hora local. Horários iguais permitem lembretes o dia todo.",
+    },
+    reminderStart: "Início dos lembretes",
+    reminderEnd: "Fim dos lembretes",
     interval: {
       label: "Intervalo do lembrete",
       desc: "Quanto tempo esperar entre os lembretes de hidratação.",
