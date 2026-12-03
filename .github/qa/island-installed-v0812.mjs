@@ -63,14 +63,8 @@ async function until(probe, message, ms = 20000) {
 	}
 	throw new Error(message);
 }
-const prelaunch = spawnSync("pwsh", ["-NoProfile", "-Command", "Get-Process -Name dynamic-island -ErrorAction SilentlyContinue | Stop-Process -Force"], { encoding: "utf8" });
-assert.equal(prelaunch.status, 0, prelaunch.stderr || "Cannot stop an installer-started copy");
-const app = spawn(exe, [], { env, cwd: path.dirname(exe), stdio: ["ignore", "pipe", "pipe"] });
+let app;
 let appOutput = "";
-app.stdout.on("data", (chunk) => { appOutput += chunk; });
-app.stderr.on("data", (chunk) => { appOutput += chunk; });
-app.on("exit", (code, signal) => { appOutput += `\nApp exit: ${code} ${signal ?? ""}\n`; });
-app.on("error", (err) => failures.push(String(err)));
 let browser;
 async function byLabel(label) {
 	return until(async () => {
@@ -106,6 +100,15 @@ async function check(name, operation, page) {
 	}
 }
 try {
+	const prelaunch = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+		'$ErrorActionPreference = "Stop"; $copies = @(Get-Process | Where-Object { $_.Path -eq $env:ISLAND_QA_EXE }); foreach ($copy in $copies) { Stop-Process -InputObject $copy -Force; if (!$copy.WaitForExit(5000)) { throw "Installed process did not exit" } }; exit 0'
+	], { encoding: "utf8" });
+	assert.equal(prelaunch.status, 0, prelaunch.error?.message || prelaunch.stderr || "Cannot stop an installer-started copy");
+	app = spawn(exe, [], { env, cwd: path.dirname(exe), stdio: ["ignore", "pipe", "pipe"] });
+	app.stdout.on("data", (chunk) => { appOutput += chunk; });
+	app.stderr.on("data", (chunk) => { appOutput += chunk; });
+	app.on("exit", (code, signal) => { appOutput += `\nApp exit: ${code} ${signal ?? ""}\n`; });
+	app.on("error", (err) => failures.push(String(err)));
 	await until(() => new Promise((resolve) => {
 		if (app.exitCode !== null || app.signalCode !== null) return resolve(false);
 		const request = http.get({ hostname: "127.0.0.1", port, path: "/json/version", timeout: 1000 }, (response) => {
@@ -224,12 +227,12 @@ try {
 	failures.push(String(error));
 } finally {
 	const status = spawnSync("pwsh", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('dynamic-island.exe','msedgewebview2.exe') } | Select-Object Name,ProcessId,ParentProcessId,@{Name='HasExpectedPort';Expression={ $_.CommandLine -like '*--remote-debugging-port=${port}*' }} | Format-Table | Out-String`], { encoding: "utf8" });
-	const diagnostics = `App PID: ${app.pid}; exit: ${app.exitCode}; signal: ${app.signalCode}\n${appOutput}\n${status.stdout ?? ""}\n${status.stderr ?? ""}`;
+	const diagnostics = `App PID: ${app?.pid}; exit: ${app?.exitCode}; signal: ${app?.signalCode}\n${appOutput}\n${status.stdout ?? ""}\n${status.stderr ?? ""}`;
 	await writeFile(path.join(evidence, "startup-diagnostics.txt"), diagnostics);
 	if (failures.length) console.log(diagnostics);
 	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((f) => `FAIL ${f}`)].join("\n"));
 	console.log([...log, ...failures].join("\n"));
 	await browser?.close().catch(() => {});
-	if (app.exitCode === null) app.kill();
+	if (app?.exitCode === null) app.kill();
 }
 if (failures.length) process.exitCode = 1;
