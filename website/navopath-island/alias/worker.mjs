@@ -1,0 +1,1 @@
+export default {fetch(request){const from=new URL(request.url);const to=new URL("https://island.navopath.com/");to.pathname=from.pathname;to.search=from.search;return new Response(null,{status:308,headers:{Location:to.href,"Cache-Control":"public, max-age=300","Strict-Transport-Security":"max-age=31536000","X-Content-Type-Options":"nosniff"}})}};
