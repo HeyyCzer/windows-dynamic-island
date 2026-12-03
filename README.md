@@ -239,4 +239,4 @@ This project is based on [Vorssaint](https://vorssaint.com).
 
 ## License
 
-Copyright © HeyyCzer. Licensed under the [GNU General Public License v3.0](LICENSE) or later.
+Copyright © 2026 HeyyCzer and contributors. Licensed under the [GNU General Public License v3.0](LICENSE) or later, with an attribution term under section 7(b): see [NOTICE](NOTICE).
