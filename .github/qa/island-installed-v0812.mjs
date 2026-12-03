@@ -27,11 +27,13 @@ await writeFile(
 		"island.mainTaskCount": 1,
 		"island.topMargin": 10,
 		"island.swipeToHide": true,
+		"island.hideInFullscreen": false,
 		"island.expandOnHover": false,
 		"island.switchPanelsOnHover": false,
 		"island.pinnedAlways": ["hydration"],
 		"module.hydration.enabled": false,
 		"hydration.autoStart": true,
+		"hydration.showBubble": true,
 		"hydration.limitHours": true,
 		"hydration.reminderStart": "07:30",
 		"hydration.reminderEnd": "19:30",
@@ -82,6 +84,7 @@ async function byLabel(label) {
 const invoke = (page, cmd, payload) =>
 	page.evaluate(({ cmd, payload }) => window.__TAURI_INTERNALS__.invoke(cmd, payload), { cmd, payload });
 const settingsValue = (page, key, value) => invoke(page, "set_setting", { key, value });
+const emit = (page, event, payload) => invoke(page, "plugin:event|emit", { event, payload });
 const caption = (page, name) => page.getByRole("button", { name, exact: true });
 async function screenshot(page, name) {
 	try {
@@ -96,7 +99,15 @@ async function check(name, operation, page) {
 		log.push(`PASS ${name}: ${JSON.stringify(details)}`);
 	} catch (error) {
 		failures.push(`${name}: ${String(error)}`);
-		if (page) await screenshot(page, `failure-${name}`);
+		if (page) {
+			const state = await invoke(page, "diagnostics_snapshot", {}).then(({ island }) => island).catch(String);
+			const viewport = await page.evaluate(() => {
+				const box = document.querySelector("[data-island-surface]")?.getBoundingClientRect();
+				return { width: window.innerWidth, height: window.innerHeight, rect: box?.toJSON() };
+			}).catch(String);
+			log.push(`STATE ${name}: ${JSON.stringify({ state, viewport })}`);
+			await screenshot(page, `failure-${name}`);
+		}
 	}
 }
 try {
@@ -121,6 +132,11 @@ try {
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20000 });
 	const island = await byLabel("island");
 	await island.locator("[data-island-surface]").waitFor({ state: "visible" });
+	assert.equal((await invoke(island, "get_settings", {}))["island.hideInFullscreen"], false);
+	await until(async () => {
+		const { island: state } = await invoke(island, "diagnostics_snapshot", {});
+		return state && state.mode !== "hidden";
+	}, "Fixture island did not leave fullscreen-hidden mode");
 	await check("xia34-relaunch", async () => {
 		await invoke(island, "open_settings", {});
 		const page = await byLabel("settings");
@@ -146,7 +162,7 @@ try {
 		return { resetToGeneral: true, explicitNavigationStillWorks: true };
 	}, island);
 	await check("xia32-side-geometry", async () => {
-		const update = (id, data) => invoke(island, "plugin:event|emit", { event: "provider://update", payload: { id, data } });
+		const update = (id, data) => emit(island, "provider://update", { id, data });
 		const feed = () => Promise.all([
 			update("windows-clock", { seconds: 600 }),
 			update("music", {
@@ -193,7 +209,8 @@ try {
 		const y = Math.round(origin.y + (box.y + box.height / 2) * dpr);
 		const click = spawnSync("pwsh", ["-NoProfile", "-File", ".github/qa/native-island-click.ps1", "-X", String(x), "-Y", String(y)], { encoding: "utf8" });
 		assert.equal(click.status, 0, click.stderr || "Native pointer test failed");
-		await until(async () => !(await island.locator(side).isVisible()), "Clicking the rendered side bubble did not expand its panel");
+		await island.getByRole("button", { name: "QA fixture", exact: true }).and(island.locator('[title="Fixture"]')).waitFor({ state: "visible", timeout: 7000 });
+		await screenshot(island, "xia32-native-click-expanded");
 		await update("music", { available: false, playing: false });
 		await update("windows-clock", null);
 		await island.keyboard.press("Escape");
@@ -204,8 +221,14 @@ try {
 		await settingsValue(island, "module.hydration.enabled", true);
 		await sleep(600);
 		await island.clock.fastForward(6 * 60000);
-		if (!(await caption(island, "Hydration reminder").isVisible())) await island.locator("[data-island-surface]").click();
-		await caption(island, "Hydration reminder").click();
+		const bubble = island.locator("[data-island-ambient-bubbles]").getByRole("button", { name: "Hydration reminder", exact: true });
+		if (await bubble.isVisible()) {
+			await bubble.click({ timeout: 5000 });
+		} else {
+			// An already-open island has no ambient bubbles. Open Hydration via
+			// the same event as its global shortcut, then exercise real buttons.
+			await emit(island, "island://toggle-module", "hydration");
+		}
 		const pause = caption(island, "Pause");
 		await pause.waitFor({ state: "visible" });
 		await pause.click();
