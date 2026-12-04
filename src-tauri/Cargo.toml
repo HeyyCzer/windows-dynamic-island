@@ -58,7 +58,7 @@ windows-core = "0.62"
 webview2-com = "0.39"
 # `Vector2` / `Vector3` for the glass's composition visuals and Direct2D path.
 windows-numerics = "0.3"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "ApplicationModel",
   "Devices_Enumeration",
   "Win32_Devices_Display",
