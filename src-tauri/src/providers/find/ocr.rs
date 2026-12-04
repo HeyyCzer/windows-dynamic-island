@@ -161,7 +161,7 @@ fn read_tile(
                 continue;
             }
             words.push(Word {
-                text: word.Text()?.to_string(),
+                text: word.Text()?.to_string_lossy(),
                 rect: Rect {
                     x: (shot.rect.left as f32 + x) as f64,
                     y: (shot.rect.top as f32 + y) as f64,

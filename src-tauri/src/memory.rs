@@ -88,7 +88,7 @@ pub fn set_low_memory(win: &WebviewWindow, low: bool) {
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
         ICoreWebView2_19,
     };
-    use windows::core::Interface;
+    use webview2_core::Interface;
 
     let level = if low {
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW

@@ -143,8 +143,8 @@ fn scan() -> windows::core::Result<Vec<Paired>> {
             .unwrap_or(false);
         let container = value(&props, CONTAINER_ID).and_then(|v| v.GetGuid().ok());
         out.push(Paired {
-            id: info.Id()?.to_string(),
-            name: info.Name()?.to_string(),
+            id: info.Id()?.to_string_lossy(),
+            name: info.Name()?.to_string_lossy(),
             container,
             connected,
         });

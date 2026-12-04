@@ -188,7 +188,7 @@ fn run(ctx: Arc<Ctx>) {
             .iter()
             .filter(|n| n.Id().is_ok_and(|id| !known.contains(&id)))
             .collect();
-        arrived.sort_by_key(|n| n.CreationTime().map(|t| t.UniversalTime).unwrap_or(0));
+        arrived.sort_by_key(|n| n.CreationTime().map(|t| t.ticks()).unwrap_or(0));
         let skip = arrived.len().saturating_sub(MAX_BURST);
         for n in &arrived {
             if let Ok(id) = n.Id() {
@@ -262,13 +262,13 @@ fn read_item(n: &UserNotification, logos: &mut HashMap<String, Option<String>>) 
         Ok(info) => {
             let aumid = info
                 .AppUserModelId()
-                .map(|s| s.to_string())
+                .map(|s| s.to_string_lossy())
                 .unwrap_or_default();
             let display = info.DisplayInfo().ok();
             let app = display
                 .as_ref()
                 .and_then(|d| d.DisplayName().ok())
-                .map(|s| s.to_string())
+                .map(|s| s.to_string_lossy())
                 .unwrap_or_default();
             let logo = logos
                 .entry(app.clone())
@@ -303,7 +303,7 @@ fn read_item(n: &UserNotification, logos: &mut HashMap<String, Option<String>>) 
         .and_then(|b| b.GetTextElements())
         .map(|list| {
             (0..list.Size().unwrap_or(0))
-                .filter_map(|i| list.GetAt(i).ok()?.Text().ok().map(|t| t.to_string()))
+                .filter_map(|i| list.GetAt(i).ok()?.Text().ok().map(|t| t.to_string_lossy()))
                 .filter(|t| !t.trim().is_empty())
                 .collect()
         })
@@ -370,7 +370,7 @@ fn read_image(reference: &RandomAccessStreamReference) -> Option<String> {
     }
     let mime = stream
         .ContentType()
-        .map(|s| s.to_string())
+        .map(|s| s.to_string_lossy())
         .unwrap_or_default();
     let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0).ok()?).ok()?;
     reader.LoadAsync(size).ok()?.join().ok()?;

@@ -385,24 +385,42 @@ mod imp {
 
     /// A Direct2D effect described for composition: what Win2D's effect
     /// classes do in C#. Composition reads the effect id, its properties (in
-    /// the effect's own index order) and its sources.
+    /// the effect's own index order) and its sources. COM objects must be
+    /// `Send + Sync`, which WinRT interfaces aren't, so properties and sources
+    /// are kept as plain values and made when composition asks for them.
     #[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
     struct Effect {
         id: GUID,
-        properties: Vec<IPropertyValue>,
-        sources: Vec<IGraphicsEffectSource>,
-        name: RefCell<HSTRING>,
+        properties: Vec<Property>,
+        /// Names of the `CompositionEffectSourceParameter`s.
+        sources: Vec<&'static str>,
+        name: Mutex<HSTRING>,
+    }
+
+    #[derive(Clone, Copy)]
+    enum Property {
+        Float(f32),
+        UInt(u32),
+    }
+
+    impl Property {
+        fn value(self) -> windows::core::Result<IPropertyValue> {
+            match self {
+                Self::Float(v) => PropertyValue::CreateSingle(v)?.cast(),
+                Self::UInt(v) => PropertyValue::CreateUInt32(v)?.cast(),
+            }
+        }
     }
 
     impl IGraphicsEffectSource_Impl for Effect_Impl {}
 
     impl IGraphicsEffect_Impl for Effect_Impl {
         fn Name(&self) -> windows::core::Result<HSTRING> {
-            Ok(self.name.borrow().clone())
+            Ok(self.name.lock().unwrap().clone())
         }
 
         fn SetName(&self, name: &HSTRING) -> windows::core::Result<()> {
-            *self.name.borrow_mut() = name.clone();
+            *self.name.lock().unwrap() = name.clone();
             Ok(())
         }
     }
@@ -429,15 +447,13 @@ mod imp {
         fn GetProperty(&self, index: u32) -> windows::core::Result<IPropertyValue> {
             self.properties
                 .get(index as usize)
-                .cloned()
-                .ok_or_else(|| E_BOUNDS.into())
+                .ok_or_else(|| windows::core::Error::from(E_BOUNDS))?
+                .value()
         }
 
         fn GetSource(&self, index: u32) -> windows::core::Result<IGraphicsEffectSource> {
-            self.sources
-                .get(index as usize)
-                .cloned()
-                .ok_or_else(|| E_BOUNDS.into())
+            let name = self.sources.get(index as usize).ok_or(E_BOUNDS)?;
+            CompositionEffectSourceParameter::Create(&(*name).into())?.cast()
         }
 
         fn GetSourceCount(&self) -> windows::core::Result<u32> {
@@ -448,19 +464,17 @@ mod imp {
     /// The backdrop with `deviation` px of Gaussian blur on top.
     fn blurred(scene: &Scene, deviation: f32) -> windows::core::Result<CompositionBrush> {
         const SOURCE: &str = "backdrop";
-        let float = |v: f32| PropertyValue::CreateSingle(v)?.cast::<IPropertyValue>();
-        let uint = |v: u32| PropertyValue::CreateUInt32(v)?.cast::<IPropertyValue>();
         let blur: IGraphicsEffect = Effect {
             id: CLSID_D2D1GaussianBlur,
             // Standard deviation, optimization, border mode. A hard border
             // keeps the window's edges (the top of the screen) from fading.
             properties: vec![
-                float(deviation)?,
-                uint(D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED.0 as u32)?,
-                uint(D2D1_BORDER_MODE_HARD.0 as u32)?,
+                Property::Float(deviation),
+                Property::UInt(D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED.0 as u32),
+                Property::UInt(D2D1_BORDER_MODE_HARD.0 as u32),
             ],
-            sources: vec![CompositionEffectSourceParameter::Create(&SOURCE.into())?.cast()?],
-            name: RefCell::default(),
+            sources: vec![SOURCE],
+            name: Mutex::default(),
         }
         .into();
         let brush = scene.compositor.CreateEffectFactory(&blur)?.CreateBrush()?;
@@ -516,7 +530,7 @@ mod imp {
     }
 
     fn v(x: f32, y: f32) -> Vector2 {
-        Vector2 { X: x, Y: y }
+        Vector2 { x, y }
     }
 
     /// Goes to `to` along an arc of radius `r` (a straight line when 0).
@@ -583,8 +597,8 @@ mod imp {
     unsafe fn set_outline(scene: &Scene, shapes: &[PhysicalShape]) -> windows::core::Result<()> {
         unsafe {
             let (x, y, w, h) = sprite_bounds(shapes, scene.pad.get());
-            scene.sprite.SetOffset(Vector3 { X: x, Y: y, Z: 0.0 })?;
-            scene.sprite.SetSize(Vector2 { X: w, Y: h })?;
+            scene.sprite.SetOffset(Vector3 { x, y, z: 0.0 })?;
+            scene.sprite.SetSize(Vector2 { x: w, y: h })?;
             // Each shape is drawn in its own px, then put in place by its
             // transform, in the visual's space.
             let mut parts = Vec::with_capacity(shapes.len());
@@ -595,12 +609,12 @@ mod imp {
                 sink.Close()?;
                 let [a, b, c, d, e, f] = s.transform;
                 let m = Matrix3x2 {
-                    M11: a,
-                    M12: b,
-                    M21: c,
-                    M22: d,
-                    M31: e - x,
-                    M32: f - y,
+                    m11: a,
+                    m12: b,
+                    m21: c,
+                    m22: d,
+                    m31: e - x,
+                    m32: f - y,
                 };
                 parts.push(Some(
                     scene.d2d.CreateTransformedGeometry(&path, &m)?.cast()?,

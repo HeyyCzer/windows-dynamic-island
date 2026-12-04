@@ -88,7 +88,7 @@ pub fn refresh_registration(app: &AppHandle) {
         return;
     };
     let has_manifest = package.InstalledPath().is_ok_and(|dir| {
-        std::path::Path::new(&dir.to_string())
+        std::path::Path::new(&dir.to_string_lossy())
             .join("AppxManifest.xml")
             .exists()
     });
@@ -168,7 +168,7 @@ fn deploy(app: &AppHandle, in_place: bool) -> Result<(), String> {
         if code.is_err() {
             let text = deployment
                 .ErrorText()
-                .map(|t| t.to_string())
+                .map(|t| t.to_string_lossy())
                 .unwrap_or_default();
             return Err(windows::core::Error::new(code, text));
         }
@@ -195,7 +195,7 @@ pub fn refresh_assets() {
     let Ok(dir) = Package::Current().and_then(|p| p.InstalledPath()) else {
         return;
     };
-    let dir = std::path::PathBuf::from(dir.to_string());
+    let dir = std::path::PathBuf::from(dir.to_string_lossy());
     if TASKBAR
         .iter()
         .all(|(name, _)| dir.join("Assets").join(name).exists())

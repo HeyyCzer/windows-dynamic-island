@@ -24,9 +24,6 @@ use crate::settings::Settings;
 /// Off by default: the YouTube lookup is a search request per browser track.
 const VIDEO_KEY: &str = "music.video.label";
 
-/// 100ns ticks between 1601-01-01 and 1970-01-01.
-const EPOCH_DIFF_TICKS: i64 = 116_444_736_000_000_000;
-
 pub fn poll_loop(hub: Arc<Hub>, playing_flag: Arc<AtomicBool>, spotify: Arc<Spotify>) {
     let mut manager: Option<SessionManager> = None;
     let mut track_key = String::new();
@@ -116,8 +113,8 @@ pub fn control(action: &str, payload: Value) -> Result<()> {
                 .TryGetMediaPropertiesAsync()?
                 .join()?
                 .Title()?
-                .to_string();
-            super::focus::focus(&session.SourceAppUserModelId()?.to_string(), &title);
+                .to_string_lossy();
+            super::focus::focus(&session.SourceAppUserModelId()?.to_string_lossy(), &title);
             true
         }
         "seek" => {
@@ -139,7 +136,7 @@ pub fn control_session(action: &str, owns: Option<&dyn Fn(&str) -> bool>) -> Res
     let session = match owns {
         Some(owns) => manager.GetSessions()?.into_iter().find(|s| {
             s.SourceAppUserModelId()
-                .is_ok_and(|id| owns(&id.to_string()))
+                .is_ok_and(|id| owns(&id.to_string_lossy()))
         }),
         None => pick_session(&manager)?,
     };
@@ -176,19 +173,19 @@ fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>>
     let controls = info.Controls()?;
     let timeline = session.GetTimelineProperties()?;
 
-    let title = props.Title()?.to_string();
+    let title = props.Title()?.to_string_lossy();
     if title.is_empty() {
         return Ok(None);
     }
 
     let playing = info.PlaybackStatus()? == Status::Playing;
     let duration_ms =
-        (timeline.EndTime()?.Duration - timeline.StartTime()?.Duration).max(0) as u64 / 10_000;
-    let mut position_ms = timeline.Position()?.Duration.max(0) as u64 / 10_000;
+        (timeline.EndTime()?.ticks() - timeline.StartTime()?.ticks()).max(0) as u64 / 10_000;
+    let mut position_ms = timeline.Position()?.ticks().max(0) as u64 / 10_000;
     let now = now_ms();
     if playing {
         // Timeline is only refreshed occasionally; project it to "now".
-        let updated = (timeline.LastUpdatedTime()?.UniversalTime - EPOCH_DIFF_TICKS) / 10_000;
+        let updated = timeline.LastUpdatedTime()?.unix_millis();
         if updated > 0 && (updated as u64) < now {
             position_ms += now - updated as u64;
         }
@@ -197,13 +194,13 @@ fn read_state(manager: &SessionManager) -> Result<Option<(MusicState, Session)>>
         position_ms = position_ms.min(duration_ms);
     }
 
-    let app_id = session.SourceAppUserModelId()?.to_string();
+    let app_id = session.SourceAppUserModelId()?.to_string_lossy();
     let state = MusicState {
         available: true,
         playing,
         title,
-        artist: props.Artist()?.to_string(),
-        album: props.AlbumTitle()?.to_string(),
+        artist: props.Artist()?.to_string_lossy(),
+        album: props.AlbumTitle()?.to_string_lossy(),
         app_name: friendly_app_name(&app_id),
         app_id,
         position_ms,
@@ -233,7 +230,7 @@ fn read_thumbnail(session: &Session) -> Result<Option<String>> {
     }
     let mime = stream
         .ContentType()
-        .map(|s| s.to_string())
+        .map(|s| s.to_string_lossy())
         .unwrap_or_default();
     let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
     reader.LoadAsync(size)?.join()?;

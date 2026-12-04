@@ -9,7 +9,7 @@
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_4, ICoreWebView2Frame2};
 use webview2_com::{FrameCreatedEventHandler, FrameNavigationStartingEventHandler, take_pwstr};
-use windows::core::{Interface, PWSTR};
+use webview2_core::{Interface, PWSTR};
 
 /// The `name` of every plugin iframe.
 pub const FRAME_NAME: &str = "island-plugin";

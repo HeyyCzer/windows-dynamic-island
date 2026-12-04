@@ -85,9 +85,9 @@ pub fn hook(_: &AppHandle, _: &WebviewWindow) {}
 
 #[cfg(windows)]
 mod imp {
-    use std::cell::Cell;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use tauri::{AppHandle, Emitter};
     use windows::Win32::Foundation::POINTL;
@@ -106,14 +106,14 @@ mod imp {
     pub struct Target {
         app: AppHandle,
         /// The dragged thing holds files (text, links… aren't taken).
-        files: Cell<bool>,
+        files: AtomicBool,
     }
 
     impl Target {
         pub fn new(app: AppHandle) -> Self {
             Self {
                 app,
-                files: Cell::new(false),
+                files: AtomicBool::new(false),
             }
         }
 
@@ -158,7 +158,7 @@ mod imp {
             effect: *mut DROPEFFECT,
         ) -> windows::core::Result<()> {
             let files = incoming(paths(data).is_some_and(|p| !p.is_empty()));
-            self.files.set(files);
+            self.files.store(files, Ordering::Relaxed);
             if files {
                 self.emit(DropEvent::Enter);
             }
@@ -180,7 +180,7 @@ mod imp {
             effect: *mut DROPEFFECT,
         ) -> windows::core::Result<()> {
             unsafe {
-                *effect = if self.files.get() {
+                *effect = if self.files.load(Ordering::Relaxed) {
                     DROPEFFECT_COPY
                 } else {
                     DROPEFFECT_NONE
@@ -190,7 +190,7 @@ mod imp {
         }
 
         fn DragLeave(&self) -> windows::core::Result<()> {
-            if self.files.replace(false) {
+            if self.files.swap(false, Ordering::Relaxed) {
                 self.emit(DropEvent::Leave);
             }
             Ok(())
@@ -203,7 +203,7 @@ mod imp {
             _pt: &POINTL,
             effect: *mut DROPEFFECT,
         ) -> windows::core::Result<()> {
-            if !self.files.replace(false) {
+            if !self.files.swap(false, Ordering::Relaxed) {
                 unsafe { *effect = DROPEFFECT_NONE };
                 return Ok(());
             }
