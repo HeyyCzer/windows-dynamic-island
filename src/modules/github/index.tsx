@@ -1,7 +1,8 @@
 /**
- * GitHub module — open issues and pull requests, newest commit and release of
+ * GitHub module — open issues and pull requests, newest commits and releases of
  * followed repositories, as a side bubble next to the island and a tab with one
- * list per kind. Backend counterpart: `src-tauri/src/providers/github/`.
+ * list per kind, each repo unfolding into its newest entries. Backend
+ * counterpart: `src-tauri/src/providers/github/`.
  */
 import { GitHubIcon } from "../../components/icons";
 import { useProvider } from "../../core/bridge";
@@ -14,9 +15,12 @@ import { GithubSettings } from "./components/GithubSettings";
 import { freshNews } from "./repo";
 import { githubSettings } from "./settings";
 import type { GithubState } from "./types";
+import { githubView, listHeight } from "./view";
 
-const ROW = 42;
-const MAX_VISIBLE_ROWS = 5;
+/** Header above the list, and paddings. */
+const CHROME = 70;
+/** Taller lists scroll. */
+const MAX_LIST = 300;
 
 export const githubModule: IslandModule = {
 	id: "github",
@@ -24,16 +28,17 @@ export const githubModule: IslandModule = {
 	settingsIcon: <GitHubIcon size={15} />,
 	settings: Object.values(githubSettings),
 	SettingsSection: GithubSettings,
+	settingsSectionCards: true,
 	useView(): ModuleView {
 		const state = useProvider<GithubState>("github");
 		const settings = useSettings();
 		const showBubble = useSetting(githubSettings.showBubble);
+		const { kind, expanded } = githubView.use();
 		const now = useNow(60_000, !!state?.news.length);
 
 		const repos = state?.repos ?? [];
 		const total = repos.reduce((n, r) => n + (r.issues?.count ?? 0), 0);
 		const loaded = repos.some((r) => r.issues != null);
-		const rows = Math.min(Math.max(repos.length, 1), MAX_VISIBLE_ROWS);
 		const news = freshNews(state, now, settings);
 		const newest = news[0];
 
@@ -43,7 +48,7 @@ export const githubModule: IslandModule = {
 			icon: <GitHubIcon size={16} />,
 			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={!!newest} /> : undefined,
 			expanded: <GithubPanel state={state} news={news} />,
-			expandedSize: { width: 560, height: 70 + rows * ROW },
+			expandedSize: { width: 560, height: CHROME + Math.min(listHeight(repos, kind, expanded), MAX_LIST) },
 			activityKey: newest ? `${newest.kind}:${newest.repo}:${newest.item.id}` : undefined,
 		};
 	},

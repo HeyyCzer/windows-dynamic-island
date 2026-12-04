@@ -2,9 +2,10 @@
 //! the repositories the user follows.
 //!
 //! The repo list lives in the regular settings store (`github.repos`, edited by
-//! the settings window); this provider re-polls whenever it changes and every
-//! few minutes otherwise. Issue counts come from the search API, which excludes
-//! pull requests (a repo's `open_issues_count` doesn't).
+//! the settings window); this provider polls each repo on its own schedule
+//! (`github.pollMinutes`, overridable per repo in `github.repoOptions`) and
+//! fetches new repos right away. Issue counts come from the search API, which
+//! excludes pull requests (a repo's `open_issues_count` doesn't).
 //!
 //! Auth, in order: a token saved from the settings window (kept in the Windows
 //! Credential Manager, see `providers/credentials.rs`), the GitHub CLI (`gh auth token`),
@@ -12,6 +13,7 @@
 
 mod api;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -29,8 +31,15 @@ pub const ID: &str = "github";
 
 const TOKEN_TARGET: &str = "dynamic-island:github";
 const REPOS_KEY: &str = "github.repos";
+const POLL_KEY: &str = "github.pollMinutes";
+/// `{ "owner/name" (lowercase): { "pollMinutes"?: number, … } }`; the rest is read by the frontend.
+const REPO_OPTIONS_KEY: &str = "github.repoOptions";
 const ENABLED_KEY: &str = "module.github.enabled";
-const POLL_MS: u64 = 5 * 60 * 1000;
+const DEFAULT_POLL_MIN: u64 = 5;
+const MIN_POLL_MIN: u64 = 1;
+const MAX_POLL_MIN: u64 = 24 * 60;
+/// How long the worker sleeps when there's nothing to poll (it still wakes on settings changes).
+const IDLE_MS: u64 = 60 * 60 * 1000;
 /// Manual refreshes closer than this to the last round are ignored.
 const MIN_REFRESH_GAP_MS: u64 = 20_000;
 const MAX_REPOS: usize = 30;
@@ -64,11 +73,6 @@ impl Kind {
             Kind::Releases => api::releases(repo, token),
         }
     }
-
-    /// Commits come and go too often to be worth a peek.
-    fn notifies(self) -> bool {
-        self != Kind::Commits
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
@@ -95,8 +99,8 @@ impl RepoState {
     }
 }
 
-/// An issue, pull request or release that showed up since the previous poll
-/// (drives the peek; the frontend drops the kinds the user muted).
+/// An issue, pull request, commit or release that showed up since the previous
+/// poll (drives the peek; the frontend drops the kinds and repos the user muted).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewItem {
@@ -108,11 +112,20 @@ pub struct NewItem {
 
 /// The newest entry of `next`, if it wasn't there at the previous poll. Nothing
 /// on the first fetch, which only learns what already exists.
-fn arrived<'a>(prev: Option<&api::Section>, next: &'a api::Section) -> Option<&'a api::Entry> {
+fn arrived<'a>(
+    kind: Kind,
+    prev: Option<&api::Section>,
+    next: &'a api::Section,
+) -> Option<&'a api::Entry> {
     let prev = prev?;
-    let latest = next.latest.as_ref()?;
-    let before = prev.latest.as_ref().map_or(0, |e| e.key);
-    (latest.key > before).then_some(latest)
+    let latest = next.items.first()?;
+    let is_new = if kind == Kind::Commits {
+        // No order in a sha: new when the head moved to one not seen before.
+        !prev.items.iter().any(|e| e.id == latest.id)
+    } else {
+        latest.key > prev.items.iter().map(|e| e.key).max().unwrap_or(0)
+    };
+    is_new.then_some(latest)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
@@ -126,8 +139,15 @@ pub struct GithubState {
     pub rate_limited_until: Option<u64>,
     pub loading: bool,
     pub updated_at: Option<u64>,
-    /// Newest arrival per kind.
+    /// Newest arrival per kind and repo.
     pub news: Vec<NewItem>,
+}
+
+/// A followed repo and how often to poll it.
+#[derive(Debug, Clone, PartialEq)]
+struct RepoConfig {
+    name: String,
+    poll_ms: u64,
 }
 
 enum Wake {
@@ -169,6 +189,7 @@ impl Provider for GithubProvider {
                 signature: String::new(),
                 last_round: 0,
                 auth_dirty: true,
+                fetched_at: HashMap::new(),
             };
             let mut next_at = 0u64;
             loop {
@@ -179,8 +200,8 @@ impl Provider for GithubProvider {
                     Err(RecvTimeoutError::Disconnected) => return,
                 };
                 let (enabled, repos) = w.config();
-                let signature = format!("{enabled}|{}", repos.join(","));
-                match reason {
+                let signature = format!("{enabled}|{repos:?}");
+                let force = match reason {
                     // Some other setting changed.
                     Some(Wake::Settings) if signature == w.signature => continue,
                     Some(Wake::Refresh)
@@ -188,14 +209,22 @@ impl Provider for GithubProvider {
                     {
                         continue;
                     }
-                    Some(Wake::Auth) => w.auth_dirty = true,
-                    _ => {}
-                }
+                    Some(Wake::Refresh) => true,
+                    Some(Wake::Auth) => {
+                        w.auth_dirty = true;
+                        true
+                    }
+                    // A timer, or new repos / intervals: only what is due.
+                    Some(Wake::Settings) | None => false,
+                };
                 w.signature = signature;
-                if enabled {
-                    w.round(&repos);
-                }
-                next_at = (now_ms() + POLL_MS).max(w.state.rate_limited_until.unwrap_or(0));
+                next_at = if enabled {
+                    w.round(&repos, force);
+                    w.next_due(&repos)
+                        .max(w.state.rate_limited_until.unwrap_or(0))
+                } else {
+                    now_ms() + IDLE_MS
+                };
             }
         });
     }
@@ -238,37 +267,46 @@ struct Worker {
     signature: String,
     last_round: u64,
     auth_dirty: bool,
+    /// Last poll of each repo (lowercase name), to schedule the next one.
+    fetched_at: HashMap<String, u64>,
 }
 
 impl Worker {
-    fn config(&self) -> (bool, Vec<String>) {
+    fn config(&self) -> (bool, Vec<RepoConfig>) {
         let settings = self.hub.app().state::<Settings>();
         let enabled = settings
             .get(ENABLED_KEY)
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
-        let mut repos: Vec<String> = Vec::new();
-        for v in settings
-            .get(REPOS_KEY)
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-        {
-            if let Some(r) = v.as_str().map(str::trim)
-                && valid_repo(r)
-                && !repos.iter().any(|x| x.eq_ignore_ascii_case(r))
-            {
-                repos.push(r.to_string());
-            }
-        }
-        repos.truncate(MAX_REPOS);
+        let repos = repo_configs(
+            settings.get(REPOS_KEY).as_ref(),
+            settings.get(POLL_KEY).as_ref(),
+            settings.get(REPO_OPTIONS_KEY).as_ref(),
+        );
         (enabled, repos)
+    }
+
+    /// When the soonest repo is due again.
+    fn next_due(&self, repos: &[RepoConfig]) -> u64 {
+        repos
+            .iter()
+            .map(|r| self.due_at(r))
+            .min()
+            .unwrap_or(now_ms() + IDLE_MS)
+    }
+
+    fn due_at(&self, repo: &RepoConfig) -> u64 {
+        self.fetched_at
+            .get(&repo.name.to_ascii_lowercase())
+            .map_or(0, |at| at + repo.poll_ms)
     }
 
     fn publish(&self) {
         self.hub.publish(ID, &self.state);
     }
 
-    fn round(&mut self, repos: &[String]) {
+    /// Polls the repos that are due (all of them when `force`d).
+    fn round(&mut self, repos: &[RepoConfig], force: bool) {
         self.last_round = now_ms();
         let (mut token, auth) = resolve_token();
         if auth != self.state.auth {
@@ -300,7 +338,7 @@ impl Worker {
         let mut previous = std::mem::take(&mut self.state.repos);
         self.state.repos = repos
             .iter()
-            .map(|name| {
+            .map(|RepoConfig { name, .. }| {
                 previous
                     .iter()
                     .position(|r| r.name.eq_ignore_ascii_case(name))
@@ -318,10 +356,26 @@ impl Worker {
         if self.state.rate_limited_until.is_some_and(|t| t <= now_ms()) {
             self.state.rate_limited_until = None;
         }
+        let now = now_ms();
+        let due: Vec<bool> = repos
+            .iter()
+            .map(|r| force || self.due_at(r) <= now)
+            .collect();
+        // News of repos no longer followed.
+        let names = &self.state.repos;
+        self.state
+            .news
+            .retain(|n| names.iter().any(|r| r.name.eq_ignore_ascii_case(&n.repo)));
+        if !due.contains(&true) {
+            // Only the list changed (a repo removed, reordered).
+            self.publish();
+            return;
+        }
         self.state.loading = true;
         self.publish();
 
-        'repos: for i in 0..self.state.repos.len() {
+        let due = due.iter().enumerate().filter(|(_, d)| **d).map(|(i, _)| i);
+        'repos: for i in due {
             let name = self.state.repos[i].name.clone();
             for kind in Kind::ALL {
                 if self.state.rate_limited_until.is_some() {
@@ -330,16 +384,16 @@ impl Worker {
                 match kind.fetch(&name, token.as_deref()) {
                     Ok(next) => {
                         let section = self.state.repos[i].section(kind);
-                        if kind.notifies()
-                            && let Some(item) = arrived(section.as_ref(), &next)
-                        {
+                        if let Some(item) = arrived(kind, section.as_ref(), &next) {
                             let item = NewItem {
                                 kind,
                                 repo: name.clone(),
                                 item: item.clone(),
                                 seen_at: now_ms(),
                             };
-                            self.state.news.retain(|n| n.kind != kind);
+                            self.state
+                                .news
+                                .retain(|n| n.kind != kind || !n.repo.eq_ignore_ascii_case(&name));
                             self.state.news.push(item);
                         }
                         *self.state.repos[i].section(kind) = Some(next);
@@ -358,6 +412,10 @@ impl Worker {
                     }
                 }
             }
+            // Retried with the others once a rate limit lifts.
+            if self.state.rate_limited_until.is_none() {
+                self.fetched_at.insert(name.to_ascii_lowercase(), now_ms());
+            }
             self.publish();
         }
 
@@ -365,6 +423,39 @@ impl Worker {
         self.state.updated_at = Some(now_ms());
         self.publish();
     }
+}
+
+/// Valid, unique followed repos (at most `MAX_REPOS`) with their poll interval:
+/// the repo's own `pollMinutes` option, else the global one.
+fn repo_configs(
+    repos: Option<&Value>,
+    poll: Option<&Value>,
+    options: Option<&Value>,
+) -> Vec<RepoConfig> {
+    let minutes_ms = |v: Option<&Value>| {
+        v.and_then(Value::as_f64)
+            .filter(|m| m.is_finite() && *m > 0.0)
+            .map(|m| (m.round() as u64).clamp(MIN_POLL_MIN, MAX_POLL_MIN) * 60_000)
+    };
+    let default_ms = minutes_ms(poll).unwrap_or(DEFAULT_POLL_MIN * 60_000);
+    let mut out: Vec<RepoConfig> = Vec::new();
+    for v in repos.and_then(Value::as_array).into_iter().flatten() {
+        let Some(name) = v.as_str().map(str::trim) else {
+            continue;
+        };
+        if !valid_repo(name) || out.iter().any(|r| r.name.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        let own = options
+            .and_then(|o| o.get(name.to_ascii_lowercase()))
+            .and_then(|o| minutes_ms(o.get("pollMinutes")));
+        out.push(RepoConfig {
+            name: name.to_string(),
+            poll_ms: own.unwrap_or(default_ms),
+        });
+    }
+    out.truncate(MAX_REPOS);
+    out
 }
 
 /// `owner/name` with GitHub's allowed characters.
@@ -409,41 +500,81 @@ fn gh_token() -> Option<String> {
 mod tests {
     use super::*;
 
-    fn section(key: Option<u64>) -> api::Section {
+    use serde_json::json;
+
+    fn entry(id: &str, key: u64) -> api::Entry {
+        api::Entry {
+            id: id.to_string(),
+            title: String::new(),
+            url: String::new(),
+            author: None,
+            at: String::new(),
+            key,
+        }
+    }
+
+    /// Issues with these numbers, newest first.
+    fn section(keys: &[u64]) -> api::Section {
         api::Section {
-            count: Some(1),
-            latest: key.map(|key| api::Entry {
-                id: format!("#{key}"),
-                title: String::new(),
-                url: String::new(),
-                author: None,
-                at: String::new(),
-                key,
-            }),
+            count: Some(keys.len() as u64),
+            items: keys.iter().map(|&k| entry(&format!("#{k}"), k)).collect(),
+        }
+    }
+
+    fn commits(shas: &[&str]) -> api::Section {
+        api::Section {
+            count: None,
+            items: shas.iter().map(|s| entry(s, 0)).collect(),
         }
     }
 
     #[test]
     fn first_fetch_announces_nothing() {
-        assert!(arrived(None, &section(Some(5))).is_none());
+        assert!(arrived(Kind::Issues, None, &section(&[5])).is_none());
+        assert!(arrived(Kind::Commits, None, &commits(&["a"])).is_none());
     }
 
     #[test]
     fn newer_entry_is_announced() {
-        assert_eq!(
-            arrived(Some(&section(Some(5))), &section(Some(6))).map(|e| e.key),
-            Some(6)
-        );
-        assert!(arrived(Some(&section(Some(6))), &section(Some(6))).is_none());
+        let key = |prev: &[u64], next: &[u64]| {
+            arrived(Kind::Issues, Some(&section(prev)), &section(next)).map(|e| e.key)
+        };
+        assert_eq!(key(&[5, 3], &[6, 5, 3]), Some(6));
+        assert_eq!(key(&[6, 5], &[6, 5]), None);
         // The newest one got closed: not new.
-        assert!(arrived(Some(&section(Some(6))), &section(Some(4))).is_none());
+        assert_eq!(key(&[6, 4], &[4]), None);
     }
 
     #[test]
     fn first_entry_of_an_empty_list_is_announced() {
         assert_eq!(
-            arrived(Some(&section(None)), &section(Some(1))).map(|e| e.key),
+            arrived(Kind::Pulls, Some(&section(&[])), &section(&[1])).map(|e| e.key),
             Some(1)
         );
+    }
+
+    #[test]
+    fn new_commit_is_told_apart_by_sha() {
+        let id = |prev: &[&str], next: &[&str]| {
+            arrived(Kind::Commits, Some(&commits(prev)), &commits(next)).map(|e| e.id.clone())
+        };
+        assert_eq!(id(&["b", "a"], &["c", "b", "a"]), Some("c".into()));
+        assert_eq!(id(&["b", "a"], &["b", "a"]), None);
+        // Back to a commit already listed (e.g. a force push).
+        assert_eq!(id(&["c", "b"], &["b"]), None);
+    }
+
+    #[test]
+    fn repo_configs_use_own_or_global_interval() {
+        let repos = json!(["a/b", "A/B", "bad", "c/d", 3]);
+        let options = json!({ "c/d": { "pollMinutes": 30 } });
+        let got = repo_configs(Some(&repos), Some(&json!(2)), Some(&options));
+        let got: Vec<_> = got.iter().map(|r| (r.name.as_str(), r.poll_ms)).collect();
+        assert_eq!(got, [("a/b", 2 * 60_000), ("c/d", 30 * 60_000)]);
+        // Missing or nonsense values fall back to the default, tiny ones to the minimum.
+        let one = |poll: Value| repo_configs(Some(&json!(["a/b"])), Some(&poll), None)[0].poll_ms;
+        assert_eq!(one(json!(-1)), DEFAULT_POLL_MIN * 60_000);
+        assert_eq!(one(json!("x")), DEFAULT_POLL_MIN * 60_000);
+        assert_eq!(one(json!(0.2)), MIN_POLL_MIN * 60_000);
     }
 }

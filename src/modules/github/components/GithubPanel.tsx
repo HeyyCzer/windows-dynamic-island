@@ -1,6 +1,14 @@
-import { CircleDotIcon, GitCommitHorizontalIcon, GitPullRequestIcon, RefreshCwIcon, TagIcon } from "lucide-react";
+import {
+	ChevronRightIcon,
+	CircleDotIcon,
+	ExternalLinkIcon,
+	GitCommitHorizontalIcon,
+	GitPullRequestIcon,
+	RefreshCwIcon,
+	TagIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect } from "react";
 import { IconButton, LinkButton } from "../../../components/ui/button";
 import { command, providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
@@ -8,7 +16,8 @@ import { useT } from "../../../core/i18n";
 import type { MessageKey } from "../../../locales/keys.gen";
 import { formatAgo, useNow } from "../../ai-agents/common/format";
 import { formatCount, listUrl } from "../repo";
-import type { GithubKind, GithubNewItem, GithubRepo, GithubState } from "../types";
+import type { GithubEntry, GithubKind, GithubNewItem, GithubRepo, GithubState } from "../types";
+import { githubView, ITEM_ROW, REPO_ROW, setKind, toggleRepo } from "../view";
 
 const open = (url: string) => providerAction("github", "open", { url });
 
@@ -26,14 +35,18 @@ const KINDS: { kind: GithubKind; label: MessageKey; empty: MessageKey; icon: Rea
 
 const KIND_SPRING = { type: "spring", stiffness: 500, damping: 38 } as const;
 
-/** Expanded panel: a list picker, then one row per followed repository. */
+/** Expanded panel: a list picker, then one row per followed repository, unfolding into its newest entries. */
 export function GithubPanel({ state, news }: { state: GithubState | undefined; news: GithubNewItem[] }) {
 	const t = useT();
 	const now = useNow(30_000);
-	// Opens on the list of whatever just arrived.
-	const [kind, setKind] = useState<GithubKind>(() => news[0]?.kind ?? "issues");
+	const { kind, expanded } = githubView.use();
 	const repos = state?.repos ?? [];
-	const fresh = news.find((n) => n.kind === kind);
+	const arrived = news[0];
+	// Opens on the list of whatever just arrived.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the panel opens
+	useEffect(() => {
+		if (arrived) setKind(arrived.kind);
+	}, []);
 
 	let meta = "";
 	if (state?.rateLimitedUntil && state.rateLimitedUntil > now) {
@@ -120,7 +133,8 @@ export function GithubPanel({ state, news }: { state: GithubState | undefined; n
 							repo={repo}
 							kind={kind}
 							now={now}
-							fresh={fresh?.repo === repo.name && fresh.item.id === repo[kind]?.latest?.id}
+							open={expanded.includes(repo.name)}
+							fresh={news.find((n) => n.kind === kind && n.repo === repo.name)?.item.id}
 						/>
 					))}
 				</div>
@@ -129,22 +143,32 @@ export function GithubPanel({ state, news }: { state: GithubState | undefined; n
 	);
 }
 
-function RepoRow({ repo, kind, now, fresh }: { repo: GithubRepo; kind: GithubKind; now: number; fresh: boolean }) {
+function RepoRow({
+	repo,
+	kind,
+	now,
+	open: unfolded,
+	fresh,
+}: {
+	repo: GithubRepo;
+	kind: GithubKind;
+	now: number;
+	open: boolean;
+	/** Id of the entry that just arrived in this list, if any. */
+	fresh: string | undefined;
+}) {
 	const t = useT();
 	const [owner, name] = repo.name.split("/");
 	const section = repo[kind];
-	const latest = section?.latest;
+	const items = section?.items ?? [];
+	const latest = items[0];
 	const def = KINDS.find((k) => k.kind === kind) ?? KINDS[0];
+	const freshTop = !!fresh && fresh === latest?.id;
 
 	let sub: ReactNode;
 	if (repo.error) sub = t(`github.error.${repo.error}`);
-	else if (latest)
-		sub = (
-			<>
-				<span className={cn(kind !== "issues" && kind !== "pulls" && "font-mono text-[11px]")}>{latest.id}</span>{" "}
-				{latest.title !== latest.id && latest.title}
-			</>
-		);
+	else if (unfolded) sub = null;
+	else if (latest) sub = <EntryText kind={kind} entry={latest} />;
 	else if (section) sub = t(def.empty);
 	else sub = "…";
 
@@ -163,38 +187,126 @@ function RepoRow({ repo, kind, now, fresh }: { repo: GithubRepo; kind: GithubKin
 			</span>
 		);
 	} else {
-		const at = latest ? Date.parse(latest.at) : Number.NaN;
-		side = (
-			<span className="flex-none text-[12px] text-text-faint tabular-nums">
-				{Number.isNaN(at) ? "—" : formatAgo(t, at, now)}
-			</span>
-		);
+		side = <Ago at={latest?.at} now={now} className="text-[12px]" />;
 	}
 
 	return (
-		<button
-			type="button"
-			className={cn(
-				"flex h-10 flex-none items-center gap-3 rounded-xl px-2.5 text-left transition-colors duration-150 hover:bg-card",
-				fresh && "bg-[rgba(210,153,34,0.1)]",
-			)}
-			onClick={() => open(fresh && latest ? latest.url : listUrl(repo.name, kind))}
-		>
-			<div className="flex min-w-0 flex-1 flex-col">
-				<span className="truncate text-[13px] font-[650]">
-					<span className="font-medium text-text-dim">{owner}/</span>
-					{name}
-				</span>
-				<span className={cn("truncate text-[11.5px] text-text-faint", repo.error && "text-danger")}>
-					{fresh && (
-						<span className="mr-1.5 rounded-sm bg-[#d29922] px-1.25 text-[10px] font-[750] text-black uppercase">
-							{t("github.newItem")}
+		<div className="group flex flex-none flex-col">
+			<div
+				className={cn(
+					"flex flex-none items-center rounded-xl transition-colors duration-150 hover:bg-card",
+					freshTop && !unfolded && "bg-[rgba(210,153,34,0.1)]",
+				)}
+				style={{ height: REPO_ROW - 2 }}
+			>
+				<button
+					type="button"
+					aria-expanded={unfolded}
+					className="flex h-full min-w-0 flex-1 items-center gap-2 pl-1.5 text-left"
+					onClick={() => toggleRepo(repo.name)}
+				>
+					<ChevronRightIcon
+						size={14}
+						className={cn("flex-none text-text-faint transition-transform duration-200", unfolded && "rotate-90")}
+					/>
+					<div className="flex min-w-0 flex-1 flex-col">
+						<span className="truncate text-[13px] font-[650]">
+							<span className="font-medium text-text-dim">{owner}/</span>
+							{name}
 						</span>
-					)}
-					{sub}
-				</span>
+						{sub != null && (
+							<span className={cn("truncate text-[11.5px] text-text-faint", repo.error && "text-danger")}>
+								{freshTop && <NewBadge />}
+								{sub}
+							</span>
+						)}
+					</div>
+					{side}
+				</button>
+				<IconButton
+					size="sm"
+					tone="faint"
+					className="mx-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+					title={t("github.openOnGithub")}
+					onClick={() => open(listUrl(repo.name, kind))}
+				>
+					<ExternalLinkIcon size={13} />
+				</IconButton>
 			</div>
-			{side}
-		</button>
+			{unfolded && !repo.error && (
+				<motion.ul
+					className="flex flex-col pt-0.5 pb-1"
+					initial={{ opacity: 0, y: -4 }}
+					animate={{ opacity: 1, y: 0 }}
+					transition={{ duration: 0.15 }}
+				>
+					{items.length === 0 ? (
+						<li className="flex items-center pl-7.5 text-[12px] text-text-faint" style={{ height: ITEM_ROW }}>
+							{section ? t(def.empty) : "…"}
+						</li>
+					) : (
+						items.map((entry) => (
+							<li key={entry.id}>
+								<button
+									type="button"
+									className={cn(
+										"flex w-full items-center gap-2 rounded-lg pr-2.5 pl-7.5 text-left text-[12px] transition-colors duration-150 hover:bg-card",
+										entry.id === fresh && "bg-[rgba(210,153,34,0.1)]",
+									)}
+									style={{ height: ITEM_ROW }}
+									onClick={() => open(entry.url)}
+								>
+									<span
+										className={cn(
+											"grid flex-none place-items-center",
+											kind === "issues" || kind === "pulls" ? "text-[#3fb950]" : "text-text-faint",
+										)}
+									>
+										{def.icon}
+									</span>
+									<span className="min-w-0 flex-1 truncate text-text-dim">
+										{entry.id === fresh && <NewBadge />}
+										<EntryText kind={kind} entry={entry} />
+									</span>
+									{entry.author && (
+										<span className="max-w-30 flex-none truncate text-[11.5px] text-text-faint">{entry.author}</span>
+									)}
+									<Ago at={entry.at} now={now} className="w-14 text-right text-[11.5px]" />
+								</button>
+							</li>
+						))
+					)}
+				</motion.ul>
+			)}
+		</div>
+	);
+}
+
+/** `#128 Title`, `a1b2c3d message` or `v1.0.0 Name`. */
+function EntryText({ kind, entry }: { kind: GithubKind; entry: GithubEntry }) {
+	return (
+		<>
+			<span className={cn(kind !== "issues" && kind !== "pulls" && "font-mono text-[11px]")}>{entry.id}</span>{" "}
+			{entry.title !== entry.id && entry.title}
+		</>
+	);
+}
+
+function Ago({ at, now, className }: { at: string | undefined; now: number; className?: string }) {
+	const t = useT();
+	const ms = at ? Date.parse(at) : Number.NaN;
+	return (
+		<span className={cn("flex-none text-text-faint tabular-nums", className)}>
+			{Number.isNaN(ms) ? "—" : formatAgo(t, ms, now)}
+		</span>
+	);
+}
+
+function NewBadge() {
+	const t = useT();
+	return (
+		<span className="mr-1.5 rounded-sm bg-[#d29922] px-1.25 text-[10px] font-[750] text-black uppercase">
+			{t("github.newItem")}
+		</span>
 	);
 }

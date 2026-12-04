@@ -1,25 +1,89 @@
-import { CircleDotIcon, XIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import {
+	BellIcon,
+	CircleDotIcon,
+	GitCommitHorizontalIcon,
+	GitPullRequestIcon,
+	SlidersHorizontalIcon,
+	TagIcon,
+	XIcon,
+} from "lucide-react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Button, IconButton, LinkButton } from "../../../components/ui/button";
-import { Block, Desc, Divider, List, ListItem, Row } from "../../../components/ui/card";
-import { Input } from "../../../components/ui/form";
+import { Block, Card, Collapsible, Desc, List, ListItem, Row } from "../../../components/ui/card";
+import { Input, Select } from "../../../components/ui/form";
 import { providerAction, useProvider } from "../../../core/bridge";
+import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
-import { setSetting, useSetting } from "../../../core/settings";
-import { formatCount, parseRepo } from "../repo";
-import { githubRepos } from "../settings";
-import type { GithubState } from "../types";
+import { readSetting, setSetting, useSetting, useSettings } from "../../../core/settings";
+import type { MessageKey } from "../../../locales/keys.gen";
+import { ToggleRow } from "../../../settings/components/Toggle";
+import { formatCount, notifies, parseRepo, repoKey, repoOptions } from "../repo";
+import {
+	githubPollMinutes,
+	githubRepoOptions,
+	githubRepos,
+	notifySettings,
+	POLL_CHOICES,
+	type RepoOptions,
+} from "../settings";
+import type { GithubKind, GithubState } from "../types";
 
 const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo&description=Dynamic%20Island";
 
-/** Followed repositories + GitHub account, for the settings window. */
+const KINDS: { kind: GithubKind; label: MessageKey; icon: ReactNode }[] = [
+	{ kind: "issues", label: "github.tab.issues", icon: <CircleDotIcon size={12} /> },
+	{ kind: "pulls", label: "github.tab.pulls", icon: <GitPullRequestIcon size={12} /> },
+	{ kind: "commits", label: "github.tab.commits", icon: <GitCommitHorizontalIcon size={12} /> },
+	{ kind: "releases", label: "github.tab.releases", icon: <TagIcon size={12} /> },
+];
+
+type T = ReturnType<typeof useT>;
+
+/** Followed repositories, polling, notifications and GitHub account, for the settings window. */
 export function GithubSettings() {
+	const t = useT();
+	const values = useSettings();
 	return (
 		<>
-			<Repos />
-			<Divider className="mb-1" />
-			<Account />
+			<Card>
+				<Repos />
+				<PollRow />
+			</Card>
+			<Collapsible title={t("github.notify.title")} icon={<BellIcon size={15} className="text-text-dim" />}>
+				<Block>
+					<Desc>{t("github.notify.desc")}</Desc>
+				</Block>
+				{Object.values(notifySettings).map((def) => (
+					<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
+				))}
+			</Collapsible>
+			<Card>
+				<Account />
+			</Card>
 		</>
+	);
+}
+
+const minutesLabel = (t: T, m: number) =>
+	m >= 60 && m % 60 === 0 ? t("github.poll.hours", { n: m / 60 }) : t("github.poll.minutes", { n: m });
+
+/** The choices, plus a saved value that isn't one of them. */
+const withCurrent = (m: number | undefined) =>
+	m == null || POLL_CHOICES.includes(m) ? POLL_CHOICES : [...POLL_CHOICES, m].sort((a, b) => a - b);
+
+function PollRow() {
+	const t = useT();
+	const minutes = useSetting(githubPollMinutes);
+	return (
+		<Row label={t("github.poll.label")} desc={t("github.poll.desc")}>
+			<Select value={minutes} onChange={(e) => setSetting(githubPollMinutes, Number(e.target.value))}>
+				{withCurrent(minutes).map((m) => (
+					<option key={m} value={m}>
+						{minutesLabel(t, m)}
+					</option>
+				))}
+			</Select>
+		</Row>
 	);
 }
 
@@ -27,8 +91,10 @@ function Repos() {
 	const t = useT();
 	const state = useProvider<GithubState>("github");
 	const repos = useSetting(githubRepos);
+	const options = useSetting(githubRepoOptions);
 	const [input, setInput] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const [editing, setEditing] = useState<string | null>(null);
 
 	const add = (e: FormEvent) => {
 		e.preventDefault();
@@ -38,6 +104,15 @@ function Repos() {
 		setSetting(githubRepos, [...repos, name]);
 		setInput("");
 		setError(null);
+	};
+
+	const remove = (name: string) => {
+		setSetting(
+			githubRepos,
+			repos.filter((r) => r !== name),
+		);
+		const { [repoKey(name)]: _, ...rest } = options;
+		setSetting(githubRepoOptions, rest);
 	};
 
 	return (
@@ -63,8 +138,10 @@ function Repos() {
 				<List>
 					{repos.map((name) => {
 						const repo = state?.repos.find((r) => r.name.toLowerCase() === name.toLowerCase());
+						const custom = Object.keys(options[repoKey(name)] ?? {}).length > 0;
+						const open = editing === name;
 						return (
-							<ListItem key={name} name={name}>
+							<ListItem key={name} name={name} details={open && <RepoDetails name={name} />}>
 								{repo?.error ? (
 									<span className="flex items-center gap-1 text-[12px] font-medium text-danger">
 										{t(`github.error.${repo.error}`)}
@@ -79,15 +156,16 @@ function Repos() {
 								)}
 								<IconButton
 									size="sm"
-									tone="danger"
-									title={t("github.repos.remove")}
-									onClick={() =>
-										setSetting(
-											githubRepos,
-											repos.filter((r) => r !== name),
-										)
-									}
+									tone="faint"
+									aria-expanded={open}
+									className={cn("relative", (open || custom) && "text-text")}
+									title={t("github.repo.options")}
+									onClick={() => setEditing(open ? null : name)}
 								>
+									<SlidersHorizontalIcon size={12} />
+									{custom && <span className="absolute top-0.5 right-0.5 size-1.25 rounded-full bg-ok" />}
+								</IconButton>
+								<IconButton size="sm" tone="danger" title={t("github.repos.remove")} onClick={() => remove(name)}>
 									<XIcon size={12} />
 								</IconButton>
 							</ListItem>
@@ -96,6 +174,79 @@ function Repos() {
 				</List>
 			)}
 		</Block>
+	);
+}
+
+/** A repo's own poll interval and notifications; whatever matches the module's settings isn't stored. */
+function RepoDetails({ name }: { name: string }) {
+	const t = useT();
+	const values = useSettings();
+	const all = readSetting(values, githubRepoOptions);
+	const own = repoOptions(values, name);
+	const globalMinutes = readSetting(values, githubPollMinutes);
+
+	const save = (next: RepoOptions) => {
+		const { [repoKey(name)]: _, ...rest } = all;
+		const empty = next.pollMinutes == null && !Object.keys(next.notify ?? {}).length;
+		setSetting(githubRepoOptions, empty ? rest : { ...rest, [repoKey(name)]: next });
+	};
+
+	const setNotify = (kind: GithubKind, on: boolean) => {
+		const { [kind]: _, ...notify } = own.notify ?? {};
+		const global = readSetting(values, notifySettings[kind]);
+		save({ ...own, notify: on === global ? notify : { ...notify, [kind]: on } });
+	};
+
+	return (
+		<div className="flex flex-col gap-2.5 border-t border-hairline px-3 pt-2.5 pb-3">
+			<div className="flex items-center justify-between gap-4">
+				<span className="text-[12.5px] text-text-dim">{t("github.repo.poll")}</span>
+				<Select
+					size="sm"
+					value={own.pollMinutes ?? ""}
+					onChange={(e) => {
+						const { pollMinutes: _, ...rest } = own;
+						save(e.target.value ? { ...rest, pollMinutes: Number(e.target.value) } : rest);
+					}}
+				>
+					<option value="">{t("github.repo.default", { value: minutesLabel(t, globalMinutes) })}</option>
+					{withCurrent(own.pollMinutes).map((m) => (
+						<option key={m} value={m}>
+							{minutesLabel(t, m)}
+						</option>
+					))}
+				</Select>
+			</div>
+			<div className="flex items-center justify-between gap-4">
+				<span className="text-[12.5px] text-text-dim">{t("github.repo.notify")}</span>
+				<div className="flex flex-wrap justify-end gap-1">
+					{KINDS.map((k) => {
+						const on = notifies(values, name, k.kind);
+						return (
+							<button
+								type="button"
+								key={k.kind}
+								role="switch"
+								aria-checked={on}
+								className={cn(
+									"inline-flex h-6.5 items-center gap-1.25 rounded-full px-2.5 text-[12px] font-[550] shadow-[inset_0_0_0_1px_var(--hairline)] transition-colors duration-150",
+									on ? "bg-ok/18 text-text" : "text-text-faint hover:text-text-dim",
+								)}
+								onClick={() => setNotify(k.kind, !on)}
+							>
+								{k.icon}
+								{t(k.label)}
+							</button>
+						);
+					})}
+				</div>
+			</div>
+			{Object.keys(own).length > 0 && (
+				<LinkButton className="self-start text-[12px]" onClick={() => save({})}>
+					{t("github.repo.reset")}
+				</LinkButton>
+			)}
+		</div>
 	);
 }
 

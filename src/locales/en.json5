@@ -329,6 +329,7 @@
     empty: "No repositories yet",
     addInSettings: "Add one in settings",
     newItem: "New",
+    openOnGithub: "Open on GitHub",
     noIssues: "No open issues",
     noPulls: "No open pull requests",
     noCommits: "No commits yet",
@@ -344,6 +345,8 @@
       desc: "Shows the total of open issues next to the island.",
     },
     notify: {
+      title: "Notifications",
+      desc: "Expands the island for a few seconds when something new shows up. Each repository can override these in its options.",
       issues: {
         label: "Notify on new issue",
         desc: "Expands the island for a few seconds when someone opens an issue.",
@@ -352,10 +355,29 @@
         label: "Notify on new pull request",
         desc: "Expands the island for a few seconds when someone opens a pull request.",
       },
+      commits: {
+        label: "Notify on new commit",
+        desc: "Expands the island for a few seconds when someone pushes to the default branch.",
+      },
       releases: {
         label: "Notify on new release",
         desc: "Expands the island for a few seconds when a release is published.",
       },
+    },
+    poll: {
+      label: "Check every",
+      desc: "How often each repository is polled. Shorter intervals spend more of GitHub's rate limit (60 requests an hour without an account).",
+      // {n}: number of minutes / hours
+      minutes: "{n} min",
+      hours: "{n} h",
+    },
+    repo: {
+      options: "Repository options",
+      poll: "Check every",
+      notify: "Notify on",
+      // {value}: the module-wide interval, e.g. "5 min"
+      default: "Default ({value})",
+      reset: "Reset to defaults",
     },
     error: {
       notFound: "Not found or no access",
@@ -366,7 +388,7 @@
     },
     repos: {
       title: "Repositories",
-      desc: "Type owner/repo or paste a GitHub link. Counts refresh every 5 minutes.",
+      desc: "Type owner/repo or paste a GitHub link.",
       placeholder: "owner/repo",
       add: "Add",
       remove: "Remove",

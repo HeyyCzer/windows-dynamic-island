@@ -17,7 +17,8 @@ export interface GithubEntry {
 export interface GithubSection {
 	/** Open issues / pull requests; `null` for commits and releases. */
 	count: number | null;
-	latest: GithubEntry | null;
+	/** Newest first, a few at most. */
+	items: GithubEntry[];
 }
 
 export type GithubErrorCode = "notFound" | "unauthorized" | "rateLimited" | "network" | "http";
@@ -33,9 +34,9 @@ export interface GithubRepo {
 	error: GithubErrorCode | null;
 }
 
-/** Something that appeared since the previous poll (never a commit). */
+/** Something that appeared since the previous poll. */
 export interface GithubNewItem {
-	kind: Exclude<GithubKind, "commits">;
+	kind: GithubKind;
 	repo: string;
 	item: GithubEntry;
 	seenAt: number;
@@ -50,6 +51,6 @@ export interface GithubState {
 	rateLimitedUntil: number | null;
 	loading: boolean;
 	updatedAt: number | null;
-	/** Newest arrival per kind. */
+	/** Newest arrival per kind and repo. */
 	news: GithubNewItem[];
 }

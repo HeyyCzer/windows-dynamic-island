@@ -302,6 +302,7 @@
     empty: "Nenhum repositório ainda",
     addInSettings: "Adicione nas configurações",
     newItem: "Novo",
+    openOnGithub: "Abrir no GitHub",
     noIssues: "Nenhuma issue aberta",
     noPulls: "Nenhum pull request aberto",
     noCommits: "Nenhum commit ainda",
@@ -317,6 +318,8 @@
       desc: "Mostra o total de issues abertas ao lado da ilha.",
     },
     notify: {
+      title: "Notificações",
+      desc: "Abre a ilha por alguns segundos quando aparece algo novo. Cada repositório pode mudar isso nas suas opções.",
       issues: {
         label: "Notificar issue nova",
         desc: "Abre a ilha por alguns segundos quando alguém abre uma issue.",
@@ -325,10 +328,27 @@
         label: "Notificar pull request novo",
         desc: "Abre a ilha por alguns segundos quando alguém abre um pull request.",
       },
+      commits: {
+        label: "Notificar commit novo",
+        desc: "Abre a ilha por alguns segundos quando alguém faz push na branch padrão.",
+      },
       releases: {
         label: "Notificar release nova",
         desc: "Abre a ilha por alguns segundos quando uma release é publicada.",
       },
+    },
+    poll: {
+      label: "Verificar a cada",
+      desc: "Com que frequência cada repositório é consultado. Intervalos curtos gastam mais do limite de requisições do GitHub (60 por hora sem conta).",
+      minutes: "{n} min",
+      hours: "{n} h",
+    },
+    repo: {
+      options: "Opções do repositório",
+      poll: "Verificar a cada",
+      notify: "Notificar",
+      default: "Padrão ({value})",
+      reset: "Restaurar padrões",
     },
     error: {
       notFound: "Não encontrado ou sem acesso",
@@ -339,7 +359,7 @@
     },
     repos: {
       title: "Repositórios",
-      desc: "Digite dono/repo ou cole um link do GitHub. As contagens atualizam a cada 5 minutos.",
+      desc: "Digite dono/repo ou cole um link do GitHub.",
       placeholder: "dono/repo",
       add: "Adicionar",
       remove: "Remover",

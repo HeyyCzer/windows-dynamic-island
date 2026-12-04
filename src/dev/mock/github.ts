@@ -1,17 +1,18 @@
 import { defineMock, provider } from "./kit";
 
 const REPO = "HeyyCzer/windows-island";
+const TAURI = "tauri-apps/tauri";
 const HOUR = 3_600_000;
 
 type Entry = { id: string; title: string; url: string; author: string | null; at: string };
-type Section = { count: number | null; latest: Entry | null };
-type Kind = "issues" | "pulls" | "releases";
+type Section = { count: number | null; items: Entry[] };
+type Kind = "issues" | "pulls" | "commits" | "releases";
 
-const entry = (id: string, title: string, url: string, ago = HOUR): Entry => ({
+const entry = (id: string, title: string, url: string, ago = HOUR, author = "octocat"): Entry => ({
 	id,
 	title,
 	url,
-	author: "octocat",
+	author,
 	at: new Date(Date.now() - ago).toISOString(),
 });
 const numbered = (repo: string, path: string, n: number, title: string, ago?: number) =>
@@ -26,18 +27,49 @@ const state = provider("github", {
 	repos: [
 		{
 			name: REPO,
-			issues: { count: 7, latest: newest },
-			pulls: { count: 2, latest: numbered(REPO, "pull", 127, "✨ added GitHub tabs", 2 * HOUR) },
-			commits: { count: null, latest: commit(REPO, "e55c887a1b2c", "Merge pull request #70", 20 * 60_000) },
-			releases: { count: null, latest: release(REPO, "v0.5.0", "v0.5.0", 5 * 24 * HOUR) },
+			issues: {
+				count: 7,
+				items: [
+					newest,
+					numbered(REPO, "issues", 126, "Bubble overlaps the taskbar on 125% scaling", 5 * HOUR),
+					numbered(REPO, "issues", 121, "Support for multiple calendars", 30 * HOUR),
+					numbered(REPO, "issues", 117, "Spotify cover art is blurry", 50 * HOUR),
+					numbered(REPO, "issues", 109, "Settings window opens off-screen", 90 * HOUR),
+				],
+			},
+			pulls: {
+				count: 2,
+				items: [
+					numbered(REPO, "pull", 127, "✨ added GitHub tabs", 2 * HOUR),
+					numbered(REPO, "pull", 119, "🐛 fixed clipboard history order", 40 * HOUR),
+				],
+			},
+			commits: {
+				count: null,
+				items: [
+					commit(REPO, "e55c887a1b2c", "Merge pull request #70", 20 * 60_000),
+					commit(REPO, "d41a9b0c3e2f", "🐛 fixed peek timing", 3 * HOUR),
+					commit(REPO, "a17f3c2d9e8b", "♻️ moved providers to their own folder", 8 * HOUR),
+				],
+			},
+			releases: {
+				count: null,
+				items: [release(REPO, "v0.5.0", "v0.5.0", 5 * 24 * HOUR), release(REPO, "v0.4.2", "v0.4.2", 19 * 24 * HOUR)],
+			},
 			error: null,
 		},
 		{
-			name: "tauri-apps/tauri",
-			issues: { count: 1284, latest: numbered("tauri-apps/tauri", "issues", 14210, "[bug] Webview2 crash on resume") },
-			pulls: { count: 143, latest: numbered("tauri-apps/tauri", "pull", 14211, "fix(windows): resize flicker") },
-			commits: { count: null, latest: commit("tauri-apps/tauri", "9f8e7d6c5b4a", "chore(deps): bump wry", 3 * HOUR) },
-			releases: { count: null, latest: release("tauri-apps/tauri", "tauri-v2.12.5", "tauri v2.12.5", 9 * 24 * HOUR) },
+			name: TAURI,
+			issues: {
+				count: 1284,
+				items: [
+					numbered(TAURI, "issues", 14210, "[bug] Webview2 crash on resume"),
+					numbered(TAURI, "issues", 14207, "[feat] tray icon badges", 4 * HOUR),
+				],
+			},
+			pulls: { count: 143, items: [numbered(TAURI, "pull", 14211, "fix(windows): resize flicker")] },
+			commits: { count: null, items: [commit(TAURI, "9f8e7d6c5b4a", "chore(deps): bump wry", 3 * HOUR)] },
+			releases: { count: null, items: [release(TAURI, "tauri-v2.12.5", "tauri v2.12.5", 9 * 24 * HOUR)] },
 			error: null,
 		},
 		{ name: "someone/private-thing", issues: null, pulls: null, commits: null, releases: null, error: "notFound" },
@@ -72,15 +104,23 @@ function arrive(kind: Kind) {
 			? numbered(REPO, "issues", n, "Codex icon does not open the app", 0)
 			: kind === "pulls"
 				? numbered(REPO, "pull", n, "🐛 fixed bubble position", 0)
-				: release(REPO, `v0.${n - 123}.0`, `v0.${n - 123}.0`, 0);
+				: kind === "commits"
+					? commit(REPO, `${n}abcdef0123`, "🔧 tweaked poll interval", 0)
+					: release(REPO, `v0.${n - 123}.0`, `v0.${n - 123}.0`, 0);
 	state.set((s) => ({
 		...s,
 		repos: s.repos.map((r) => {
 			if (r.name !== REPO) return r;
 			const prev = r[kind];
-			return { ...r, [kind]: { count: prev?.count == null ? null : prev.count + 1, latest: item } };
+			return {
+				...r,
+				[kind]: {
+					count: prev?.count == null ? null : prev.count + 1,
+					items: [item, ...(prev?.items ?? [])].slice(0, 5),
+				},
+			};
 		}),
-		news: [...s.news.filter((x) => x.kind !== kind), { kind, repo: REPO, item, seenAt: Date.now() }],
+		news: [...s.news.filter((x) => x.kind !== kind || x.repo !== REPO), { kind, repo: REPO, item, seenAt: Date.now() }],
 		updatedAt: Date.now(),
 	}));
 }
@@ -91,6 +131,7 @@ export const github = defineMock({
 	controls: [
 		{ kind: "button", label: "New issue", run: () => arrive("issues") },
 		{ kind: "button", label: "New PR", run: () => arrive("pulls") },
+		{ kind: "button", label: "New commit", run: () => arrive("commits") },
 		{ kind: "button", label: "New release", run: () => arrive("releases") },
 		{
 			kind: "toggle",

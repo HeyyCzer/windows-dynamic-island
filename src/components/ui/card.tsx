@@ -157,6 +157,7 @@ const list = tv({
 	slots: {
 		base: "mt-0.5 flex list-none flex-col gap-1",
 		item: "flex min-h-8.5 items-center gap-2.5 rounded-[9px] bg-white/4 pr-1.5 pl-3",
+		group: "flex flex-col rounded-[9px] bg-white/4 [&>:first-child]:bg-transparent",
 		name: "min-w-0 flex-1 truncate text-[13px] font-[550]",
 	},
 })();
@@ -166,11 +167,19 @@ export function List({ className, ...rest }: ComponentProps<"ul">) {
 	return <ul className={list.base({ class: className })} {...rest} />;
 }
 
-export function ListItem({ name, children }: { name: ReactNode; children?: ReactNode }) {
-	return (
-		<li className={list.item()}>
+/** One entry: its name, controls on the right, and optional `details` unfolded below. */
+export function ListItem({ name, children, details }: { name: ReactNode; children?: ReactNode; details?: ReactNode }) {
+	const row = (
+		<>
 			<span className={list.name()}>{name}</span>
 			{children}
+		</>
+	);
+	if (!details) return <li className={list.item()}>{row}</li>;
+	return (
+		<li className={list.group()}>
+			<div className={list.item()}>{row}</div>
+			{details}
 		</li>
 	);
 }

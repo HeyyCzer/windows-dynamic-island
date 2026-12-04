@@ -15,6 +15,9 @@ use super::super::now_ms;
 const API: &str = "https://api.github.com";
 /// Dropped wholesale past this many URLs (only stale repos pile up).
 const CACHE_MAX: usize = 400;
+/// Entries kept per list (newest first), shown when a repo is expanded.
+pub const LIST_LEN: usize = 5;
+const LIST_LEN_STR: &str = "5";
 
 /// One issue, pull request, commit or release, in a shape the panel renders as is.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -27,17 +30,19 @@ pub struct Entry {
     pub author: Option<String>,
     /// ISO 8601, straight from GitHub.
     pub at: String,
-    /// Grows with newer entries (issue/PR number, release id); 0 for commits.
+    /// Grows with newer entries (issue/PR number, release id); 0 for commits
+    /// (told apart by sha instead).
     #[serde(skip)]
     pub key: u64,
 }
 
-/// Open count (issues, PRs) and the newest entry of one list of a repo.
+/// Open count (issues, PRs) and the newest entries of one list of a repo.
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
     pub count: Option<u64>,
-    pub latest: Option<Entry>,
+    /// Newest first, at most `LIST_LEN`.
+    pub items: Vec<Entry>,
 }
 
 /// Error codes are worded by the frontend (`github.error.*`).
@@ -209,7 +214,7 @@ fn numbered(i: &Value) -> Entry {
     }
 }
 
-/// Open issues (pull requests excluded) and the newest one.
+/// Open issues (pull requests excluded) and the newest ones.
 pub fn issues(repo: &str, token: Option<&str>) -> Result<Section, Error> {
     let q = format!("repo:{repo} is:issue is:open");
     let v = get(
@@ -218,49 +223,69 @@ pub fn issues(repo: &str, token: Option<&str>) -> Result<Section, Error> {
             ("q", &q),
             ("sort", "created"),
             ("order", "desc"),
-            ("per_page", "1"),
+            ("per_page", LIST_LEN_STR),
         ],
         token,
     )?
     .body;
     Ok(Section {
         count: Some(v["total_count"].as_u64().unwrap_or(0)),
-        latest: v["items"].get(0).map(numbered),
+        items: list(&v["items"]).iter().map(numbered).collect(),
     })
 }
 
-/// Open pull requests and the newest one. Counted from the pagination instead
-/// of the search API, whose limit (30 a minute) the issues already use.
+/// Open pull requests and the newest ones. Counted from the pagination instead
+/// of the search API, whose limit (30 a minute) the issues already use: full
+/// pages before the last one, plus what the last one holds (fetched only when
+/// there is more than one page).
 pub fn pulls(repo: &str, token: Option<&str>) -> Result<Section, Error> {
-    let page = get(
-        &format!("/repos/{repo}/pulls"),
-        &[
-            ("state", "open"),
-            ("sort", "created"),
-            ("direction", "desc"),
-            ("per_page", "1"),
-        ],
-        token,
-    )?;
-    let items = page.body.as_array().cloned().unwrap_or_default();
+    let path = format!("/repos/{repo}/pulls");
+    let page = |n: &str| {
+        get(
+            &path,
+            &[
+                ("state", "open"),
+                ("sort", "created"),
+                ("direction", "desc"),
+                ("per_page", LIST_LEN_STR),
+                ("page", n),
+            ],
+            token,
+        )
+    };
+    let first = page("1")?;
+    let items: Vec<Entry> = list(&first.body).iter().map(numbered).collect();
+    let count = match first.last_page.filter(|&p| p > 1) {
+        Some(last) => pulls_count(last, list(&page(&last.to_string())?.body).len()),
+        None => items.len() as u64,
+    };
     Ok(Section {
-        count: Some(page.last_page.unwrap_or(items.len() as u64)),
-        latest: items.first().map(numbered),
+        count: Some(count),
+        items,
     })
 }
 
-/// Newest commit of the default branch.
+/// Open pull requests from the number of pages and the size of the last one.
+fn pulls_count(last_page: u64, last_len: usize) -> u64 {
+    (last_page - 1) * LIST_LEN as u64 + last_len as u64
+}
+
+fn list(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or_default()
+}
+
+/// Newest commits of the default branch.
 pub fn commits(repo: &str, token: Option<&str>) -> Result<Section, Error> {
     let body = match get(
         &format!("/repos/{repo}/commits"),
-        &[("per_page", "1")],
+        &[("per_page", LIST_LEN_STR)],
         token,
     ) {
         Ok(page) => page.body,
         Err(Error::Empty) => return Ok(Section::default()),
         Err(e) => return Err(e),
     };
-    let latest = body.get(0).map(|c| {
+    let items = list(&body).iter().map(|c| {
         let sha = c["sha"].as_str().unwrap_or_default();
         Entry {
             id: sha.chars().take(7).collect(),
@@ -276,32 +301,37 @@ pub fn commits(repo: &str, token: Option<&str>) -> Result<Section, Error> {
     });
     Ok(Section {
         count: None,
-        latest,
+        items: items.collect(),
     })
 }
 
-/// Newest published release (drafts skipped).
+/// Newest published releases (drafts skipped).
 pub fn releases(repo: &str, token: Option<&str>) -> Result<Section, Error> {
     let body = get(
         &format!("/repos/{repo}/releases"),
-        &[("per_page", "5")],
+        &[("per_page", "10")],
         token,
     )?
     .body;
     Ok(Section {
         count: None,
-        latest: newest_release(&body),
+        items: published_releases(&body),
     })
 }
 
-fn newest_release(list: &Value) -> Option<Entry> {
-    let r = list
-        .as_array()?
+fn published_releases(body: &Value) -> Vec<Entry> {
+    list(body)
         .iter()
-        .find(|r| !r["draft"].as_bool().unwrap_or(false))?;
+        .filter(|r| !r["draft"].as_bool().unwrap_or(false))
+        .take(LIST_LEN)
+        .map(release)
+        .collect()
+}
+
+fn release(r: &Value) -> Entry {
     let tag = str_of(&r["tag_name"]);
     let name = r["name"].as_str().map(str::trim).unwrap_or_default();
-    Some(Entry {
+    Entry {
         title: if name.is_empty() {
             tag.clone()
         } else {
@@ -312,7 +342,7 @@ fn newest_release(list: &Value) -> Option<Entry> {
         author: r["author"]["login"].as_str().map(str::to_string),
         at: str_of(&r["published_at"]),
         key: r["id"].as_u64().unwrap_or(0),
-    })
+    }
 }
 
 /// Login of the token's owner.
@@ -345,11 +375,18 @@ mod tests {
             {"tag_name": "v2.0.0", "name": "Next", "id": 11, "draft": true},
             {"tag_name": "v1.0.0", "name": " ", "id": 9, "draft": false},
         ]);
-        let r = newest_release(&list).unwrap();
+        let r = published_releases(&list);
+        assert_eq!(r.len(), 1);
         assert_eq!(
-            (r.id.as_str(), r.title.as_str(), r.key),
+            (r[0].id.as_str(), r[0].title.as_str(), r[0].key),
             ("v1.0.0", "v1.0.0", 9)
         );
-        assert!(newest_release(&serde_json::json!([])).is_none());
+        assert!(published_releases(&serde_json::json!([])).is_empty());
+    }
+
+    #[test]
+    fn counts_pulls_from_pagination() {
+        assert_eq!(pulls_count(2, 1), LIST_LEN as u64 + 1);
+        assert_eq!(pulls_count(4, LIST_LEN), 4 * LIST_LEN as u64);
     }
 }
