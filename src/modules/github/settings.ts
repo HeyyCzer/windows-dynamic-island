@@ -63,6 +63,17 @@ export interface RepoOptions {
 	/** Read by the backend provider. */
 	pollMinutes?: number;
 	notify?: Partial<Record<GithubKind, boolean>>;
+	/** Read by the backend provider: issues and PRs, plus commits for `author`. */
+	filters?: RepoFilters;
+}
+
+export interface RepoFilters {
+	/** A login, `@me`, or `none` for unassigned ones. */
+	assignee?: string;
+	/** A login or `@me`. */
+	author?: string;
+	/** All of them required. */
+	labels?: string[];
 }
 
 /** Per-repo overrides, keyed by the lowercase `owner/name`. */

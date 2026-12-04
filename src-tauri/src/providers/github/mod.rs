@@ -65,12 +65,25 @@ pub enum Kind {
 impl Kind {
     const ALL: [Kind; 4] = [Kind::Issues, Kind::Pulls, Kind::Commits, Kind::Releases];
 
-    fn fetch(self, repo: &str, token: Option<&str>) -> Result<api::Section, api::Error> {
+    /// `login`: the token's owner, for an `@me` commit author.
+    fn fetch(
+        self,
+        repo: &RepoConfig,
+        login: Option<&str>,
+        token: Option<&str>,
+    ) -> Result<api::Section, api::Error> {
+        let (name, filters) = (repo.name.as_str(), &repo.filters);
         match self {
-            Kind::Issues => api::issues(repo, token),
-            Kind::Pulls => api::pulls(repo, token),
-            Kind::Commits => api::commits(repo, token),
-            Kind::Releases => api::releases(repo, token),
+            Kind::Issues => api::issues(name, filters, token),
+            Kind::Pulls => api::pulls(name, filters, token),
+            Kind::Commits => {
+                let author = match filters.author.as_deref() {
+                    Some(a) if a.eq_ignore_ascii_case("@me") => login,
+                    other => other,
+                };
+                api::commits(name, author, token)
+            }
+            Kind::Releases => api::releases(name, token),
         }
     }
 }
@@ -143,11 +156,12 @@ pub struct GithubState {
     pub news: Vec<NewItem>,
 }
 
-/// A followed repo and how often to poll it.
+/// A followed repo, how often to poll it and what to narrow its lists to.
 #[derive(Debug, Clone, PartialEq)]
 struct RepoConfig {
     name: String,
     poll_ms: u64,
+    filters: api::Filters,
 }
 
 enum Wake {
@@ -267,8 +281,9 @@ struct Worker {
     signature: String,
     last_round: u64,
     auth_dirty: bool,
-    /// Last poll of each repo (lowercase name), to schedule the next one.
-    fetched_at: HashMap<String, u64>,
+    /// Last poll of each repo (lowercase name), to schedule the next one,
+    /// and the filters it was made with.
+    fetched_at: HashMap<String, (u64, api::Filters)>,
 }
 
 impl Worker {
@@ -296,9 +311,11 @@ impl Worker {
     }
 
     fn due_at(&self, repo: &RepoConfig) -> u64 {
-        self.fetched_at
-            .get(&repo.name.to_ascii_lowercase())
-            .map_or(0, |at| at + repo.poll_ms)
+        match self.fetched_at.get(&repo.name.to_ascii_lowercase()) {
+            // New filters: refetch now.
+            Some((at, filters)) if *filters == repo.filters => at + repo.poll_ms,
+            _ => 0,
+        }
     }
 
     fn publish(&self) {
@@ -336,13 +353,19 @@ impl Worker {
 
         // Keep what we know about repos still in the list, in the user's order.
         let mut previous = std::mem::take(&mut self.state.repos);
+        let fetched_at = &self.fetched_at;
         self.state.repos = repos
             .iter()
-            .map(|RepoConfig { name, .. }| {
+            .map(|RepoConfig { name, filters, .. }| {
+                let same_filters = fetched_at
+                    .get(&name.to_ascii_lowercase())
+                    .is_none_or(|(_, f)| f == filters);
                 previous
                     .iter()
                     .position(|r| r.name.eq_ignore_ascii_case(name))
                     .map(|i| previous.swap_remove(i))
+                    // Lists of other filters would read as news once refetched.
+                    .filter(|_| same_filters)
                     .map(|r| RepoState {
                         name: name.clone(),
                         ..r
@@ -381,7 +404,8 @@ impl Worker {
                 if self.state.rate_limited_until.is_some() {
                     break 'repos;
                 }
-                match kind.fetch(&name, token.as_deref()) {
+                let login = self.state.login.as_deref();
+                match kind.fetch(&repos[i], login, token.as_deref()) {
                     Ok(next) => {
                         let section = self.state.repos[i].section(kind);
                         if let Some(item) = arrived(kind, section.as_ref(), &next) {
@@ -414,7 +438,10 @@ impl Worker {
             }
             // Retried with the others once a rate limit lifts.
             if self.state.rate_limited_until.is_none() {
-                self.fetched_at.insert(name.to_ascii_lowercase(), now_ms());
+                self.fetched_at.insert(
+                    name.to_ascii_lowercase(),
+                    (now_ms(), repos[i].filters.clone()),
+                );
             }
             self.publish();
         }
@@ -446,16 +473,35 @@ fn repo_configs(
         if !valid_repo(name) || out.iter().any(|r| r.name.eq_ignore_ascii_case(name)) {
             continue;
         }
-        let own = options
-            .and_then(|o| o.get(name.to_ascii_lowercase()))
-            .and_then(|o| minutes_ms(o.get("pollMinutes")));
+        let own = options.and_then(|o| o.get(name.to_ascii_lowercase()));
+        let poll = own.and_then(|o| minutes_ms(o.get("pollMinutes")));
         out.push(RepoConfig {
             name: name.to_string(),
-            poll_ms: own.unwrap_or(default_ms),
+            poll_ms: poll.unwrap_or(default_ms),
+            filters: own.map(|o| filters(&o["filters"])).unwrap_or_default(),
         });
     }
     out.truncate(MAX_REPOS);
     out
+}
+
+/// `{ assignee?, author?, labels?: [] }`, invalid values dropped.
+fn filters(v: &Value) -> api::Filters {
+    let login = |key: &str| v[key].as_str().and_then(api::login_filter);
+    let mut labels: Vec<String> = Vec::new();
+    for l in v["labels"].as_array().into_iter().flatten() {
+        if let Some(l) = l.as_str().and_then(api::label_filter)
+            && !labels.iter().any(|x| x.eq_ignore_ascii_case(&l))
+        {
+            labels.push(l);
+        }
+    }
+    labels.truncate(10);
+    api::Filters {
+        assignee: login("assignee"),
+        author: login("author"),
+        labels,
+    }
 }
 
 /// `owner/name` with GitHub's allowed characters.
@@ -576,5 +622,24 @@ mod tests {
         assert_eq!(one(json!(-1)), DEFAULT_POLL_MIN * 60_000);
         assert_eq!(one(json!("x")), DEFAULT_POLL_MIN * 60_000);
         assert_eq!(one(json!(0.2)), MIN_POLL_MIN * 60_000);
+    }
+
+    #[test]
+    fn repo_filters_drop_invalid_values() {
+        let options = json!({ "a/b": { "filters": {
+            "assignee": "@me",
+            "author": "two words",
+            "labels": ["bug", "Bug", " ", 4, "ui"],
+        } } });
+        let got = repo_configs(Some(&json!(["a/b", "c/d"])), None, Some(&options));
+        assert_eq!(
+            got[0].filters,
+            api::Filters {
+                assignee: Some("@me".into()),
+                author: None,
+                labels: vec!["bug".into(), "ui".into()],
+            }
+        );
+        assert!(got[1].filters.is_empty());
     }
 }

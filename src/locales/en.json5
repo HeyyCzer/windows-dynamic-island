@@ -330,6 +330,7 @@
     addInSettings: "Add one in settings",
     newItem: "New",
     openOnGithub: "Open on GitHub",
+    filtered: "Filtered",
     noIssues: "No open issues",
     noPulls: "No open pull requests",
     noCommits: "No commits yet",
@@ -372,12 +373,22 @@
       hours: "{n} h",
     },
     repo: {
-      options: "Repository options",
+      options: "Options",
       poll: "Check every",
       notify: "Notify on",
       // {value}: the module-wide interval, e.g. "5 min"
       default: "Default ({value})",
+      filters: "Filters",
+      filtersDesc: "Narrow the issues and pull requests (and their counts); the author also filters commits. Labels are comma-separated, all required.",
       reset: "Reset to defaults",
+    },
+    filter: {
+      assignee: "Assignee",
+      assigneeHint: "login, @me, none",
+      author: "Author",
+      authorHint: "login, @me",
+      labels: "Labels",
+      labelsHint: "bug, ui",
     },
     error: {
       notFound: "Not found or no access",

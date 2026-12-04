@@ -7,7 +7,7 @@ import {
 	TagIcon,
 	XIcon,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { Button, IconButton, LinkButton } from "../../../components/ui/button";
 import { Block, Card, Collapsible, Desc, List, ListItem, Row } from "../../../components/ui/card";
 import { Input, Select } from "../../../components/ui/form";
@@ -24,6 +24,7 @@ import {
 	githubRepos,
 	notifySettings,
 	POLL_CHOICES,
+	type RepoFilters,
 	type RepoOptions,
 } from "../settings";
 import type { GithubKind, GithubState } from "../types";
@@ -154,17 +155,20 @@ function Repos() {
 										</span>
 									)
 								)}
-								<IconButton
-									size="sm"
-									tone="faint"
+								<button
+									type="button"
 									aria-expanded={open}
-									className={cn("relative", (open || custom) && "text-text")}
-									title={t("github.repo.options")}
+									className={cn(
+										"relative inline-flex h-6.5 flex-none items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-[550] text-text-faint transition-colors duration-150 hover:bg-white/8 hover:text-text",
+										(open || custom) && "text-text",
+										open && "bg-white/8",
+									)}
 									onClick={() => setEditing(open ? null : name)}
 								>
 									<SlidersHorizontalIcon size={12} />
-									{custom && <span className="absolute top-0.5 right-0.5 size-1.25 rounded-full bg-ok" />}
-								</IconButton>
+									{t("github.repo.options")}
+									{custom && <span className="size-1.5 rounded-full bg-ok" />}
+								</button>
 								<IconButton size="sm" tone="danger" title={t("github.repos.remove")} onClick={() => remove(name)}>
 									<XIcon size={12} />
 								</IconButton>
@@ -187,8 +191,16 @@ function RepoDetails({ name }: { name: string }) {
 
 	const save = (next: RepoOptions) => {
 		const { [repoKey(name)]: _, ...rest } = all;
-		const empty = next.pollMinutes == null && !Object.keys(next.notify ?? {}).length;
+		const empty =
+			next.pollMinutes == null && !Object.keys(next.notify ?? {}).length && !Object.keys(next.filters ?? {}).length;
 		setSetting(githubRepoOptions, empty ? rest : { ...rest, [repoKey(name)]: next });
+	};
+
+	const setFilter = <K extends keyof RepoFilters>(key: K, value: RepoFilters[K] | undefined) => {
+		const { [key]: _, ...filters } = own.filters ?? {};
+		const next = value == null ? filters : { ...filters, [key]: value };
+		const { filters: __, ...rest } = own;
+		save(Object.keys(next).length ? { ...rest, filters: next } : rest);
 	};
 
 	const setNotify = (kind: GithubKind, on: boolean) => {
@@ -241,11 +253,81 @@ function RepoDetails({ name }: { name: string }) {
 					})}
 				</div>
 			</div>
+			<div className="flex flex-col gap-1.5">
+				<span className="text-[12.5px] text-text-dim">{t("github.repo.filters")}</span>
+				<div className="grid grid-cols-3 gap-1.5">
+					<FilterField
+						label={t("github.filter.assignee")}
+						placeholder={t("github.filter.assigneeHint")}
+						value={own.filters?.assignee ?? ""}
+						onCommit={(v) => setFilter("assignee", v.trim() || undefined)}
+					/>
+					<FilterField
+						label={t("github.filter.author")}
+						placeholder={t("github.filter.authorHint")}
+						value={own.filters?.author ?? ""}
+						onCommit={(v) => setFilter("author", v.trim() || undefined)}
+					/>
+					<FilterField
+						label={t("github.filter.labels")}
+						placeholder={t("github.filter.labelsHint")}
+						value={(own.filters?.labels ?? []).join(", ")}
+						onCommit={(v) => {
+							const labels = v
+								.split(",")
+								.map((l) => l.trim())
+								.filter(Boolean);
+							setFilter("labels", labels.length ? labels : undefined);
+						}}
+					/>
+				</div>
+				<Desc className="text-[11.5px]">{t("github.repo.filtersDesc")}</Desc>
+			</div>
 			{Object.keys(own).length > 0 && (
 				<LinkButton className="self-start text-[12px]" onClick={() => save({})}>
 					{t("github.repo.reset")}
 				</LinkButton>
 			)}
+		</div>
+	);
+}
+
+/** A text filter, saved when it loses focus or on Enter. */
+function FilterField({
+	label,
+	placeholder,
+	value,
+	onCommit,
+}: {
+	label: string;
+	placeholder: string;
+	value: string;
+	onCommit: (value: string) => void;
+}) {
+	const [draft, setDraft] = useState(value);
+	const [prev, setPrev] = useState(value);
+	// Follow the saved value when it changes elsewhere (e.g. "reset").
+	if (value !== prev) {
+		setPrev(value);
+		setDraft(value);
+	}
+	const id = useId();
+	const commit = () => draft !== value && onCommit(draft);
+	return (
+		<div className="flex min-w-0 flex-col gap-1">
+			<label htmlFor={id} className="text-[11px] text-text-faint">
+				{label}
+			</label>
+			<Input
+				id={id}
+				className="h-7 px-2.5 text-[12px]"
+				value={draft}
+				placeholder={placeholder}
+				spellCheck={false}
+				onChange={(e) => setDraft(e.target.value)}
+				onBlur={commit}
+				onKeyDown={(e) => e.key === "Enter" && commit()}
+			/>
 		</div>
 	);
 }

@@ -45,6 +45,59 @@ pub struct Section {
     pub items: Vec<Entry>,
 }
 
+/// What a repo's issues and pull requests are narrowed to (commits: the author only).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct Filters {
+    /// A login, `@me`, or `none` for unassigned ones.
+    pub assignee: Option<String>,
+    /// A login or `@me`.
+    pub author: Option<String>,
+    /// All of them required.
+    pub labels: Vec<String>,
+}
+
+impl Filters {
+    pub fn is_empty(&self) -> bool {
+        self.assignee.is_none() && self.author.is_none() && self.labels.is_empty()
+    }
+
+    /// Search qualifiers, each with a leading space.
+    fn qualifiers(&self) -> String {
+        let mut q = String::new();
+        match self.assignee.as_deref() {
+            Some(a) if a.eq_ignore_ascii_case("none") => q.push_str(" no:assignee"),
+            Some(a) => q.push_str(&format!(" assignee:{a}")),
+            None => {}
+        }
+        if let Some(a) = &self.author {
+            q.push_str(&format!(" author:{a}"));
+        }
+        for l in &self.labels {
+            q.push_str(&format!(" label:\"{l}\""));
+        }
+        q
+    }
+}
+
+/// A login as typed in a filter (`@me` allowed, bots' `name[bot]` too); `None` when empty or invalid.
+pub fn login_filter(s: &str) -> Option<String> {
+    let s = s.trim();
+    let body = s.strip_prefix('@').filter(|b| b.eq_ignore_ascii_case("me"));
+    let ok = body.is_some()
+        || (!s.is_empty()
+            && s.len() <= 60
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_[]".contains(c)));
+    ok.then(|| s.to_string())
+}
+
+/// A label name as typed; quotes and line breaks dropped (they'd break the query).
+pub fn label_filter(s: &str) -> Option<String> {
+    let s: String = s.chars().filter(|c| *c != '"' && !c.is_control()).collect();
+    let s = s.trim();
+    (!s.is_empty() && s.len() <= 100).then(|| s.to_string())
+}
+
 /// Error codes are worded by the frontend (`github.error.*`).
 #[derive(Debug)]
 pub enum Error {
@@ -215,8 +268,13 @@ fn numbered(i: &Value) -> Entry {
 }
 
 /// Open issues (pull requests excluded) and the newest ones.
-pub fn issues(repo: &str, token: Option<&str>) -> Result<Section, Error> {
-    let q = format!("repo:{repo} is:issue is:open");
+pub fn issues(repo: &str, filters: &Filters, token: Option<&str>) -> Result<Section, Error> {
+    search(repo, "is:issue", filters, token)
+}
+
+/// Open issues or pull requests (`is`) matching `filters`, through the search API.
+fn search(repo: &str, is: &str, filters: &Filters, token: Option<&str>) -> Result<Section, Error> {
+    let q = format!("repo:{repo} {is} is:open{}", filters.qualifiers());
     let v = get(
         "/search/issues",
         &[
@@ -237,8 +295,12 @@ pub fn issues(repo: &str, token: Option<&str>) -> Result<Section, Error> {
 /// Open pull requests and the newest ones. Counted from the pagination instead
 /// of the search API, whose limit (30 a minute) the issues already use: full
 /// pages before the last one, plus what the last one holds (fetched only when
-/// there is more than one page).
-pub fn pulls(repo: &str, token: Option<&str>) -> Result<Section, Error> {
+/// there is more than one page). Filtered ones go through the search API, as the
+/// pulls endpoint can't filter.
+pub fn pulls(repo: &str, filters: &Filters, token: Option<&str>) -> Result<Section, Error> {
+    if !filters.is_empty() {
+        return search(repo, "is:pr", filters, token);
+    }
     let path = format!("/repos/{repo}/pulls");
     let page = |n: &str| {
         get(
@@ -274,13 +336,13 @@ fn list(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or_default()
 }
 
-/// Newest commits of the default branch.
-pub fn commits(repo: &str, token: Option<&str>) -> Result<Section, Error> {
-    let body = match get(
-        &format!("/repos/{repo}/commits"),
-        &[("per_page", LIST_LEN_STR)],
-        token,
-    ) {
+/// Newest commits of the default branch, by `author` (a login) if given.
+pub fn commits(repo: &str, author: Option<&str>, token: Option<&str>) -> Result<Section, Error> {
+    let mut query = vec![("per_page", LIST_LEN_STR)];
+    if let Some(a) = author {
+        query.push(("author", a));
+    }
+    let body = match get(&format!("/repos/{repo}/commits"), &query, token) {
         Ok(page) => page.body,
         Err(Error::Empty) => return Ok(Section::default()),
         Err(e) => return Err(e),
@@ -382,6 +444,43 @@ mod tests {
             ("v1.0.0", "v1.0.0", 9)
         );
         assert!(published_releases(&serde_json::json!([])).is_empty());
+    }
+
+    #[test]
+    fn builds_search_qualifiers() {
+        assert_eq!(Filters::default().qualifiers(), "");
+        let f = Filters {
+            assignee: Some("none".into()),
+            author: Some("@me".into()),
+            labels: vec!["bug".into(), "good first issue".into()],
+        };
+        assert_eq!(
+            f.qualifiers(),
+            r#" no:assignee author:@me label:"bug" label:"good first issue""#
+        );
+        let f = Filters {
+            assignee: Some("octocat".into()),
+            ..Default::default()
+        };
+        assert_eq!(f.qualifiers(), " assignee:octocat");
+    }
+
+    #[test]
+    fn sanitizes_filter_values() {
+        assert_eq!(login_filter(" octocat "), Some("octocat".into()));
+        assert_eq!(login_filter("@me"), Some("@me".into()));
+        assert_eq!(
+            login_filter("dependabot[bot]"),
+            Some("dependabot[bot]".into())
+        );
+        assert_eq!(login_filter("a b"), None);
+        assert_eq!(login_filter("x repo:other/repo"), None);
+        assert_eq!(login_filter(""), None);
+        assert_eq!(
+            label_filter(" needs \"triage\" "),
+            Some("needs triage".into())
+        );
+        assert_eq!(label_filter("  "), None);
     }
 
     #[test]

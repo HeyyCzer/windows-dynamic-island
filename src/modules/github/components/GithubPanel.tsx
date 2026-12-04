@@ -2,6 +2,7 @@ import {
 	ChevronRightIcon,
 	CircleDotIcon,
 	ExternalLinkIcon,
+	FilterIcon,
 	GitCommitHorizontalIcon,
 	GitPullRequestIcon,
 	RefreshCwIcon,
@@ -13,9 +14,11 @@ import { IconButton, LinkButton } from "../../../components/ui/button";
 import { command, providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
+import { useSettings } from "../../../core/settings";
 import type { MessageKey } from "../../../locales/keys.gen";
 import { formatAgo, useNow } from "../../ai-agents/common/format";
-import { formatCount, listUrl } from "../repo";
+import { formatCount, listUrl, repoOptions } from "../repo";
+import type { RepoFilters } from "../settings";
 import type { GithubEntry, GithubKind, GithubNewItem, GithubRepo, GithubState } from "../types";
 import { githubView, ITEM_ROW, REPO_ROW, setKind, toggleRepo } from "../view";
 
@@ -40,6 +43,7 @@ export function GithubPanel({ state, news }: { state: GithubState | undefined; n
 	const t = useT();
 	const now = useNow(30_000);
 	const { kind, expanded } = githubView.use();
+	const settings = useSettings();
 	const repos = state?.repos ?? [];
 	const arrived = news[0];
 	// Opens on the list of whatever just arrived.
@@ -134,6 +138,7 @@ export function GithubPanel({ state, news }: { state: GithubState | undefined; n
 							kind={kind}
 							now={now}
 							open={expanded.includes(repo.name)}
+							filtered={isFiltered(repoOptions(settings, repo.name).filters, kind)}
 							fresh={news.find((n) => n.kind === kind && n.repo === repo.name)?.item.id}
 						/>
 					))}
@@ -149,6 +154,7 @@ function RepoRow({
 	now,
 	open: unfolded,
 	fresh,
+	filtered,
 }: {
 	repo: GithubRepo;
 	kind: GithubKind;
@@ -156,6 +162,8 @@ function RepoRow({
 	open: boolean;
 	/** Id of the entry that just arrived in this list, if any. */
 	fresh: string | undefined;
+	/** The repo's filters narrow this list. */
+	filtered: boolean;
 }) {
 	const t = useT();
 	const [owner, name] = repo.name.split("/");
@@ -213,6 +221,13 @@ function RepoRow({
 						<span className="truncate text-[13px] font-[650]">
 							<span className="font-medium text-text-dim">{owner}/</span>
 							{name}
+							{filtered && (
+								<FilterIcon
+									size={11}
+									className="ml-1.5 inline align-[-1px] text-text-faint"
+									aria-label={t("github.filtered")}
+								/>
+							)}
 						</span>
 						{sub != null && (
 							<span className={cn("truncate text-[11.5px] text-text-faint", repo.error && "text-danger")}>
@@ -280,6 +295,12 @@ function RepoRow({
 			)}
 		</div>
 	);
+}
+
+/** Whether a repo's filters narrow its `kind` list (commits only by author, releases never). */
+function isFiltered(filters: RepoFilters | undefined, kind: GithubKind): boolean {
+	if (!filters || kind === "releases") return false;
+	return kind === "commits" ? !!filters.author : true;
 }
 
 /** `#128 Title`, `a1b2c3d message` or `v1.0.0 Name`. */
