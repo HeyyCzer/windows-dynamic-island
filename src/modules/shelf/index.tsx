@@ -10,6 +10,7 @@ import { draggingFiles } from "../../core/island";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { SHELF_PROVIDER, type ShelfState } from "./actions";
 import { ShelfPanel } from "./components/ShelfPanel";
+import { shelfSettings } from "./settings";
 
 const SHELF_BLUE = "#64D2FF";
 const PER_ROW = 5;
@@ -19,6 +20,7 @@ export const shelfModule: IslandModule = {
 	id: "shelf",
 	title: "shelf.title",
 	settingsIcon: <FolderIcon size={14} />,
+	settings: Object.values(shelfSettings),
 	useView(): ModuleView {
 		const state = useProvider<ShelfState>(SHELF_PROVIDER);
 		const dragging = draggingFiles.use();

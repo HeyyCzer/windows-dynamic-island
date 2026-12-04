@@ -508,7 +508,7 @@ impl Provider for ClipboardProvider {
                 ctx.publish();
             }
             // Drag a picture or files out to any app.
-            "drag" => crate::providers::shelf::start_drag(ctx.hub.app(), ctx.paths(id()?)?),
+            "drag" => crate::providers::shelf::start_drag(ctx.hub.app(), ctx.paths(id()?)?, || {}),
             "open" => {
                 if let Some(path) = ctx.paths(id()?)?.first() {
                     crate::settings::open_url(&path.to_string_lossy());

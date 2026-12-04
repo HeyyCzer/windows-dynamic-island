@@ -707,6 +707,10 @@
     clear: "Clear",
     ask: "Ask Claude about this",
     remove: "Remove from the shelf",
+    removeOnDrag: {
+      label: "Remove after dragging out",
+      desc: "Takes an item off the shelf once it is dropped in another app. The file itself stays where it is.",
+    },
   },
 
   // Clipboard module

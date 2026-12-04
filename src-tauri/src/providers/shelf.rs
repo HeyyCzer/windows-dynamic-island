@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,6 +17,8 @@ use super::ask::{data_url, image_media_type};
 use crate::hub::Hub;
 
 pub const ID: &str = "shelf";
+/// Take an item off the shelf once it's dropped somewhere (`settings.ts`).
+const REMOVE_ON_DRAG_KEY: &str = "shelf.removeOnDrag.label";
 pub const MAX_ITEMS: usize = 12;
 const MAX_THUMB_BYTES: u64 = 4_000_000;
 
@@ -164,7 +167,21 @@ impl Provider for ShelfProvider {
             // Drag an item out to any app (Explorer, WhatsApp, an e-mail…).
             "drag" => {
                 let path = known(&ctx, &payload).ok_or("not on the shelf")?;
-                start_drag(ctx.hub.app(), vec![PathBuf::from(path)]);
+                let after = ctx.clone();
+                let dragged = path.clone();
+                start_drag(ctx.hub.app(), vec![PathBuf::from(path)], move || {
+                    let remove = after
+                        .hub
+                        .app()
+                        .state::<crate::settings::Settings>()
+                        .get(REMOVE_ON_DRAG_KEY)
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    if remove {
+                        after.paths.lock().unwrap().retain(|p| *p != dragged);
+                        after.commit();
+                    }
+                });
                 return Ok(Value::Null);
             }
             _ => return Err(format!("{ID}: unknown action '{action}'")),
@@ -186,8 +203,13 @@ fn known(ctx: &Ctx, payload: &Value) -> Option<String> {
 }
 
 /// OLE drag & drop has to run on the UI thread, while the mouse button is down.
-/// Also used by the clipboard history.
-pub(crate) fn start_drag(app: &tauri::AppHandle, paths: Vec<PathBuf>) {
+/// Also used by the clipboard history. `on_dropped` runs once the files were
+/// dropped somewhere (not when the drag is cancelled).
+pub(crate) fn start_drag(
+    app: &tauri::AppHandle,
+    paths: Vec<PathBuf>,
+    on_dropped: impl FnOnce() + Send + 'static,
+) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let Some(win) = handle.get_webview_window(crate::window::ISLAND_LABEL) else {
@@ -197,17 +219,32 @@ pub(crate) fn start_drag(app: &tauri::AppHandle, paths: Vec<PathBuf>) {
             [one] if image_media_type(one).is_some() => drag::Image::File(one.clone()),
             _ => drag::Image::Raw(vec![]),
         };
-        let result = crate::file_drop::outgoing(|| {
-            drag::start_drag(
-                &win,
-                drag::DragItem::Files(paths),
-                image,
-                |_, _| {},
-                drag::Options::default(),
-            )
-        });
-        if let Err(e) = result {
-            log::warn!("drag failed: {e}");
+        let dropped = Arc::new(AtomicBool::new(false));
+        let flag = dropped.clone();
+        let result = crate::file_drop::outgoing(
+            // On this thread the call applies right away (see `outgoing`).
+            || {
+                let _ = win.set_ignore_cursor_events(true);
+            },
+            || {
+                drag::start_drag(
+                    &win,
+                    drag::DragItem::Files(paths),
+                    image,
+                    move |result, _| {
+                        flag.store(
+                            matches!(result, drag::DragResult::Dropped),
+                            Ordering::Relaxed,
+                        );
+                    },
+                    drag::Options::default(),
+                )
+            },
+        );
+        match result {
+            Ok(()) if dropped.load(Ordering::Relaxed) => on_dropped(),
+            Ok(()) => {}
+            Err(e) => log::warn!("drag failed: {e}"),
         }
     });
 }

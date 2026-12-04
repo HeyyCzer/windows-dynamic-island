@@ -21,11 +21,24 @@ pub const EVENT: &str = "island://file-drop";
 static OUTGOING: AtomicBool = AtomicBool::new(false);
 
 /// Runs a drag that starts on the island; it blocks until the drop.
-pub fn outgoing<R>(drag: impl FnOnce() -> R) -> R {
+///
+/// `pass_through` runs first, on the drag's thread: it must make the island's
+/// window click-through. The window is a mostly transparent strip across the
+/// top of the screen, and the hit-test loop's own click-through calls queue
+/// for this thread, which `DoDragDrop` holds until the drop. Left alone, the
+/// strip kept the cursor and refused the drag (the "no" cursor over whatever
+/// was below the island). The hit-test loop restores it after the drag.
+pub fn outgoing<R>(pass_through: impl FnOnce(), drag: impl FnOnce() -> R) -> R {
     OUTGOING.store(true, Ordering::Relaxed);
+    pass_through();
     let result = drag();
     OUTGOING.store(false, Ordering::Relaxed);
     result
+}
+
+/// The island is dragging files out right now.
+pub fn is_outgoing() -> bool {
+    OUTGOING.load(Ordering::Relaxed)
 }
 
 /// Whether a drag the drop target sees should be taken as files coming in.
@@ -230,12 +243,32 @@ mod tests {
     fn own_drag_is_not_taken_as_incoming() {
         assert!(incoming(true));
         assert!(!incoming(false));
-        outgoing(|| {
-            assert!(
-                !incoming(true),
-                "a drag out of the island must not open its drop zone"
-            );
-        });
+        outgoing(
+            || {},
+            || {
+                assert!(
+                    !incoming(true),
+                    "a drag out of the island must not open its drop zone"
+                );
+            },
+        );
         assert!(incoming(true));
+    }
+
+    /// Regression: without this the island's transparent strip caught the
+    /// drag and the desktop below it showed the "no" cursor.
+    #[test]
+    fn own_drag_passes_through_the_window_first() {
+        let steps = std::cell::RefCell::new(Vec::new());
+        outgoing(
+            || steps.borrow_mut().push(("pass through", is_outgoing())),
+            || steps.borrow_mut().push(("drag", is_outgoing())),
+        );
+        assert_eq!(
+            steps.into_inner(),
+            [("pass through", true), ("drag", true)],
+            "the window must let the cursor through before the drag starts"
+        );
+        assert!(!is_outgoing());
     }
 }

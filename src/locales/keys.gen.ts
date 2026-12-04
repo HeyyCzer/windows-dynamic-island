@@ -437,6 +437,8 @@ export type MessageKey =
 	| "shelf.clear"
 	| "shelf.ask"
 	| "shelf.remove"
+	| "shelf.removeOnDrag.label"
+	| "shelf.removeOnDrag.desc"
 	| "clipboard.title"
 	| "clipboard.copied"
 	| "clipboard.screenshot"

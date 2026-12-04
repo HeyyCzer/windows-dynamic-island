@@ -273,9 +273,14 @@ pub fn spawn_hit_test(app: AppHandle) {
                 set_file_drag(&win, file_drag);
             }
 
-            let ignore = !inside && !drop_zone;
-            if ignoring != Some(ignore) && win.set_ignore_cursor_events(ignore).is_ok() {
-                ignoring = Some(ignore);
+            match click_through(crate::file_drop::is_outgoing(), inside, drop_zone) {
+                // Set it again from scratch once the drag is over.
+                None => ignoring = None,
+                Some(ignore) => {
+                    if ignoring != Some(ignore) && win.set_ignore_cursor_events(ignore).is_ok() {
+                        ignoring = Some(ignore);
+                    }
+                }
             }
             if inside != hovering {
                 hovering = inside;
@@ -284,6 +289,14 @@ pub fn spawn_hit_test(app: AppHandle) {
             }
         }
     });
+}
+
+/// Whether the island's window should let the cursor through. `None`: leave
+/// it alone, the island is dragging files out and `file_drop::outgoing` made
+/// it click-through for that drag. Turning it back would make the window
+/// catch (and refuse) the drag again as soon as the call gets through.
+fn click_through(outgoing: bool, inside: bool, drop_zone: bool) -> Option<bool> {
+    (!outgoing).then_some(!inside && !drop_zone)
 }
 
 /// Extra room (CSS px) around the island that accepts files dragged in.
@@ -565,4 +578,27 @@ fn fullscreen_app_active(island: &WebviewWindow) -> bool {
 #[cfg(not(windows))]
 fn fullscreen_app_active(_: &WebviewWindow) -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::click_through;
+
+    #[test]
+    fn takes_the_cursor_only_over_the_island_or_its_drop_zone() {
+        assert_eq!(click_through(false, false, false), Some(true));
+        assert_eq!(click_through(false, true, false), Some(false));
+        assert_eq!(click_through(false, false, true), Some(false));
+    }
+
+    /// Regression: the island's own drag must not turn its window back into
+    /// a target, wherever the cursor is.
+    #[test]
+    fn leaves_the_window_alone_during_its_own_drag() {
+        for inside in [false, true] {
+            for drop_zone in [false, true] {
+                assert_eq!(click_through(true, inside, drop_zone), None);
+            }
+        }
+    }
 }

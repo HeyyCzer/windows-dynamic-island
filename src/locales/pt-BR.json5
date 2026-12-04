@@ -657,6 +657,10 @@
     clear: "Limpar",
     ask: "Perguntar ao Claude sobre isto",
     remove: "Tirar da prateleira",
+    removeOnDrag: {
+      label: "Tirar ao arrastar para fora",
+      desc: "Tira o item da prateleira quando ele é solto em outro app. O arquivo continua onde está.",
+    },
   },
 
   clipboard: {
