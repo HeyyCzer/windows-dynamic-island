@@ -28,14 +28,14 @@ function LanguageRow({ value }: { value: LanguagePref }) {
 	const system = locales[systemLocale()].name;
 	return (
 		<Row as="label" label={t("settings.language.label")} desc={t("settings.language.desc")}>
-			<Select value={value} onChange={(e) => setSetting(languageSetting, e.target.value as LanguagePref)}>
-				<option value="auto">{t("settings.language.auto", { language: system })}</option>
-				{Object.entries(locales).map(([code, { name }]) => (
-					<option key={code} value={code}>
-						{name}
-					</option>
-				))}
-			</Select>
+			<Select<LanguagePref>
+				value={value}
+				onChange={(v) => setSetting(languageSetting, v)}
+				options={[
+					{ value: "auto", label: t("settings.language.auto", { language: system }) },
+					...Object.entries(locales).map(([code, { name }]) => ({ value: code as LanguagePref, label: name })),
+				]}
+			/>
 		</Row>
 	);
 }
@@ -70,17 +70,18 @@ function MonitorRow({ value }: { value: string }) {
 
 	return (
 		<Row as="label" label={t(def.label)} desc={def.description && t(def.description)}>
-			<Select value={value} onChange={(e) => setSetting(def, e.target.value)}>
-				<option value="primary">
-					{primary ? t("settings.monitor.auto", { name: nameOf(primary) }) : t("settings.monitor.auto", { name: "—" })}
-				</option>
-				{monitors.map((m) => (
-					<option key={m.id} value={m.id}>
-						{`${nameOf(m)} · ${m.width}×${m.height}${m.primary ? ` (${t("settings.monitor.primary")})` : ""}`}
-					</option>
-				))}
-				{missing && <option value={value}>{t("settings.monitor.missing")}</option>}
-			</Select>
+			<Select
+				value={value}
+				onChange={(v) => setSetting(def, v)}
+				options={[
+					{ value: "primary", label: t("settings.monitor.auto", { name: primary ? nameOf(primary) : "—" }) },
+					...monitors.map((m) => ({
+						value: m.id,
+						label: `${nameOf(m)} · ${m.width}×${m.height}${m.primary ? ` (${t("settings.monitor.primary")})` : ""}`,
+					})),
+					...(missing ? [{ value, label: t("settings.monitor.missing") }] : []),
+				]}
+			/>
 		</Row>
 	);
 }

@@ -28,17 +28,18 @@ export function PlacementSelect({
 	const values = useSettings();
 	const placement = placementOf(values, moduleId);
 	return (
-		<Select
+		<Select<Placement>
 			size={compact ? "sm" : "md"}
 			className={placementSelect({ compact, inBar: placement !== "launcher" })}
 			disabled={disabled}
 			title={t("layout.place")}
 			value={placement}
-			onChange={(e) => setPlacement(values, moduleId, e.target.value as Placement)}
-		>
-			<option value="always">{t("layout.inBarAlways")}</option>
-			<option value="bar">{t("layout.inBar")}</option>
-			<option value="launcher">{t("layout.inLauncher")}</option>
-		</Select>
+			onChange={(v) => setPlacement(values, moduleId, v)}
+			options={[
+				{ value: "always", label: t("layout.inBarAlways") },
+				{ value: "bar", label: t("layout.inBar") },
+				{ value: "launcher", label: t("layout.inLauncher") },
+			]}
+		/>
 	);
 }

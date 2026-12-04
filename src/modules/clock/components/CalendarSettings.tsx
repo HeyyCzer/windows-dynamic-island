@@ -71,19 +71,12 @@ function Reminder() {
 		<Block className={cn(!remind && "*:opacity-45")}>
 			<Row label={t("calendar.remindMinutes.label")} desc={t("calendar.remindMinutes.desc")}>
 				<Select
-					value=""
+					value={null}
+					placeholder={t("calendar.remindMinutes.add")}
 					disabled={!remind || !free.length}
-					onChange={(e) => setSetting(remindMinutes, leadList([...leads, Number(e.target.value)]))}
-				>
-					<option value="" disabled>
-						{t("calendar.remindMinutes.add")}
-					</option>
-					{free.map((n) => (
-						<option key={n} value={n}>
-							{label(n)}
-						</option>
-					))}
-				</Select>
+					onChange={(n) => setSetting(remindMinutes, leadList([...leads, n]))}
+					options={free.map((n) => ({ value: n, label: label(n) }))}
+				/>
 			</Row>
 			<ul className="flex list-none flex-wrap gap-1.5">
 				{leads.map((n) => (

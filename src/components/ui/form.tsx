@@ -1,5 +1,6 @@
-import { ChevronDownIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { Select as BaseSelect } from "@base-ui/react/select";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 import { tv } from "tailwind-variants";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d97757]";
@@ -13,32 +14,102 @@ export function Input({ className, ...rest }: ComponentProps<"input">) {
 
 const select = tv({
 	slots: {
-		base: "relative inline-flex max-w-70 flex-none has-disabled:opacity-70",
-		field: [
+		trigger: [
 			field,
 			focusRing,
-			"min-w-0 cursor-pointer appearance-none pr-8 pl-3 text-ellipsis [&_option]:bg-[#1c1c22] [&_option]:text-white",
+			"inline-flex max-w-70 min-w-0 flex-none cursor-pointer items-center gap-2 pr-1.75 pl-3 text-left select-none data-disabled:cursor-default data-disabled:opacity-70 data-popup-open:bg-white/12",
 		],
+		value: "min-w-0 flex-1 truncate data-placeholder:text-text-faint",
 		// 20px box: lucide draws the chevron 10px wide in its middle, like the old 10×6 image.
-		icon: "pointer-events-none absolute top-1/2 right-1.75 -translate-y-1/2 text-[#aaa]",
+		icon: "flex-none text-[#aaa]",
+		positioner: "z-50 outline-none select-none",
+		popup: [
+			"group max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-y-auto rounded-[11px] bg-[#1c1c22] p-1 text-[13px] text-text shadow-[0_10px_32px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--hairline)] outline-none",
+			"transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0",
+			"data-[side=none]:data-ending-style:transition-none data-[side=none]:data-starting-style:scale-100 data-[side=none]:data-starting-style:opacity-100",
+		],
+		item: "grid h-7.5 cursor-pointer grid-cols-[14px_1fr] items-center gap-2 rounded-[7px] pr-3 pl-2 outline-none select-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-white/10",
+		check: "col-start-1 text-text-dim",
+		itemText: "col-start-2 truncate",
 	},
 	variants: {
 		/** Inline in a list row: shorter, tighter. */
 		size: {
-			sm: { base: "has-disabled:opacity-35", field: "h-6.5 pr-7 pl-2.5 text-[12px]", icon: "right-1.25" },
+			sm: {
+				trigger: "h-6.5 gap-1.5 pr-1.25 pl-2.5 text-[12px] data-disabled:opacity-35",
+				popup: "text-[12px]",
+				item: "h-6.5",
+			},
 			md: {},
 		},
 	},
 	defaultVariants: { size: "md" },
 });
 
-export function Select({ size, className, ...rest }: Omit<ComponentProps<"select">, "size"> & { size?: "sm" | "md" }) {
+export interface SelectOption<T> {
+	value: T;
+	label: ReactNode;
+	disabled?: boolean;
+}
+
+/**
+ * A dropdown (Base UI): the popup lines the selected entry up with the
+ * trigger, like a native one, but styled like the rest of the app.
+ */
+export function Select<T extends string | number>({
+	value,
+	onChange,
+	options,
+	placeholder,
+	size,
+	disabled,
+	className,
+	title,
+	"aria-label": ariaLabel,
+}: {
+	/** `null`: nothing picked, the `placeholder` shows. */
+	value: T | null;
+	onChange: (value: T) => void;
+	options: SelectOption<T>[];
+	placeholder?: ReactNode;
+	size?: "sm" | "md";
+	disabled?: boolean;
+	/** On the trigger. */
+	className?: string;
+	title?: string;
+	"aria-label"?: string;
+}) {
 	const s = select({ size });
 	return (
-		<span className={s.base()}>
-			<select className={s.field({ class: className })} {...rest} />
-			<ChevronDownIcon size={20} strokeWidth={1.9} className={s.icon()} />
-		</span>
+		<BaseSelect.Root
+			items={options}
+			value={value}
+			disabled={disabled}
+			onValueChange={(v) => v != null && onChange(v as T)}
+		>
+			<BaseSelect.Trigger className={s.trigger({ class: className })} title={title} aria-label={ariaLabel}>
+				<BaseSelect.Value className={s.value()} placeholder={placeholder} />
+				<BaseSelect.Icon className={s.icon()}>
+					<ChevronDownIcon size={size === "sm" ? 18 : 20} strokeWidth={1.9} />
+				</BaseSelect.Icon>
+			</BaseSelect.Trigger>
+			<BaseSelect.Portal>
+				<BaseSelect.Positioner className={s.positioner()} sideOffset={4}>
+					<BaseSelect.Popup className={s.popup()}>
+						<BaseSelect.List>
+							{options.map((o) => (
+								<BaseSelect.Item key={o.value} value={o.value} disabled={o.disabled} className={s.item()}>
+									<BaseSelect.ItemIndicator className={s.check()}>
+										<CheckIcon size={13} strokeWidth={2.2} />
+									</BaseSelect.ItemIndicator>
+									<BaseSelect.ItemText className={s.itemText()}>{o.label}</BaseSelect.ItemText>
+								</BaseSelect.Item>
+							))}
+						</BaseSelect.List>
+					</BaseSelect.Popup>
+				</BaseSelect.Positioner>
+			</BaseSelect.Portal>
+		</BaseSelect.Root>
 	);
 }
 

@@ -203,13 +203,11 @@ export function PluginSettingRow({
 		case "select":
 			return (
 				<Row label={label} desc={desc}>
-					<Select value={String(value)} onChange={(e) => set(e.target.value)}>
-						{def.options?.map((o) => (
-							<option key={o.value} value={o.value}>
-								{t(pluginKey(pluginId, o.label))}
-							</option>
-						))}
-					</Select>
+					<Select
+						value={String(value)}
+						onChange={set}
+						options={(def.options ?? []).map((o) => ({ value: o.value, label: t(pluginKey(pluginId, o.label)) }))}
+					/>
 				</Row>
 			);
 		default:

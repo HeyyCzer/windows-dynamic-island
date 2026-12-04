@@ -77,13 +77,11 @@ function PollRow() {
 	const minutes = useSetting(githubPollMinutes);
 	return (
 		<Row label={t("github.poll.label")} desc={t("github.poll.desc")}>
-			<Select value={minutes} onChange={(e) => setSetting(githubPollMinutes, Number(e.target.value))}>
-				{withCurrent(minutes).map((m) => (
-					<option key={m} value={m}>
-						{minutesLabel(t, m)}
-					</option>
-				))}
-			</Select>
+			<Select
+				value={minutes}
+				onChange={(m) => setSetting(githubPollMinutes, m)}
+				options={withCurrent(minutes).map((m) => ({ value: m, label: minutesLabel(t, m) }))}
+			/>
 		</Row>
 	);
 }
@@ -215,19 +213,17 @@ function RepoDetails({ name }: { name: string }) {
 				<span className="text-[12.5px] text-text-dim">{t("github.repo.poll")}</span>
 				<Select
 					size="sm"
-					value={own.pollMinutes ?? ""}
-					onChange={(e) => {
+					// 0: follow the module's interval.
+					value={own.pollMinutes ?? 0}
+					onChange={(m) => {
 						const { pollMinutes: _, ...rest } = own;
-						save(e.target.value ? { ...rest, pollMinutes: Number(e.target.value) } : rest);
+						save(m ? { ...rest, pollMinutes: m } : rest);
 					}}
-				>
-					<option value="">{t("github.repo.default", { value: minutesLabel(t, globalMinutes) })}</option>
-					{withCurrent(own.pollMinutes).map((m) => (
-						<option key={m} value={m}>
-							{minutesLabel(t, m)}
-						</option>
-					))}
-				</Select>
+					options={[
+						{ value: 0, label: t("github.repo.default", { value: minutesLabel(t, globalMinutes) }) },
+						...withCurrent(own.pollMinutes).map((m) => ({ value: m, label: minutesLabel(t, m) })),
+					]}
+				/>
 			</div>
 			<div className="flex items-center justify-between gap-4">
 				<span className="text-[12.5px] text-text-dim">{t("github.repo.notify")}</span>

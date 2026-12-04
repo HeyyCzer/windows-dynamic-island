@@ -24,19 +24,24 @@ export function BehaviorPage({ values }: { values: Record<string, unknown> }) {
 			<Title>{t("behavior.title")}</Title>
 			<Card>
 				<Row as="label" label={t(openOn.label)} desc={t(openOn.description)}>
-					<Select value={openTrigger(values)} onChange={(e) => setSetting(openOn, e.target.value as OpenTrigger)}>
-						<option value="hover">{t("behavior.openOn.hover")}</option>
-						<option value="click">{t("behavior.openOn.click")}</option>
-					</Select>
+					<Select<OpenTrigger>
+						value={openTrigger(values)}
+						onChange={(v) => setSetting(openOn, v)}
+						options={[
+							{ value: "hover", label: t("behavior.openOn.hover") },
+							{ value: "click", label: t("behavior.openOn.click") },
+						]}
+					/>
 				</Row>
 				<Row as="label" label={t(closeOn.label)} desc={t(closeOn.description)}>
-					<Select
+					<Select<CloseTrigger>
 						value={readSetting(values, closeOn)}
-						onChange={(e) => setSetting(closeOn, e.target.value as CloseTrigger)}
-					>
-						<option value="leave">{t("behavior.closeOn.leave")}</option>
-						<option value="clickOutside">{t("behavior.closeOn.clickOutside")}</option>
-					</Select>
+						onChange={(v) => setSetting(closeOn, v)}
+						options={[
+							{ value: "leave", label: t("behavior.closeOn.leave") },
+							{ value: "clickOutside", label: t("behavior.closeOn.clickOutside") },
+						]}
+					/>
 				</Row>
 			</Card>
 			<Card>

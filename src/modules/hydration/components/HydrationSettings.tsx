@@ -76,22 +76,19 @@ function DurationRow({
 						onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
 					/>
 				)}
-				<Select
+				<Select<number | typeof CUSTOM>
 					value={custom ? CUSTOM : value}
 					aria-label={label}
-					onChange={(e) => {
-						if (e.target.value === CUSTOM) return setCustom(true);
+					onChange={(v) => {
+						if (v === CUSTOM) return setCustom(true);
 						setCustom(false);
-						onChange(Number(e.target.value));
+						onChange(v);
 					}}
-				>
-					{options.map((minutes) => (
-						<option key={minutes} value={minutes}>
-							{t("hydration.minutes", { n: minutes })}
-						</option>
-					))}
-					<option value={CUSTOM}>{t("hydration.custom")}</option>
-				</Select>
+					options={[
+						...options.map((minutes) => ({ value: minutes, label: t("hydration.minutes", { n: minutes }) })),
+						{ value: CUSTOM, label: t("hydration.custom") },
+					]}
+				/>
 			</span>
 		</Row>
 	);
