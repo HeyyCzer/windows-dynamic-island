@@ -24,3 +24,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    ignore:
+      # Must stay on the tauri crate's major.minor (checked in CI by scripts/check-tauri-versions.ts);
+      # bump it by hand together with the crate. Patch releases are still proposed.
+      - dependency-name: "@tauri-apps/api"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

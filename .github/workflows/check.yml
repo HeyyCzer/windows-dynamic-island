@@ -40,6 +40,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The Tauri CLI refuses an @tauri-apps/api and a tauri crate on different minors.
+      - name: Tauri versions in sync
+        run: bun scripts/check-tauri-versions.ts
+
       - name: Lint frontend
         run: bunx biome ci --error-on-warnings .
 
