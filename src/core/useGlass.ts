@@ -36,9 +36,10 @@ function measure(el: HTMLElement): GlassShape | undefined {
 	const b = (x.top - o.top) / width;
 	const c = (y.left - o.left) / height;
 	const d = (y.top - o.top) / height;
-	// Slid out of the window (hidden island): nothing to blur.
+	// Slid out of the window (hidden island, up from the top or down in the taskbar): nothing to blur.
 	const bottom = Math.max(o.top, x.top, y.top, x.top + y.top - o.top);
-	if (bottom <= 0) return undefined;
+	const top = Math.min(o.top, x.top, y.top, x.top + y.top - o.top);
+	if (bottom <= 0 || top >= window.innerHeight) return undefined;
 	const kind = el.dataset.glass === "earLeft" || el.dataset.glass === "earRight" ? el.dataset.glass : "rect";
 	return {
 		width,

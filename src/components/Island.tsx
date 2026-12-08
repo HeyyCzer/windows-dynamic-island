@@ -24,6 +24,7 @@ import { cn } from "../core/cn";
 import { useSyncLocale } from "../core/i18n";
 import { type IslandApi, IslandContext } from "../core/island";
 import { setIslandControls } from "../core/plugins/host";
+import { useDock } from "../core/useDock";
 import { useGlass } from "../core/useGlass";
 import { useHitRects } from "../core/useHitRects";
 import { useIslandController } from "../core/useIslandController";
@@ -34,7 +35,7 @@ import { requestFindFocus } from "../modules/find/store";
 import { AmbientBubbles, SecondaryBubble } from "./island/Bubbles";
 import { islandContent } from "./island/content";
 import { GlassProbes } from "./island/GlassProbes";
-import { ambientWidth, BUBBLE, BUBBLE_GAP, geometry, variantOf } from "./island/geometry";
+import { ambientWidth, BUBBLE, BUBBLE_GAP, geometry, shiftY, variantOf } from "./island/geometry";
 import { launcherSize } from "./island/Launcher";
 import { Rim } from "./island/Rim";
 import { Surface } from "./island/Surface";
@@ -46,7 +47,8 @@ export function Island() {
 	const { mode, primary, secondary, focused } = ctl;
 	const look = useAppearance();
 	const windows = look.style === "windows";
-	const v = variantOf(look);
+	const dock = useDock();
+	const v = variantOf(look, dock);
 	useHitRects();
 	useGlass(look.glass);
 	useSyncLocale();
@@ -66,6 +68,7 @@ export function Island() {
 		leftExtra: g.ear + (resting ? ambientWidth(ctl.entries.filter((e) => e.view.ambient).length) : 0),
 		rightExtra: g.ear + (showSecondary ? BUBBLE_GAP + BUBBLE : 0),
 		canReturn: !big,
+		docked: v.docked,
 		onDragChange: ctl.lockHover,
 	});
 
@@ -91,7 +94,13 @@ export function Island() {
 	return (
 		<IslandContext.Provider value={api}>
 			<PluginBackgrounds />
-			<div className="pointer-events-none fixed inset-0 flex items-start justify-center">
+			{/* At the top it hangs from the edge, centered; in the taskbar it stands on the bottom, from the left. */}
+			<div
+				className={cn(
+					"pointer-events-none fixed inset-0 flex",
+					v.docked ? "items-end justify-start" : "items-start justify-center",
+				)}
+			>
 				{/* The tray's black hole: the island spins into its own center and comes back out. */}
 				<motion.div
 					className="pointer-events-none relative flex origin-center justify-center"
@@ -112,7 +121,7 @@ export function Island() {
 						)}
 						{...(hidden || swallowed ? {} : { "data-hit": true })}
 						{...ctl.domHover}
-						style={{ ...drag.style, marginTop: v.top }}
+						style={{ ...drag.style, [v.docked ? "marginBottom" : "marginTop"]: v.edge }}
 						onPointerDown={drag.onPointerDown}
 						onClickCapture={drag.onClickCapture}
 						onUpdate={drag.onShellUpdate}
@@ -122,10 +131,10 @@ export function Island() {
 							width: g.width,
 							height: g.height,
 							opacity: hidden ? 0 : 1,
-							y: hidden ? -g.height - 12 - v.top : 0,
+							y: shiftY(v, g, mode),
 						}}
 						transition={transition}
-						onClick={() => resting && ctl.expand()}
+						onClick={() => (resting || mode === "tucked") && ctl.expand()}
 					>
 						{/* Concave "ears" that blend the notch into the top edge of the screen. */}
 						{!windows && (

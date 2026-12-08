@@ -1,7 +1,14 @@
 import { useMotionValue, useMotionValueEvent, useSpring, useTransform, useVelocity } from "motion/react";
 import { type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { command, useTauriEvent } from "./bridge";
-import { ISLAND_OFFSET_KEY, positionSettings, readSetting, setSetting, useSettings } from "./settings";
+import {
+	ISLAND_OFFSET_KEY,
+	positionSettings,
+	readSetting,
+	setSetting,
+	TASKBAR_OFFSET_KEY,
+	useSettings,
+} from "./settings";
 
 /** Pixels the pointer must travel before a press becomes a drag (not a click). */
 const DRAG_THRESHOLD = 5;
@@ -31,6 +38,11 @@ interface Options {
 	rightExtra: number;
 	/** False while the island is open: it only drifts back to the center once collapsed. */
 	canReturn: boolean;
+	/**
+	 * In the taskbar: the island's home is the taskbar's left end instead of
+	 * the middle (offsets count from there), and it stands on its bottom edge.
+	 */
+	docked: boolean;
 	onDragChange?: (dragging: boolean) => void;
 }
 
@@ -39,15 +51,17 @@ interface Options {
  * squash & stretch deformation driven by its speed. Returns motion values for
  * the shell's `style` plus the pointer handlers.
  *
- * `x` is the offset from the center the user chose; what's rendered is that
- * offset clamped to the screen for the island's current (animated) width, so
- * expanding next to an edge grows inward instead of off-screen.
+ * `x` is the offset from home (the center, or the taskbar's left end) the
+ * user chose; what's rendered is that offset clamped to the screen for the
+ * island's current (animated) width, so expanding next to an edge grows
+ * inward instead of off-screen.
  */
-export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragChange }: Options) {
+export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, docked, onDragChange }: Options) {
 	const settings = useSettings();
 	const returnToCenter = readSetting(settings, positionSettings.returnToCenter);
 	const returnDelay = readSetting(settings, positionSettings.returnDelay);
-	const stored = Number(settings[ISLAND_OFFSET_KEY]) || 0;
+	const offsetKey = docked ? TASKBAR_OFFSET_KEY : ISLAND_OFFSET_KEY;
+	const stored = Number(settings[offsetKey]) || 0;
 
 	const target = useMotionValue(0);
 	const x = useSpring(target, follow);
@@ -57,6 +71,9 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 	const right = useMotionValue(rightExtra);
 	left.set(leftExtra);
 	right.set(rightExtra);
+	// A motion value, so the transforms below (set up once) follow it.
+	const fromStart = useMotionValue(docked ? 1 : 0);
+	fromStart.set(docked ? 1 : 0);
 	// 1 while dragging / gliding (deforms and allows rubber-banding), 0 at rest.
 	const moving = useMotionValue(0);
 
@@ -67,27 +84,28 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 	}, [stageWidth]);
 
 	const limits = useCallback(
-		(w: number) => {
-			const half = stageWidth.get() / 2 - w / 2 - EDGE_MARGIN;
-			return { min: Math.min(0, -(half - left.get())), max: Math.max(0, half - right.get()) };
-		},
-		[stageWidth, left, right],
+		(w: number) => islandLimits(stageWidth.get(), w, left.get(), right.get(), fromStart.get() === 1),
+		[stageWidth, left, right, fromStart],
 	);
 
-	const offset = useTransform(() => {
+	/** Offset from home as shown: clamped to the screen (rubber-banded while moving). */
+	const shown = useTransform(() => {
 		const { min, max } = limits(liveWidth.get());
 		return moving.get() ? rubber(x.get(), min, max) : clamp(x.get(), min, max);
 	});
+	/** The shell's translation: from the center, or from the left edge in the taskbar. */
+	const offset = useTransform(() => shown.get() + fromStart.get() * (EDGE_MARGIN + left.get()));
 
 	// --- squash & stretch ------------------------------------------------------
-	const velocity = useVelocity(offset);
+	const velocity = useVelocity(shown);
 	const stretch = useSpring(
 		useTransform(() => moving.get() * Math.min(Math.abs(velocity.get()) / 2600, 0.3)),
 		wobble,
 	);
-	// Hanging from the top edge, the bottom trails behind the movement.
+	// The free end trails behind the movement: the bottom when hanging from the
+	// top edge, the top when standing in the taskbar.
 	const skewX = useSpring(
-		useTransform(() => moving.get() * clamp(-velocity.get() / 190, -11, 11)),
+		useTransform(() => (fromStart.get() ? -1 : 1) * moving.get() * clamp(-velocity.get() / 190, -11, 11)),
 		wobble,
 	);
 	const scaleX = useTransform(stretch, (s) => 1 + s);
@@ -107,18 +125,18 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 	const glideTo = useCallback(
 		(to: number) => {
 			// Start from what's on screen, which may be clamped narrower than `x`.
-			if (!moving.get()) x.jump(offset.get());
+			if (!moving.get()) x.jump(shown.get());
 			moving.set(1);
 			target.set(to);
 			setParked(to !== 0);
 		},
-		[moving, x, offset, target],
+		[moving, x, shown, target],
 	);
 
 	const recenter = useCallback(() => {
 		glideTo(0);
-		setSetting(ISLAND_OFFSET_KEY, 0);
-	}, [glideTo]);
+		setSetting(offsetKey, 0);
+	}, [glideTo, offsetKey]);
 	useTauriEvent("island://recenter", recenter);
 
 	// Return to the middle after a while (only once collapsed).
@@ -128,6 +146,19 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 		const id = window.setTimeout(recenter, Math.max(0, returnDelay) * 1000);
 		return () => window.clearTimeout(id);
 	}, [returnToCenter, returnDelay, parked, isDragging, canReturn, recenter]);
+
+	// Moved between the top and the taskbar: offsets there count from another
+	// home, so start from the one saved for the new place.
+	const dockedBefore = useRef(docked);
+	useEffect(() => {
+		if (dockedBefore.current === docked) return;
+		dockedBefore.current = docked;
+		const to = returnToCenter ? 0 : stored;
+		moving.set(0);
+		target.jump(to);
+		x.jump(to);
+		setParked(to !== 0);
+	}, [docked, returnToCenter, stored, moving, target, x]);
 
 	// Staying put: restore the saved spot (on launch, or changed by another window).
 	useEffect(() => {
@@ -167,9 +198,9 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 					if (Math.abs(dx) < DRAG_THRESHOLD) return;
 					active = true;
 					dragging.current = true;
-					if (!moving.get()) x.jump(offset.get());
+					if (!moving.get()) x.jump(shown.get());
 					moving.set(1);
-					origin = offset.get() - dx;
+					origin = shown.get() - dx;
 					try {
 						el.setPointerCapture(pointerId);
 					} catch {
@@ -212,7 +243,7 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 				if (Math.abs(to) < CENTER_SNAP) to = 0;
 				target.set(to);
 				setParked(to !== 0);
-				setSetting(ISLAND_OFFSET_KEY, Math.round(to));
+				setSetting(offsetKey, Math.round(to));
 
 				// The click that follows pointerup must not expand / press buttons.
 				suppressClick.current = true;
@@ -223,7 +254,7 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 			window.addEventListener("pointerup", end);
 			window.addEventListener("pointercancel", end);
 		},
-		[limits, liveWidth, moving, offset, target, x],
+		[limits, liveWidth, moving, shown, target, x, offsetKey],
 	);
 
 	const onClickCapture = useCallback((e: MouseEvent) => {
@@ -242,10 +273,21 @@ export function useIslandDrag({ width, leftExtra, rightExtra, canReturn, onDragC
 	);
 
 	return {
-		style: { x: offset, scaleX, scaleY, skewX, transformOrigin: "50% 0" },
+		style: { x: offset, scaleX, scaleY, skewX, transformOrigin: docked ? "50% 100%" : "50% 0" },
 		dragging: isDragging,
 		onPointerDown,
 		onClickCapture,
 		onShellUpdate,
 	};
+}
+
+/**
+ * How far from home (px) the island may go, given the stage width, its width
+ * and what sticks out on each side. Home is the middle, or the left end when
+ * `fromStart` (the taskbar), where it can only go right.
+ */
+export function islandLimits(stage: number, width: number, left: number, right: number, fromStart: boolean) {
+	if (fromStart) return { min: 0, max: Math.max(0, stage - width - 2 * EDGE_MARGIN - left - right) };
+	const half = stage / 2 - width / 2 - EDGE_MARGIN;
+	return { min: Math.min(0, -(half - left)), max: Math.max(0, half - right) };
 }

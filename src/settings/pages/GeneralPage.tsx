@@ -3,7 +3,7 @@ import { Card, Row } from "../../components/ui/card";
 import { Select } from "../../components/ui/form";
 import { command, isTauri } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
-import { monitorSettings, readSetting, setSetting } from "../../core/settings";
+import { type IslandPlacement, monitorSettings, placementSettings, readSetting, setSetting } from "../../core/settings";
 import { Title } from "../components/Heading";
 import { Toggle } from "../components/Toggle";
 
@@ -18,6 +18,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			</Card>
 			<Card>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
+				<PlacementRow value={readSetting(values, placementSettings.placement)} />
 			</Card>
 		</>
 	);
@@ -34,6 +35,23 @@ function LanguageRow({ value }: { value: LanguagePref }) {
 				options={[
 					{ value: "auto", label: t("settings.language.auto", { language: system }) },
 					...Object.entries(locales).map(([code, { name }]) => ({ value: code as LanguagePref, label: name })),
+				]}
+			/>
+		</Row>
+	);
+}
+
+function PlacementRow({ value }: { value: IslandPlacement }) {
+	const t = useT();
+	const def = placementSettings.placement;
+	return (
+		<Row as="label" label={t(def.label)} desc={t(def.description)}>
+			<Select<IslandPlacement>
+				value={value}
+				onChange={(v) => setSetting(def, v)}
+				options={[
+					{ value: "top", label: t("settings.placement.top") },
+					{ value: "taskbar", label: t("settings.placement.taskbar") },
 				]}
 			/>
 		</Row>

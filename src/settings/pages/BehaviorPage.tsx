@@ -8,12 +8,13 @@ import {
 	monitorSettings,
 	type OpenTrigger,
 	openTrigger,
+	placementSettings,
 	positionSettings,
 	readSetting,
 	setSetting,
 } from "../../core/settings";
 import { Title } from "../components/Heading";
-import { ToggleRow } from "../components/Toggle";
+import { Toggle, ToggleRow } from "../components/Toggle";
 
 /** How the island opens, closes, hides and moves. */
 export function BehaviorPage({ values }: { values: Record<string, unknown> }) {
@@ -45,6 +46,7 @@ export function BehaviorPage({ values }: { values: Record<string, unknown> }) {
 				</Row>
 			</Card>
 			<Card>
+				<TuckRow values={values} />
 				<ToggleRow def={hideInFullscreen} value={readSetting(values, hideInFullscreen)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
@@ -56,6 +58,23 @@ export function BehaviorPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 		</>
+	);
+}
+
+/** Only at the top of the screen: nothing reaches under the island in the taskbar. */
+function TuckRow({ values }: { values: Record<string, unknown> }) {
+	const t = useT();
+	const def = placementSettings.tuck;
+	const taskbar = readSetting(values, placementSettings.placement) === "taskbar";
+	return (
+		<Row
+			as="label"
+			label={t(def.label)}
+			desc={taskbar ? t("settings.tuck.taskbarOnly") : t(def.description)}
+			disabled={taskbar}
+		>
+			<Toggle checked={readSetting(values, def)} disabled={taskbar} onChange={(v) => setSetting(def, v)} />
+		</Row>
 	);
 }
 

@@ -8,11 +8,13 @@ import {
 	layoutSettings,
 	moduleEnabled,
 	openTrigger,
+	placementSettings,
 	readSetting,
 	type Values as Settings,
 	useSettings,
 } from "./settings";
 import type { IslandMode, IslandModule, ModuleEntry } from "./types";
+import { useCovered, useReveal } from "./useDock";
 import { useIslandHover } from "./useIslandHover";
 import { usePeek } from "./usePeek";
 import { useTabMemory } from "./useTabMemory";
@@ -36,6 +38,8 @@ export function useIslandController(modules: IslandModule[]) {
 	const pluginModules = usePluginModules();
 	const entries = useModuleEntries(modules, pluginModules, settings);
 	const fullscreen = useFullscreen();
+	const covered = useCovered();
+	const reveal = useReveal();
 
 	// Required actions (such as a hydration reminder at zero) take precedence
 	// over ordinary attention requests when deciding which tab opens.
@@ -58,6 +62,8 @@ export function useIslandController(modules: IslandModule[]) {
 		expanded: hover.open,
 		forceExpanded,
 		peeking: peekId !== null,
+		// Out of the way of the app in front, unless something waits on the user.
+		tucked: covered && readSetting(settings, placementSettings.tuck) && !reveal.revealed && attentionId === null,
 		busy: primary !== undefined,
 	});
 
@@ -102,7 +108,14 @@ export function useIslandController(modules: IslandModule[]) {
 	useTauriEvent("island://ask", () => enabled("ask") && expand("ask"));
 	useTauriEvent("island://find", () => enabled("find") && expand("find"));
 	useTauriEvent<string>("island://open-module", (id) => enabled(id) && expand(id));
-	useTauriEvent<boolean>("island://hover", hover.onPointer);
+	const onPointer = useCallback(
+		(inside: boolean) => {
+			reveal.onPointer(inside);
+			hover.onPointer(inside);
+		},
+		[reveal.onPointer, hover.onPointer],
+	);
+	useTauriEvent<boolean>("island://hover", onPointer);
 	useTauriEvent("island://press-outside", hover.onPressOutside);
 	usePressOutsideInBrowser(hover.onPressOutside);
 
@@ -135,12 +148,12 @@ export function useIslandController(modules: IslandModule[]) {
 		domHover: isTauri
 			? {}
 			: {
-					onMouseEnter: () => hover.onPointer(true),
+					onMouseEnter: () => onPointer(true),
 					// Moving onto a plugin's iframe "leaves" the page; the pointer is still over the island.
 					onMouseLeave: (e: MouseEvent<HTMLElement>) => {
 						const r = e.currentTarget.getBoundingClientRect();
 						const inside = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-						if (!inside) hover.onPointer(false);
+						if (!inside) onPointer(false);
 					},
 				},
 	};
@@ -207,12 +220,14 @@ function islandMode(s: {
 	expanded: boolean;
 	forceExpanded: boolean;
 	peeking: boolean;
+	tucked: boolean;
 	busy: boolean;
 }): IslandMode {
 	if (s.swallowed) return "swallowed";
 	if (s.hidden) return "hidden";
 	if (s.expanded || s.forceExpanded) return "expanded";
 	if (s.peeking) return "peek";
+	if (s.tucked) return "tucked";
 	if (s.busy) return "compact";
 	return "idle";
 }

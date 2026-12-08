@@ -5,6 +5,7 @@ import { Segmented } from "../../components/ui/form";
 import {
 	BORDER_PRESETS,
 	borderColors,
+	effectiveStyle,
 	glassLevel,
 	PALETTE,
 	rimBackground,
@@ -18,6 +19,7 @@ import {
 	GLASS_LEVELS,
 	ISLAND_HIDDEN_KEY,
 	type IslandStyle,
+	placementSettings,
 	readSetting,
 	setSetting,
 } from "../../core/settings";
@@ -38,7 +40,9 @@ const STYLES: {
 export function AppearancePage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
 	const glassSupported = useGlassSupported();
-	const style = readSetting(values, appearanceSettings.style);
+	// In the taskbar the island is always the pill, whatever is saved.
+	const style = effectiveStyle(values);
+	const taskbar = readSetting(values, placementSettings.placement) === "taskbar";
 	const border = readSetting(values, appearanceSettings.border);
 	const custom = readSetting(values, appearanceSettings.customColors);
 	const thickness = readSetting(values, appearanceSettings.thickness);
@@ -52,16 +56,20 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 
 			<Card>
 				<Block>
-					<Row label={t("appearance.style.label")} desc={t("appearance.style.desc")} />
+					<Row
+						label={t("appearance.style.label")}
+						desc={taskbar ? t("appearance.taskbarStyle") : t("appearance.style.desc")}
+					/>
 					<div className="grid grid-cols-2 gap-2.5">
 						{STYLES.map((s) => (
 							<button
 								type="button"
 								key={s.id}
 								className={cn(
-									"flex flex-col gap-1 rounded-xl bg-white/3 px-2.5 pt-2.5 pb-3 text-left shadow-[inset_0_0_0_1px_var(--hairline)] transition-[box-shadow,background] duration-200 hover:bg-white/5",
+									"flex flex-col gap-1 rounded-xl bg-white/3 px-2.5 pt-2.5 pb-3 text-left shadow-[inset_0_0_0_1px_var(--hairline)] transition-[box-shadow,background,opacity] duration-200 hover:bg-white/5 disabled:pointer-events-none disabled:opacity-40",
 									style === s.id && "shadow-[inset_0_0_0_2px_var(--accent)]",
 								)}
+								disabled={taskbar && s.id !== style}
 								onClick={() => setSetting(appearanceSettings.style, s.id)}
 							>
 								<StylePreview style={s.id} rim={s.id === "windows" ? rim : []} />

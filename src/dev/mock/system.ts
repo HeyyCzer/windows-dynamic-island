@@ -7,6 +7,7 @@ const shortcuts = provider("shortcuts", {
 });
 
 let fullscreen = false;
+let covered = false;
 
 /** Window and backend events that aren't any provider's state. */
 export const system = defineMock({
@@ -20,6 +21,16 @@ export const system = defineMock({
 			set: (on) => {
 				fullscreen = on;
 				emitLocal("island://fullscreen", on);
+				changed();
+			},
+		},
+		{
+			kind: "toggle",
+			label: "Window under island",
+			value: () => covered,
+			set: (on) => {
+				covered = on;
+				emitLocal("island://covered", on);
 				changed();
 			},
 		},

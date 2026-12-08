@@ -227,8 +227,32 @@ export const monitorSettings = {
 	} satisfies SettingDef,
 };
 
+/**
+ * Where on the screen the island lives (applied by the backend, `display.rs`):
+ * hanging from the top edge, or sitting in the taskbar, opening upward.
+ */
+export type IslandPlacement = "top" | "taskbar";
+
+export const placementSettings = {
+	placement: {
+		key: "island.placement",
+		label: "settings.placement.label",
+		description: "settings.placement.desc",
+		default: "top" as IslandPlacement,
+	} satisfies SettingDef<IslandPlacement>,
+	/** At the top: shrink to a thin sliver while the app in front reaches under the island. */
+	tuck: {
+		key: "island.tuckWhenCovered",
+		label: "settings.tuck.label",
+		description: "settings.tuck.desc",
+		default: false,
+	} satisfies SettingDef,
+};
+
 /** Last drag offset from the center in CSS px (kept only when not returning). */
 export const ISLAND_OFFSET_KEY = "island.offset";
+/** Same, in the taskbar: from the island's spot at the taskbar's left end. */
+export const TASKBAR_OFFSET_KEY = "island.taskbarOffset";
 
 /** Swallowed by the tray's black hole; written by the backend (`tray.rs`). */
 export const ISLAND_HIDDEN_KEY = "island.hidden";

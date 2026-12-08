@@ -1,6 +1,7 @@
 import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
 import type { IslandMode, ModuleEntry } from "../../core/types";
+import type { Dock } from "../../core/useDock";
 
 export interface Geo {
 	width: number;
@@ -14,9 +15,13 @@ export interface Variant {
 	idle: Geo;
 	compact: Geo;
 	expanded: Geo;
+	/** Out of the way of the app in front: a sliver at the top edge. */
+	tucked: Geo;
 	tabBar: number;
-	/** Gap between the top of the screen and the island. */
-	top: number;
+	/** Gap between the screen edge it hangs from (or, in the taskbar, the screen's bottom) and the island. */
+	edge: number;
+	/** Sits in the taskbar and opens upward, instead of hanging from the top edge. */
+	docked: boolean;
 	tabsAtBottom: boolean;
 	shellSpring: Transition;
 	expandSpring: Transition;
@@ -27,8 +32,10 @@ const DYNAMIC: Variant = {
 	idle: { width: 150, height: 8, radius: 8, ear: 6 },
 	compact: { width: 265, height: 38, radius: 19, ear: 10 },
 	expanded: { width: 560, height: 190, radius: 32, ear: 14 },
+	tucked: { width: 150, height: 8, radius: 8, ear: 6 },
 	tabBar: 46,
-	top: 0,
+	edge: 0,
+	docked: false,
 	tabsAtBottom: false,
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
@@ -39,14 +46,19 @@ const WINDOWS: Variant = {
 	idle: { width: 140, height: 34, radius: 17, ear: 0 },
 	compact: { width: 265, height: 38, radius: 19, ear: 0 },
 	expanded: { width: 560, height: 190, radius: 34, ear: 0 },
+	tucked: { width: 96, height: 6, radius: 3, ear: 0 },
 	tabBar: 44,
-	top: 8,
+	edge: 8,
+	docked: false,
 	tabsAtBottom: true,
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
 const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };
+
+/** Gap left above a tucked island (px). */
+const TUCKED_EDGE = 2;
 
 /**
  * Tallest the island may grow (px). The window is `STRIP_HEIGHT` (640, see
@@ -60,8 +72,28 @@ export const BUBBLE_GAP = 10;
 /** Gap between ambient bubbles (px). */
 const AMBIENT_GAP = 8;
 
-export function variantOf(look: Appearance): Variant {
-	return look.style === "windows" ? { ...WINDOWS, tabsAtBottom: look.tabsPosition === "bottom" } : DYNAMIC;
+export function variantOf(look: Appearance, dock?: Dock): Variant {
+	if (look.style !== "windows") return DYNAMIC;
+	const windows = { ...WINDOWS, tabsAtBottom: look.tabsPosition === "bottom" };
+	if (!dock?.taskbar) return windows;
+	// The compact island centered in the taskbar's band; it opens upward from there.
+	return { ...windows, docked: true, edge: Math.max(2, (dock.band - WINDOWS.compact.height) / 2) };
+}
+
+/**
+ * Vertical shift (px) of the island from its resting spot: out of sight while
+ * hidden; in the taskbar, pills shorter than the compact one stay centered in
+ * the band; tucked, it hugs the top edge.
+ */
+export function shiftY(v: Variant, g: Geo, mode: IslandMode): number {
+	if (v.docked) {
+		if (mode === "hidden") return g.height + 12 + v.edge;
+		const lift = Math.max(0, v.compact.height - g.height) / 2;
+		return lift ? -lift : 0;
+	}
+	if (mode === "hidden") return -g.height - 12 - v.edge;
+	if (mode === "tucked") return Math.min(0, TUCKED_EDGE - v.edge);
+	return 0;
 }
 
 /** The island's size and shape in a given mode. */
@@ -73,6 +105,8 @@ export function geometry(
 	primary: ModuleEntry | undefined,
 ): Geo {
 	switch (mode) {
+		case "tucked":
+			return v.tucked;
 		case "hidden":
 		case "swallowed":
 		case "idle":

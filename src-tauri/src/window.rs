@@ -37,6 +37,8 @@ pub const HOVER_EVENT: &str = "island://hover";
 pub const FULLSCREEN_EVENT: &str = "island://fullscreen";
 /// The left button went down off the island (closes it in "click outside" mode).
 pub const PRESS_OUTSIDE_EVENT: &str = "island://press-outside";
+/// The app in front reaches under the island (a maximized browser's tabs…).
+pub const COVERED_EVENT: &str = "island://covered";
 /// Tray "Recenter": the frontend snaps the island back to the middle.
 pub const RECENTER_EVENT: &str = "island://recenter";
 
@@ -156,6 +158,14 @@ pub fn restore_focus() {
     }
 }
 
+/// Last answer of [`foreground_under_island`], for a frontend that just loaded.
+static COVERED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn is_island_covered() -> bool {
+    COVERED.load(Ordering::Relaxed)
+}
+
 #[tauri::command]
 pub fn is_fullscreen_active(app: AppHandle) -> bool {
     app.get_webview_window(ISLAND_LABEL)
@@ -210,6 +220,7 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut button_down = false;
         let mut pressed_inside = false;
         let mut file_drag = false;
+        let mut under_taskbar = false;
         loop {
             std::thread::sleep(Duration::from_millis(25));
             let Some(win) = app.get_webview_window(ISLAND_LABEL) else {
@@ -230,6 +241,20 @@ pub fn spawn_hit_test(app: AppHandle) {
                     fullscreen_left = !fs;
                     let _ = app.emit(FULLSCREEN_EVENT, fs);
                 }
+                // In the taskbar there's nothing to get out of the way of.
+                let docked = crate::display::docked_to_taskbar();
+                under_taskbar = docked && taskbar_above(&win);
+                let covered = if docked {
+                    Some(false)
+                } else {
+                    foreground_under_island(&app, &win)
+                };
+                if let Some(covered) = covered
+                    && covered != COVERED.load(Ordering::Relaxed)
+                {
+                    COVERED.store(covered, Ordering::Relaxed);
+                    let _ = app.emit(COVERED_EVENT, covered);
+                }
             }
             tick = tick.wrapping_add(1);
             if tick.is_multiple_of(4) {
@@ -243,7 +268,11 @@ pub fn spawn_hit_test(app: AppHandle) {
             let interaction_changed = island_interactive != was_interactive;
             was_interactive = island_interactive;
             if island_interactive {
-                ensure_topmost(&win, fg_changed || fullscreen_left || interaction_changed);
+                ensure_topmost(
+                    &win,
+                    fg_changed || fullscreen_left || interaction_changed || under_taskbar,
+                );
+                under_taskbar = false;
             }
 
             let dragging = app.state::<DragState>().0.load(Ordering::Relaxed);
@@ -297,6 +326,105 @@ pub fn spawn_hit_test(app: AppHandle) {
 /// catch (and refuse) the drag again as soon as the call gets through.
 fn click_through(outgoing: bool, inside: bool, drop_zone: bool) -> Option<bool> {
     (!outgoing).then_some(!inside && !drop_zone)
+}
+
+/// Height (CSS px) below the top of the strip where a window counts as under
+/// the island: the resting island and a bit of room around it.
+const COVER_ZONE_HEIGHT: f64 = 48.0;
+/// Half the width (CSS px) of that zone, around the island's center. Fixed
+/// rather than the island's own width, which shrinks once it tucks away: a
+/// window ending between the two widths would make it flip back and forth.
+const COVER_ZONE_HALF_WIDTH: f64 = 180.0;
+
+/// Window-space rect (physical px) a window must reach into to count as
+/// under the island, from the island's shell (the widest hit rect).
+fn cover_zone(rects: &[HitRect], origin: (f64, f64), scale: f64) -> Option<(f64, f64, f64, f64)> {
+    let shell = rects
+        .iter()
+        .max_by(|a, b| a.width.total_cmp(&b.width))?;
+    let center = origin.0 + (shell.x + shell.width / 2.0) * scale;
+    let half = COVER_ZONE_HALF_WIDTH * scale;
+    Some((
+        center - half,
+        origin.1,
+        center + half,
+        origin.1 + COVER_ZONE_HEIGHT * scale,
+    ))
+}
+
+fn overlaps(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
+    a.0 < b.2 && a.2 > b.0 && a.1 < b.3 && a.3 > b.1
+}
+
+/// Whether the app in front reaches under the resting island (a maximized
+/// window's title bar or tabs, a window dragged to the top…). `None` when
+/// there's no telling: one of our own windows is in front, or the island
+/// isn't on screen (hidden, swallowed).
+#[cfg(windows)]
+fn foreground_under_island(app: &AppHandle, win: &WebviewWindow) -> Option<bool> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetForegroundWindow, GetWindowRect, IsIconic,
+    };
+
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.is_invalid() {
+        return Some(false);
+    }
+    let ours = app
+        .webview_windows()
+        .values()
+        .any(|w| w.hwnd().is_ok_and(|h| h.0 == fg.0));
+    if ours {
+        return None;
+    }
+    let mut class = [0u16; 64];
+    let len = unsafe { GetClassNameW(fg, &mut class) } as usize;
+    let class = String::from_utf16_lossy(&class[..len]);
+    if matches!(
+        class.as_str(),
+        "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+    ) || unsafe { IsIconic(fg) }.as_bool()
+    {
+        return Some(false);
+    }
+
+    let (Ok(origin), Ok(scale)) = (win.outer_position(), win.scale_factor()) else {
+        return None;
+    };
+    let zone = {
+        let rects = app.state::<HitState>();
+        let rects = rects.0.lock().unwrap();
+        cover_zone(&rects, (origin.x as f64, origin.y as f64), scale)?
+    };
+
+    // The visible frame: maximized windows overhang the screen by their
+    // invisible resize borders, which would reach under the island anyway.
+    let mut rect = RECT::default();
+    let visible = unsafe {
+        DwmGetWindowAttribute(
+            fg,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&raw mut rect).cast(),
+            size_of::<RECT>() as u32,
+        )
+    };
+    if visible.is_err() && unsafe { GetWindowRect(fg, &mut rect) }.is_err() {
+        return Some(false);
+    }
+    let rect = (
+        rect.left as f64,
+        rect.top as f64,
+        rect.right as f64,
+        rect.bottom as f64,
+    );
+    Some(overlaps(rect, zone))
+}
+
+#[cfg(not(windows))]
+fn foreground_under_island(_: &AppHandle, _: &WebviewWindow) -> Option<bool> {
+    Some(false)
 }
 
 /// Extra room (CSS px) around the island that accepts files dragged in.
@@ -395,6 +523,44 @@ fn ensure_topmost(win: &WebviewWindow, force: bool) {
 
 #[cfg(not(windows))]
 fn ensure_topmost(_: &WebviewWindow, _: bool) {}
+
+/// The taskbar is a topmost window too, and raises itself (clicks, hovering
+/// its buttons, the Start menu…) without the foreground always changing: in
+/// the taskbar the island would then sit under it until the next switch.
+#[cfg(windows)]
+fn taskbar_above(win: &WebviewWindow) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GW_HWNDPREV, GetClassNameW, GetWindow};
+
+    let Ok(hwnd) = win.hwnd() else {
+        return false;
+    };
+    // Only the topmost band is above the island: a handful of windows.
+    let mut above = unsafe { GetWindow(HWND(hwnd.0), GW_HWNDPREV) };
+    for _ in 0..64 {
+        let Ok(h) = above else {
+            return false;
+        };
+        if h.is_invalid() {
+            return false;
+        }
+        let mut class = [0u16; 64];
+        let len = unsafe { GetClassNameW(h, &mut class) } as usize;
+        if matches!(
+            String::from_utf16_lossy(&class[..len]).as_str(),
+            "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+        ) {
+            return true;
+        }
+        above = unsafe { GetWindow(h, GW_HWNDPREV) };
+    }
+    false
+}
+
+#[cfg(not(windows))]
+fn taskbar_above(_: &WebviewWindow) -> bool {
+    false
+}
 
 /// The island is an overlay, not an app window: it must never look or act
 /// like one.
@@ -582,7 +748,47 @@ fn fullscreen_app_active(_: &WebviewWindow) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::click_through;
+    use super::{HitRect, click_through, cover_zone, overlaps};
+
+    fn rect(x: f64, width: f64) -> HitRect {
+        HitRect {
+            x,
+            y: 0.0,
+            width,
+            height: 40.0,
+        }
+    }
+
+    #[test]
+    fn cover_zone_follows_the_shell_not_its_bubbles() {
+        // Shell 300 px wide at x 800, an ambient bubble to its left.
+        let rects = [rect(800.0, 300.0), rect(740.0, 50.0)];
+        let zone = cover_zone(&rects, (0.0, 0.0), 1.0).unwrap();
+        assert_eq!(zone, (770.0, 0.0, 1130.0, 48.0));
+        // Same zone once tucked into a narrow sliver at the same center.
+        let tucked = cover_zone(&[rect(900.0, 100.0)], (0.0, 0.0), 1.0).unwrap();
+        assert_eq!(tucked, zone);
+    }
+
+    #[test]
+    fn cover_zone_scales_to_physical_px() {
+        let zone = cover_zone(&[rect(100.0, 100.0)], (1920.0, 0.0), 1.5).unwrap();
+        assert_eq!(zone, (1920.0 + 225.0 - 270.0, 0.0, 1920.0 + 225.0 + 270.0, 72.0));
+    }
+
+    #[test]
+    fn no_island_no_zone() {
+        assert_eq!(cover_zone(&[], (0.0, 0.0), 1.0), None);
+    }
+
+    #[test]
+    fn maximized_window_is_under_the_island_but_one_lower_down_is_not() {
+        let zone = (770.0, 0.0, 1130.0, 48.0);
+        assert!(overlaps((0.0, 0.0, 1920.0, 1032.0), zone));
+        assert!(!overlaps((0.0, 120.0, 1920.0, 1032.0), zone));
+        // Snapped to the left half, ending before the island.
+        assert!(!overlaps((0.0, 0.0, 760.0, 1032.0), zone));
+    }
 
     #[test]
     fn takes_the_cursor_only_over_the_island_or_its_drop_zone() {

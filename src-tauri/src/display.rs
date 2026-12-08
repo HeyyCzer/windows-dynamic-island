@@ -7,11 +7,12 @@
 //! second, which also catches monitors being plugged in or out and changes of
 //! resolution, scale or primary monitor.
 
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::window::{ISLAND_LABEL, STRIP_HEIGHT};
 
@@ -19,6 +20,86 @@ use crate::window::{ISLAND_LABEL, STRIP_HEIGHT};
 pub const MONITOR_KEY: &str = "island.monitor";
 pub const AVOID_MAXIMIZED_KEY: &str = "island.avoidMaximized";
 const PRIMARY: &str = "primary";
+/// `"top"` (hanging from the top edge) or `"taskbar"` (sitting in the taskbar).
+pub const PLACEMENT_KEY: &str = "island.placement";
+/// Sent with a [`Dock`] whenever the island moves between the top and the taskbar.
+pub const DOCK_EVENT: &str = "island://dock";
+/// Windows 11's taskbar height (logical px), used when it can't be measured
+/// (auto-hidden, or on another edge).
+const DEFAULT_TASKBAR: f64 = 48.0;
+
+/// Where the island's strip is, as the frontend lays the island out.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dock {
+    /// The strip runs along the bottom of the monitor, over the taskbar.
+    pub taskbar: bool,
+    /// Taskbar height in logical px: the band the resting island sits in.
+    pub band: f64,
+}
+
+const TOP: Dock = Dock {
+    taskbar: false,
+    band: DEFAULT_TASKBAR,
+};
+
+/// The dock last applied to the window.
+static DOCK: Mutex<Dock> = Mutex::new(TOP);
+
+#[tauri::command]
+pub fn island_dock() -> Dock {
+    *DOCK.lock().unwrap()
+}
+
+/// The island sits in the taskbar (nothing at the top to get in the way of).
+pub fn docked_to_taskbar() -> bool {
+    DOCK.lock().unwrap().taskbar
+}
+
+fn wants_taskbar(app: &AppHandle) -> bool {
+    matches!(
+        app.state::<crate::settings::Settings>().get(PLACEMENT_KEY),
+        Some(Value::String(p)) if p == "taskbar"
+    )
+}
+
+/// Height (logical px) of the taskbar along `monitor`'s bottom edge: what the
+/// work area leaves out there.
+fn taskbar_band(monitor: &Monitor) -> f64 {
+    let bottom = monitor.position().y + monitor.size().height as i32;
+    let work = monitor.work_area();
+    let work_bottom = work.position.y + work.size.height as i32;
+    band_or_default((bottom - work_bottom) as f64 / monitor.scale_factor())
+}
+
+/// An auto-hidden taskbar (or one on another edge) leaves no gap at the bottom.
+fn band_or_default(band: f64) -> f64 {
+    if (24.0..=160.0).contains(&band) {
+        band
+    } else {
+        DEFAULT_TASKBAR
+    }
+}
+
+fn dock_for(app: &AppHandle, monitor: &Monitor) -> Dock {
+    if wants_taskbar(app) {
+        Dock {
+            taskbar: true,
+            band: taskbar_band(monitor),
+        }
+    } else {
+        TOP
+    }
+}
+
+/// Remembers the dock and tells the frontend when it changed.
+fn publish(app: &AppHandle, dock: Dock) {
+    let mut current = DOCK.lock().unwrap();
+    if *current != dock {
+        *current = dock;
+        let _ = app.emit(DOCK_EVENT, dock);
+    }
+}
 
 /// A monitor as the settings page shows it.
 #[derive(Serialize)]
@@ -124,27 +205,42 @@ fn target(app: &AppHandle, win: &WebviewWindow) -> Option<Monitor> {
     Some(screens.swap_remove(preferred).monitor)
 }
 
-/// Window rect (physical px) that stretches the strip across `monitor`'s top.
-fn strip_rect(monitor: &Monitor) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+/// Window rect (physical px) that stretches the strip across `monitor`'s top
+/// edge, or its bottom edge when docked to the taskbar.
+fn strip_rect(monitor: &Monitor, dock: Dock) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
     let height = (STRIP_HEIGHT * monitor.scale_factor()).round() as u32;
+    let position = *monitor.position();
+    let y = if dock.taskbar {
+        strip_top_at_bottom(position.y, monitor.size().height, height)
+    } else {
+        position.y
+    };
     (
-        *monitor.position(),
+        PhysicalPosition::new(position.x, y),
         PhysicalSize::new(monitor.size().width, height),
     )
 }
 
-fn apply(win: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
-    let (position, size) = strip_rect(monitor);
+/// Top of a strip `height` tall whose bottom is the monitor's bottom.
+fn strip_top_at_bottom(monitor_y: i32, monitor_height: u32, height: u32) -> i32 {
+    monitor_y + monitor_height as i32 - height as i32
+}
+
+fn apply(win: &WebviewWindow, monitor: &Monitor, dock: Dock) -> tauri::Result<()> {
+    let (position, size) = strip_rect(monitor, dock);
     // Position first: crossing to a monitor with another scale makes Windows
     // resize the window on its own, and the size below then fixes it up.
     win.set_position(position)?;
-    win.set_size(size)
+    win.set_size(size)?;
+    publish(win.app_handle(), dock);
+    Ok(())
 }
 
 /// Put the island on its monitor now (startup, tray "Recenter").
 pub fn place(win: &WebviewWindow) -> tauri::Result<()> {
-    match target(win.app_handle(), win) {
-        Some(monitor) => apply(win, &monitor),
+    let app = win.app_handle();
+    match target(app, win) {
+        Some(monitor) => apply(win, &monitor, dock_for(app, &monitor)),
         None => Ok(()),
     }
 }
@@ -168,17 +264,20 @@ pub fn spawn_placement(app: AppHandle) {
             let Some(monitor) = target(&app, &win) else {
                 continue;
             };
-            let rect = strip_rect(&monitor);
+            let dock = dock_for(&app, &monitor);
+            let rect = strip_rect(&monitor, dock);
             let (Ok(position), Ok(size)) = (win.outer_position(), win.outer_size()) else {
                 continue;
             };
             if (position, size) == rect {
                 pending = None;
+                // Same rect, but the taskbar may have changed height.
+                publish(&app, dock);
                 continue;
             }
             if pending == Some(rect) {
                 pending = None;
-                let _ = apply(&win, &monitor);
+                let _ = apply(&win, &monitor, dock);
             } else {
                 pending = Some(rect);
             }
@@ -410,4 +509,24 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
 #[cfg(not(windows))]
 fn covered_monitors(_: &AppHandle) -> Vec<(i32, i32)> {
     Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DEFAULT_TASKBAR, band_or_default, strip_top_at_bottom};
+
+    #[test]
+    fn taskbar_strip_ends_at_the_monitors_bottom() {
+        // 1080 px monitor at y = 0, 640 px strip.
+        assert_eq!(strip_top_at_bottom(0, 1080, 640), 440);
+        // A second monitor above the primary one.
+        assert_eq!(strip_top_at_bottom(-1440, 1440, 960), -960);
+    }
+
+    #[test]
+    fn missing_taskbar_falls_back_to_the_default_height() {
+        assert_eq!(band_or_default(48.0), 48.0);
+        assert_eq!(band_or_default(0.0), DEFAULT_TASKBAR);
+        assert_eq!(band_or_default(-12.0), DEFAULT_TASKBAR);
+    }
 }

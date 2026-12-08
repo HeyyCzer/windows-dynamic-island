@@ -9,6 +9,7 @@ import {
 	GLASS_LEVELS,
 	type GlassLevel,
 	type IslandStyle,
+	placementSettings,
 	readSetting,
 	useSettings,
 } from "./settings";
@@ -67,7 +68,7 @@ export function borderColors(border: string, custom: string[]): string[] {
 
 export function useAppearance(): Appearance {
 	const s = useSettings();
-	const style = readSetting(s, appearanceSettings.style) === "windows" ? "windows" : "dynamic";
+	const style = effectiveStyle(s);
 	const tabsPosition = readSetting(s, appearanceSettings.tabsPosition) === "top" ? "top" : "bottom";
 	return {
 		style,
@@ -79,6 +80,15 @@ export function useAppearance(): Appearance {
 		glass: glassLevel(readSetting(s, appearanceSettings.glass)),
 		idleClock: readSetting(s, appearanceSettings.idleClock),
 	};
+}
+
+/**
+ * The style the island is drawn in. In the taskbar it's always the floating
+ * pill: the notch-like look only makes sense hanging from the top edge.
+ */
+export function effectiveStyle(s: Record<string, unknown>): IslandStyle {
+	if (readSetting(s, placementSettings.placement) === "taskbar") return "windows";
+	return readSetting(s, appearanceSettings.style) === "windows" ? "windows" : "dynamic";
 }
 
 /** Anything else stored (an older on/off value) falls back to off. */

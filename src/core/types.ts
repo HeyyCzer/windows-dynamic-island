@@ -91,5 +91,8 @@ export interface ModuleEntry {
 	view: ModuleView;
 }
 
-/** `hidden`: a fullscreen app is in front. `swallowed`: hidden in the tray's black hole. */
-export type IslandMode = "hidden" | "swallowed" | "idle" | "compact" | "peek" | "expanded";
+/**
+ * `hidden`: a fullscreen app is in front. `swallowed`: hidden in the tray's black hole.
+ * `tucked`: shrunk to a sliver, out of the way of the app in front (see `useCovered`).
+ */
+export type IslandMode = "hidden" | "swallowed" | "tucked" | "idle" | "compact" | "peek" | "expanded";
