@@ -46,14 +46,19 @@ export function Surface({
 			<AnimatePresence mode="popLayout" initial={false}>
 				<motion.div
 					key={contentKey}
-					className="absolute top-0 left-1/2 origin-top -translate-x-1/2"
-					style={{ width: g.width, height: g.height }}
+					className="absolute top-0 origin-top"
+					// Centered with `left` instead of `translate(-50%)`: an odd width would put the
+					// text on a half pixel and blur it. At rest the shell is as wide as this, so it's 0.
+					style={{ width: g.width, height: g.height, left: `calc(50% - ${g.width / 2}px)` }}
 					initial={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
 					animate={{
 						opacity: 1,
 						scale: 1,
 						filter: "blur(0px)",
 						transition: { duration: 0.32, delay: 0.06, ease: [0.2, 0.9, 0.3, 1] },
+						// Motion stops at `blur(0px)` even when told `none`; a filter left on keeps the
+						// text in its own layer, softer than the rest.
+						transitionEnd: { filter: "none" },
 					}}
 					exit={{
 						opacity: 0,

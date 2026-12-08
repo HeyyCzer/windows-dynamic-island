@@ -30,7 +30,7 @@ export function Artwork({
 					key={trackKey ?? src ?? "none"}
 					className="absolute inset-0 grid place-items-center bg-cover bg-center text-text-faint"
 					initial={{ opacity: 0, scale: 1.25, filter: "blur(6px)" }}
-					animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+					animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
 					exit={{ opacity: 0 }}
 					transition={{ duration: 0.45, ease: [0.2, 0.9, 0.3, 1] }}
 					style={src ? { backgroundImage: `url("${src}")` } : undefined}

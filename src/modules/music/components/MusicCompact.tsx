@@ -15,7 +15,7 @@ export function MusicCompactLeft({ music }: { music: MusicState }) {
 					key={`${music.title}|${music.artist}`}
 					className="flex max-w-47.5 min-w-0 flex-col"
 					initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
-					animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+					animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
 					exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
 					transition={{ duration: 0.25 }}
 				>

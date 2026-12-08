@@ -118,8 +118,9 @@ export function Island() {
 				>
 					<motion.div
 						className={cn(
-							"pointer-events-auto relative touch-none will-change-[width,height,transform]",
-							drag.dragging && "cursor-grabbing **:cursor-grabbing",
+							"pointer-events-auto relative touch-none",
+							// Only while dragging: left on, Chromium stops snapping the layer to whole pixels and the text blurs.
+							drag.dragging && "cursor-grabbing will-change-transform **:cursor-grabbing",
 						)}
 						{...(hidden || swallowed ? {} : { "data-hit": true })}
 						{...ctl.domHover}
