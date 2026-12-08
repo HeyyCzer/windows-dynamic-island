@@ -8,6 +8,8 @@ interface BubbleProps {
 	transition: Transition;
 	/** The rim drawn around each bubble (Windows Island style). */
 	rim: ReactNode;
+	/** In the taskbar: flat like its buttons instead of a black disc. */
+	flat: boolean;
 	onOpen: (moduleId: string) => void;
 }
 
@@ -51,6 +53,7 @@ const bubble = tv({
 	base: "absolute top-0 left-[calc(100%+10px)] grid size-9.5 place-items-center rounded-full bg-island shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)]",
 	variants: {
 		ambient: { true: "pointer-events-auto relative left-auto flex-none origin-top" },
+		flat: { true: "rounded-md bg-transparent shadow-none transition-[background-color] duration-200 hover:bg-white/8" },
 	},
 });
 
@@ -62,6 +65,7 @@ function Bubble({
 	layout,
 	transition,
 	rim,
+	flat,
 	onOpen,
 	children,
 }: BubbleProps & {
@@ -76,9 +80,11 @@ function Bubble({
 }) {
 	return (
 		<motion.button
-			className={bubble({ ambient })}
+			className={bubble({ ambient, flat })}
 			data-hit
 			data-glass
+			// `data-docked`: badges inside move to the top (`in-data-docked:`), as on taskbar buttons.
+			{...(flat ? { "data-glass-off": true, "data-docked": true } : {})}
 			layout={layout}
 			initial={{ opacity: 0, scale: 0.3, x: from }}
 			animate={{ opacity: 1, scale, x: 0 }}
@@ -90,7 +96,7 @@ function Bubble({
 			}}
 		>
 			{children}
-			{rim}
+			{!flat && rim}
 			<GlassProbes />
 		</motion.button>
 	);

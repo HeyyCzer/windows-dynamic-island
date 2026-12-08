@@ -89,7 +89,9 @@ export function Island() {
 
 	const content = islandContent(ctl, look, v);
 	const rim = windows ? <Rim look={look} /> : null;
-	const bubble = { transition: v.shellSpring, rim, onOpen: ctl.expand };
+	// In the taskbar the resting island blends in like one of its buttons.
+	const flat = v.docked && !big;
+	const bubble = { transition: v.shellSpring, rim, flat, onOpen: ctl.expand };
 
 	return (
 		<IslandContext.Provider value={api}>
@@ -160,7 +162,7 @@ export function Island() {
 							</>
 						)}
 
-						<Surface g={g} big={big} look={look} transition={transition} contentKey={content.key} rim={rim}>
+						<Surface g={g} big={big} flat={flat} look={look} transition={transition} contentKey={content.key} rim={rim}>
 							{content.node}
 						</Surface>
 

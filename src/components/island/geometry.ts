@@ -57,6 +57,14 @@ const WINDOWS: Variant = {
 /** Windows Island at rest without the clock: a small, empty pill. */
 const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };
 
+/**
+ * In the taskbar the resting island is drawn like the taskbar's own buttons
+ * (flat, small corners) and opens into a flyout with Windows 11's softer ones.
+ */
+const DOCKED_IDLE: Geo = { width: 44, height: 38, radius: 6, ear: 0 };
+const DOCKED_RADIUS = 6;
+const DOCKED_FLYOUT_RADIUS = 12;
+
 /** Gap left above a tucked island (px). */
 const TUCKED_EDGE = 2;
 
@@ -77,7 +85,14 @@ export function variantOf(look: Appearance, dock?: Dock): Variant {
 	const windows = { ...WINDOWS, tabsAtBottom: look.tabsPosition === "bottom" };
 	if (!dock?.taskbar) return windows;
 	// The compact island centered in the taskbar's band; it opens upward from there.
-	return { ...windows, docked: true, edge: Math.max(2, (dock.band - WINDOWS.compact.height) / 2) };
+	return {
+		...windows,
+		docked: true,
+		edge: Math.max(2, (dock.band - WINDOWS.compact.height) / 2),
+		idle: DOCKED_IDLE,
+		compact: { ...WINDOWS.compact, radius: DOCKED_RADIUS },
+		expanded: { ...WINDOWS.expanded, radius: DOCKED_FLYOUT_RADIUS },
+	};
 }
 
 /**
@@ -110,6 +125,7 @@ export function geometry(
 		case "hidden":
 		case "swallowed":
 		case "idle":
+			if (v.docked) return v.idle;
 			return look.style === "windows" && !look.idleClock ? WINDOWS_BARE_IDLE : v.idle;
 		case "compact":
 			return { ...v.compact, width: primary?.view.compact?.width ?? v.compact.width };

@@ -23,7 +23,7 @@ export function MonitorBubble({ state }: { state: MonitorState }) {
 			<span className="text-[11px] font-bold tabular-nums">{Math.round(cpu)}</span>
 			{memory != null && (
 				<i
-					className="absolute right-px bottom-px size-1.75 rounded-full shadow-[0_0_0_2px_var(--island)]"
+					className="absolute right-px bottom-px size-1.75 rounded-full shadow-[0_0_0_2px_var(--island)] in-data-docked:top-px in-data-docked:bottom-auto in-data-docked:shadow-none"
 					style={{ background: levelColor(memory) }}
 				/>
 			)}

@@ -55,6 +55,18 @@ export function islandContent(ctl: IslandController, look: Appearance, v: Varian
 		};
 	}
 
+	// The taskbar has its own clock: at rest the island is just its glyph, a tiny island.
+	if (v.docked && (mode === "idle" || mode === "swallowed")) {
+		return {
+			key: "dock",
+			node: (
+				<div className="grid h-full place-items-center">
+					<span className="h-2 w-5 rounded-full bg-white/80 shadow-[0_0_0_1px_rgba(255,255,255,0.12)]" />
+				</div>
+			),
+		};
+	}
+
 	if (windows && look.idleClock && (mode === "idle" || mode === "swallowed")) {
 		return { key: "clock", node: <IdleClock /> };
 	}

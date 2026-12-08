@@ -14,10 +14,13 @@ export function Surface({
 	transition,
 	contentKey,
 	rim,
+	flat,
 	children,
 }: {
 	g: Geo;
 	big: boolean;
+	/** In the taskbar at rest: no fill of its own, like the taskbar's buttons (a highlight on hover). */
+	flat: boolean;
 	look: Appearance;
 	transition: Transition;
 	contentKey: string;
@@ -28,11 +31,14 @@ export function Surface({
 	return (
 		<motion.div
 			data-glass
+			// The taskbar's own backdrop shows through: no glass of ours.
+			{...(flat ? { "data-glass-off": true } : {})}
 			className={cn(
 				"absolute inset-0 overflow-hidden bg-island shadow-[0_14px_34px_-14px_rgba(0,0,0,0.7)] transition-shadow duration-400 ease-[ease]",
 				big && "shadow-[0_26px_60px_-18px_rgba(0,0,0,0.85),inset_0_-1px_0_rgba(255,255,255,0.06)]",
+				flat && "bg-transparent shadow-none transition-[background-color] duration-200 hover:bg-white/8",
 			)}
-			style={windows ? glowStyle(look) : undefined}
+			style={windows && !flat ? glowStyle(look) : undefined}
 			initial={false}
 			animate={cornerRadius(g, windows)}
 			transition={transition}
@@ -59,7 +65,7 @@ export function Surface({
 					{children}
 				</motion.div>
 			</AnimatePresence>
-			{rim}
+			{!flat && rim}
 			<GlassProbes />
 		</motion.div>
 	);
