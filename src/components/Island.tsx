@@ -55,7 +55,11 @@ export function Island() {
 	useIslandFileDrop(ctl);
 
 	const bigSize = ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize;
-	const g = geometry(v, look, mode, bigSize, primary);
+	const ambientCount = ctl.entries.filter((e) => e.view.ambient).length;
+	// In the taskbar with nothing going on, the ambient bubbles stand on their own: no empty button beside them.
+	const bare = v.docked && mode === "idle" && ambientCount > 0;
+	const shape = geometry(v, look, mode, bigSize, primary);
+	const g = bare ? { ...shape, width: 0 } : shape;
 	const big = mode === "expanded" || mode === "peek";
 	const hidden = mode === "hidden";
 	const swallowed = mode === "swallowed";
@@ -65,7 +69,7 @@ export function Island() {
 
 	const drag = useIslandDrag({
 		width: g.width,
-		leftExtra: g.ear + (resting ? ambientWidth(ctl.entries.filter((e) => e.view.ambient).length) : 0),
+		leftExtra: g.ear + (resting ? ambientWidth(ambientCount) : 0),
 		rightExtra: g.ear + (showSecondary ? BUBBLE_GAP + BUBBLE : 0),
 		canReturn: !big,
 		docked: v.docked,
@@ -122,7 +126,7 @@ export function Island() {
 							// Only while dragging: left on, Chromium stops snapping the layer to whole pixels and the text blurs.
 							drag.dragging && "cursor-grabbing will-change-transform **:cursor-grabbing",
 						)}
-						{...(hidden || swallowed ? {} : { "data-hit": true })}
+						{...(hidden || swallowed || bare ? {} : { "data-hit": true })}
 						{...ctl.domHover}
 						style={{ ...drag.style, [v.docked ? "marginBottom" : "marginTop"]: v.edge }}
 						onPointerDown={drag.onPointerDown}
