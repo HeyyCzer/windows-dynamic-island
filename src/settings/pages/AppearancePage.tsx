@@ -26,6 +26,7 @@ import {
 import { useGlassSupported } from "../../core/useGlass";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
+import { PositionCard } from "./PositionCard";
 
 const STYLES: {
 	id: IslandStyle;
@@ -36,7 +37,7 @@ const STYLES: {
 	{ id: "windows", name: "appearance.style.windows", desc: "appearance.style.windowsDesc" },
 ];
 
-/** Look of the island: the visual style and, for Windows Island, its rim. */
+/** Look of the island: where it sits, the visual style and, for Windows Island, its rim. */
 export function AppearancePage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
 	const glassSupported = useGlassSupported();
@@ -53,6 +54,8 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 	return (
 		<>
 			<Title>{t("appearance.title")}</Title>
+
+			<PositionCard values={values} />
 
 			<Card>
 				<Block>
