@@ -1,4 +1,6 @@
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -69,17 +71,20 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Island for Windows")
         .menu(&menu)
-        // Left click: the black hole swallows the island / gives it back. Right click: menu.
+        // Left click: the black hole swallows the island / gives it back.
+        // Double click: settings. Right click: menu.
         .show_menu_on_left_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+        .on_tray_icon_event(|tray, event| match event {
+            TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
-            } = event
-            {
-                toggle_hidden(tray.app_handle());
-            }
+            } => left_click(tray.app_handle()),
+            TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } => double_click(tray.app_handle()),
+            _ => {}
         })
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "toggle" => toggle_hidden(app),
@@ -107,6 +112,44 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     builder.build(app)?;
     sync_hidden(app);
     Ok(())
+}
+
+/// Bumped by every left click and double click: a pending single click only
+/// acts if nothing came after it.
+static CLICKS: AtomicU64 = AtomicU64::new(0);
+/// A double click ends with one more button-up, which isn't a click of its own.
+static SKIP_UP: AtomicBool = AtomicBool::new(false);
+
+/// A double click arrives as up, double click, up: the first click waits out
+/// the double-click time, so a double click doesn't also hide and show the island.
+fn left_click(app: &AppHandle) {
+    if SKIP_UP.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    let click = CLICKS.fetch_add(1, Ordering::Relaxed) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(double_click_time());
+        if CLICKS.load(Ordering::Relaxed) == click {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || toggle_hidden(&handle));
+        }
+    });
+}
+
+fn double_click(app: &AppHandle) {
+    CLICKS.fetch_add(1, Ordering::Relaxed);
+    SKIP_UP.store(true, Ordering::Relaxed);
+    let _ = crate::settings::open(app);
+}
+
+/// The system's double-click time (the user can change it).
+fn double_click_time() -> Duration {
+    #[cfg(windows)]
+    let ms = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
+    #[cfg(not(windows))]
+    let ms = 500;
+    Duration::from_millis(u64::from(ms))
 }
 
 pub fn is_hidden(app: &AppHandle) -> bool {
