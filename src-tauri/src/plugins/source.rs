@@ -15,6 +15,9 @@ pub const INDEX_FILE: &str = "island-plugins.json";
 /// Index format this build reads.
 pub const INDEX_SCHEMA: u32 = 1;
 
+/// The project's own plugin repository: always listed, can't be removed.
+pub const OFFICIAL: &str = "HeyyCzer/windows-island-plugins";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
@@ -23,9 +26,25 @@ pub struct Source {
     /// What the settings show.
     pub label: String,
     pub index_url: String,
+    /// The built-in [`OFFICIAL`] source. Never stored in the registry.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub official: bool,
 }
 
 impl Source {
+    /// The built-in [`OFFICIAL`] source.
+    pub fn official() -> Self {
+        Self {
+            official: true,
+            ..Self::parse(OFFICIAL).expect("official source is valid")
+        }
+    }
+
+    /// Same repository (or index) as the official source, whatever the flag.
+    pub fn is_official(&self) -> bool {
+        self.id == Self::official().id
+    }
+
     /// Accepts `owner/repo`, `owner/repo@ref`, `https://github.com/owner/repo`
     /// (`/tree/<ref>` too) or the HTTPS URL of an index file.
     pub fn parse(input: &str) -> Result<Self, String> {
@@ -54,6 +73,7 @@ impl Source {
                 id: url.to_string(),
                 label: format!("{}{}", url.host_str().unwrap_or_default(), url.path()),
                 index_url: url.to_string(),
+                official: false,
             });
         }
         if input.contains("://") {
@@ -104,6 +124,7 @@ impl Source {
                 "https://raw.githubusercontent.com/{slug}/{}/{INDEX_FILE}",
                 reference.unwrap_or("HEAD")
             ),
+            official: false,
         })
     }
 }
@@ -242,6 +263,20 @@ mod tests {
             "https://example.com/plugins/island-plugins.json"
         );
         assert_eq!(s.label, "example.com/plugins/island-plugins.json");
+    }
+
+    #[test]
+    fn official_source() {
+        let s = Source::official();
+        assert!(s.official && s.is_official());
+        assert_eq!(s.id, "github:HeyyCzer/windows-island-plugins");
+        assert_eq!(
+            s.index_url,
+            "https://raw.githubusercontent.com/HeyyCzer/windows-island-plugins/HEAD/island-plugins.json"
+        );
+        let typed = Source::parse("https://github.com/HeyyCzer/windows-island-plugins").unwrap();
+        assert!(typed.is_official() && !typed.official);
+        assert!(!Source::parse("HeyyCzer/windows-island-plugins@dev").unwrap().is_official());
     }
 
     #[test]

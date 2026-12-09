@@ -202,13 +202,16 @@ pub fn plugins_list(plugins: State<Plugins>) -> Vec<PluginInfo> {
 
 #[tauri::command]
 pub fn plugin_sources(plugins: State<Plugins>) -> Vec<Source> {
-    plugins.registry.lock().unwrap().sources.clone()
+    plugins.registry.lock().unwrap().sources()
 }
 
 /// Adds a source once its index could be read.
 #[tauri::command]
 pub async fn plugin_source_add(app: AppHandle, input: String) -> Result<Source, String> {
     let source = Source::parse(&input)?;
+    if source.is_official() {
+        return Ok(Source::official());
+    }
     let checked = source.clone();
     blocking(move || net::fetch_index(&checked).map(|_| ())).await?;
     let plugins = app.state::<Plugins>();
@@ -229,6 +232,9 @@ pub fn plugin_source_remove(
     plugins: State<Plugins>,
     id: String,
 ) -> Result<(), String> {
+    if id == Source::official().id {
+        return Err("the official source can't be removed".into());
+    }
     let mut registry = plugins.registry.lock().unwrap();
     registry.sources.retain(|s| s.id != id);
     plugins.save(&registry)?;
@@ -265,7 +271,7 @@ pub struct CatalogEntry {
 pub async fn plugin_catalog(plugins: State<'_, Plugins>) -> Result<Vec<CatalogSource>, String> {
     let (sources, installed) = {
         let registry = plugins.registry.lock().unwrap();
-        (registry.sources.clone(), registry.installed.clone())
+        (registry.sources(), registry.installed.clone())
     };
     let tasks: Vec<_> = sources
         .into_iter()
@@ -372,10 +378,9 @@ fn install(
             });
         }
         registry
-            .sources
-            .iter()
+            .sources()
+            .into_iter()
             .find(|s| s.id == source_id)
-            .cloned()
             .ok_or("unknown source")?
     };
     let index = net::fetch_index(&source)?;

@@ -35,7 +35,13 @@ const examples: PluginSource = {
 	label: "examples/plugins",
 	indexUrl: "/__plugins/__index.json",
 };
-let sources: PluginSource[] = [examples];
+const official: PluginSource = {
+	id: "github:HeyyCzer/windows-island-plugins",
+	label: "HeyyCzer/windows-island-plugins",
+	indexUrl: "https://raw.githubusercontent.com/HeyyCzer/windows-island-plugins/HEAD/island-plugins.json",
+	official: true,
+};
+let sources: PluginSource[] = [official, examples];
 
 type Args = Record<string, unknown>;
 const granted = (plugin: unknown, permission: string) =>
@@ -71,12 +77,12 @@ export const pluginsMock = defineMock({
 			return source;
 		},
 		plugin_source_remove: (args) => {
-			sources = sources.filter((s) => s.id !== (args as Args).id);
+			sources = sources.filter((s) => s.official || s.id !== (args as Args).id);
 		},
 		plugin_catalog: async (): Promise<CatalogSource[]> =>
 			Promise.all(
 				sources.map(async (source) => {
-					if (!source.indexUrl)
+					if (!source.indexUrl || source.official)
 						return { source, name: null, plugins: [], error: "can't reach this source in the preview" };
 					const index = await (await fetch(source.indexUrl)).json();
 					return {

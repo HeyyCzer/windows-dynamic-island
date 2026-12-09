@@ -992,6 +992,7 @@
       add: "Add",
       adding: "Checking…",
       remove: "Remove",
+      official: "Official",
       empty: "No sources yet.",
     },
     trust: {

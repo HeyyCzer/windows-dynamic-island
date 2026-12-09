@@ -981,6 +981,7 @@
       add: "添加",
       adding: "正在检查…",
       remove: "移除",
+      official: "官方",
       empty: "还没有来源。",
     },
     trust: {

@@ -907,6 +907,7 @@
       add: "Adicionar",
       adding: "Verificando…",
       remove: "Remover",
+      official: "Oficial",
       empty: "Nenhuma fonte ainda.",
     },
     trust: {

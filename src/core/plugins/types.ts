@@ -83,6 +83,8 @@ export interface PluginSource {
 	id: string;
 	label: string;
 	indexUrl: string;
+	/** The built-in source of the project's own plugins: always there, can't be removed. */
+	official?: boolean;
 }
 
 /** A plugin as a source's index lists it (`plugin_catalog`). */

@@ -608,6 +608,7 @@ export type MessageKey =
 	| "plugins.sources.add"
 	| "plugins.sources.adding"
 	| "plugins.sources.remove"
+	| "plugins.sources.official"
 	| "plugins.sources.empty"
 	| "plugins.trust.title"
 	| "plugins.trust.body"

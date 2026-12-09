@@ -1,4 +1,5 @@
 import {
+	BadgeCheckIcon,
 	BookOpenIcon,
 	CodeXmlIcon,
 	FolderOpenIcon,
@@ -391,9 +392,18 @@ function Sources() {
 						<List>
 							{sources.map((s) => (
 								<ListItem key={s.id} name={s.label}>
-									<IconButton size="sm" tone="danger" title={t("plugins.sources.remove")} onClick={() => remove(s.id)}>
-										<XIcon size={11} />
-									</IconButton>
+									{s.official ? (
+										<Chip icon={<BadgeCheckIcon size={12} />}>{t("plugins.sources.official")}</Chip>
+									) : (
+										<IconButton
+											size="sm"
+											tone="danger"
+											title={t("plugins.sources.remove")}
+											onClick={() => remove(s.id)}
+										>
+											<XIcon size={11} />
+										</IconButton>
+									)}
 								</ListItem>
 							))}
 						</List>

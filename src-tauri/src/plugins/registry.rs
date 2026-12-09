@@ -48,6 +48,13 @@ pub struct Installed {
 }
 
 impl Registry {
+    /// Every source: the official one first, then the ones the user added.
+    pub fn sources(&self) -> Vec<Source> {
+        std::iter::once(Source::official())
+            .chain(self.sources.iter().filter(|s| !s.is_official()).cloned())
+            .collect()
+    }
+
     pub fn load(path: &Path) -> Self {
         std::fs::read_to_string(path)
             .ok()
@@ -209,6 +216,9 @@ mod tests {
             Registry::load(&root.join("missing.json")),
             Registry::default()
         );
+        let sources = Registry::load(&path).sources();
+        assert!(sources[0].official);
+        assert_eq!(sources[1].id, "github:o/r");
         std::fs::remove_dir_all(root).unwrap();
     }
 

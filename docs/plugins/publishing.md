@@ -1,6 +1,6 @@
 # Publishing plugins
 
-Users add **sources** in Settings → Plugins → Sources. A source is usually a GitHub repository, and the marketplace lists every plugin its index names. One repository can hold any number of plugins. That's how an official `island-windows-plugins` repository would work.
+Users add **sources** in Settings → Plugins → Sources. A source is usually a GitHub repository, and the marketplace lists every plugin its index names. One repository can hold any number of plugins. The official source, [`HeyyCzer/windows-island-plugins`](https://github.com/HeyyCzer/windows-island-plugins), works that way: it's built in, always listed first and can't be removed.
 
 A source can be given as:
 
