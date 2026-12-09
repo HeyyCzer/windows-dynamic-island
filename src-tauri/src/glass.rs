@@ -386,16 +386,25 @@ mod imp {
     /// A Direct2D effect described for composition: what Win2D's effect
     /// classes do in C#. Composition reads the effect id, its properties (in
     /// the effect's own index order) and its sources. COM objects must be
-    /// `Send + Sync`, which WinRT interfaces aren't, so properties and sources
-    /// are kept as plain values and made when composition asks for them.
+    /// `Send + Sync`, which WinRT interfaces aren't, so properties are kept as
+    /// plain values and made when composition asks for them.
     #[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
     struct Effect {
         id: GUID,
         properties: Vec<Property>,
-        /// Names of the `CompositionEffectSourceParameter`s.
-        sources: Vec<&'static str>,
+        sources: Vec<Source>,
         name: Mutex<HSTRING>,
     }
+
+    /// A source made once, up front: composition walks the effect graph more
+    /// than once and matches sources by identity, so a fresh object on the
+    /// second walk makes it dereference null (an access violation).
+    struct Source(IGraphicsEffectSource);
+
+    // SAFETY: the effect lives only while `blurred` makes its factory, on the
+    // main thread; composition reads the sources there, synchronously.
+    unsafe impl Send for Source {}
+    unsafe impl Sync for Source {}
 
     #[derive(Clone, Copy)]
     enum Property {
@@ -452,8 +461,8 @@ mod imp {
         }
 
         fn GetSource(&self, index: u32) -> windows::core::Result<IGraphicsEffectSource> {
-            let name = self.sources.get(index as usize).ok_or(E_BOUNDS)?;
-            CompositionEffectSourceParameter::Create(&(*name).into())?.cast()
+            let source = self.sources.get(index as usize).ok_or(E_BOUNDS)?;
+            Ok(source.0.clone())
         }
 
         fn GetSourceCount(&self) -> windows::core::Result<u32> {
@@ -473,7 +482,9 @@ mod imp {
                 Property::UInt(D2D1_DIRECTIONALBLUR_OPTIMIZATION_BALANCED.0 as u32),
                 Property::UInt(D2D1_BORDER_MODE_HARD.0 as u32),
             ],
-            sources: vec![SOURCE],
+            sources: vec![Source(
+                CompositionEffectSourceParameter::Create(&SOURCE.into())?.cast()?,
+            )],
             name: Mutex::default(),
         }
         .into();
@@ -750,6 +761,30 @@ mod imp {
             // Topmost first, in case it fell out of the band with the island.
             let _ = SetWindowPos(glass, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
             let _ = SetWindowPos(glass, Some(island()), 0, 0, 0, 0, flags);
+        }
+    }
+
+    /// The moderate and strong levels used to crash the app (an access
+    /// violation inside composition) while the blur effect was built.
+    #[test]
+    fn extra_blur_builds_without_crashing() {
+        let Some(hwnd) = (unsafe { create_window() }) else {
+            return;
+        };
+        // No host backdrop (before Windows 11, or no desktop session): nothing to test.
+        let Ok(scene) = (unsafe { create_scene(hwnd) }) else {
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+            return;
+        };
+        for level in [GlassLevel::Moderate, GlassLevel::Strong] {
+            let brush = blurred(&scene, level.extra_blur()).unwrap();
+            scene.sprite.SetBrush(&brush).unwrap();
+        }
+        drop(scene);
+        unsafe {
+            let _ = DestroyWindow(hwnd);
         }
     }
 }
