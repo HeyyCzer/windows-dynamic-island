@@ -1,0 +1,64 @@
+name: Test build
+
+# Builds the NSIS installer from any branch and keeps it as a workflow artifact,
+# so a fix can be tested (by us or by whoever reported the bug) before it's
+# released. Run it by hand from the Actions tab, picking the branch. Unlike
+# release.yml it never touches a GitHub release or `latest.json`.
+#
+# The build has no updater artifacts (no signing key needed). The installed app
+# still checks for updates as usual, so it moves to the latest release if that
+# one has a higher version.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Installs the toolchain pinned in src-tauri/rust-toolchain.toml.
+      - name: Install Rust
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+
+      # Restores the cache cache.yml keeps warm on main for release.yml.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+          workspaces: src-tauri -> target
+          save-if: false
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        shell: bash
+        env:
+          # OAuth client ("Desktop app") built in for Google Calendar sign-in.
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: bun tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      # Artifact names can't hold slashes (e.g. `fix/issue-103`).
+      - name: Artifact name
+        id: name
+        shell: bash
+        run: |
+          branch="${GITHUB_REF_NAME//\//-}"
+          echo "name=Dynamic.Island_${branch}_${GITHUB_SHA::7}_x64-setup" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
