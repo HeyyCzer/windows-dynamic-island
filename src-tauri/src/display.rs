@@ -386,10 +386,10 @@ fn display_names() -> Vec<DisplayName> {
 }
 
 /// Top-left corners (physical px) of the monitors that have a fullscreen app
-/// (game, video, F11 browser, presentation) on them — the same apps that make
-/// the island hide. Maximized windows don't count: they overhang the screen by
-/// their resize borders or stop at the taskbar, so their rect never matches
-/// the monitor exactly.
+/// (game, video, F11 browser, presentation) in front on them — the same apps
+/// that make the island hide. Maximized windows don't count: they overhang the
+/// screen by their resize borders or stop at the taskbar, so their rect never
+/// matches the monitor exactly.
 #[cfg(windows)]
 fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
     use windows::Win32::Foundation::{HWND, LPARAM, RECT};
@@ -404,7 +404,7 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW,
         GetWindowRect, IsIconic, IsWindowVisible, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_EX_TRANSPARENT,
+        WS_EX_TOPMOST, WS_EX_TRANSPARENT,
     };
     use windows::core::BOOL;
 
@@ -413,6 +413,8 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
         /// Foreground window, when Windows reports a D3D fullscreen game or a
         /// presentation (its rect may not match the monitor exactly).
         busy_fg: Option<isize>,
+        /// Monitors whose front window was already seen.
+        decided: Vec<(i32, i32)>,
         covered: Vec<(i32, i32)>,
     }
 
@@ -466,7 +468,7 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
             }
             let m = info.rcMonitor;
             let corner = (m.left, m.top);
-            if ctx.covered.contains(&corner) {
+            if ctx.decided.contains(&corner) {
                 return true.into();
             }
             let mut rect = RECT::default();
@@ -476,6 +478,15 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
                     && rect.top == m.top
                     && rect.right == m.right
                     && rect.bottom == m.bottom);
+            // Small always-on-top windows (picture-in-picture, widgets) float
+            // over whatever is below them: let that window decide instead.
+            if !fullscreen && ex & WS_EX_TOPMOST.0 != 0 {
+                return true.into();
+            }
+            // Windows come top to bottom, so this is the window in front on
+            // its monitor. A fullscreen app left behind other windows (an
+            // alt-tabbed game that isn't minimized) doesn't cover the monitor.
+            ctx.decided.push(corner);
             if fullscreen {
                 ctx.covered.push(corner);
             }
@@ -498,6 +509,7 @@ fn covered_monitors(app: &AppHandle) -> Vec<(i32, i32)> {
             });
             (busy && !fg.is_invalid()).then_some(fg.0 as isize)
         },
+        decided: Vec::new(),
         covered: Vec::new(),
     };
     unsafe {
