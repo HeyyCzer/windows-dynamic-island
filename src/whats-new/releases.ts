@@ -33,7 +33,8 @@ export function compareVersions(a: string, b: string): number {
 	return 0;
 }
 
-export const hasNotes = (version: string) => releases.has(version);
+/** Notes are per release: a pre-release (`0.7.0-beta.1`) shows those of its release (`0.7.0`). */
+export const hasNotes = (version: string) => releases.has(version.replace(/[-+].*$/, ""));
 
 /**
  * Versions with notes, newest first, up to `current`: notes written ahead of

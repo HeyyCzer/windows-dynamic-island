@@ -2,14 +2,47 @@ import { useState } from "react";
 import { AppLogo, GitHubIcon } from "../../components/icons";
 import { Button } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
+import { Select } from "../../components/ui/form";
 import { command, isTauri } from "../../core/bridge";
 import { useT } from "../../core/i18n";
+import { type SettingDef, setSetting, useSetting } from "../../core/settings";
 
 const REPO_URL = "https://github.com/HeyyCzer/windows-island";
 
 type UpdateStatus =
 	| { state: "idle" | "checking" | "latest" | "dev" | "portable" | "store" | "error" }
 	| { state: "ready"; version: string };
+
+export type UpdateChannel = "stable" | "beta";
+
+/**
+ * Which releases the app updates to (read by `src-tauri/src/updater.rs`).
+ * A beta build starts on beta, any other on stable.
+ */
+export const updateChannel: SettingDef<UpdateChannel> = {
+	key: "updates.channel",
+	label: "settings.about.channel.label",
+	description: "settings.about.channel.desc",
+	default: __APP_VERSION__.includes("-") ? "beta" : "stable",
+};
+
+/** Stable or beta releases. */
+function ChannelRow() {
+	const t = useT();
+	const channel = useSetting(updateChannel);
+	return (
+		<Row as="label" label={t(updateChannel.label)} desc={t("settings.about.channel.desc")}>
+			<Select<UpdateChannel>
+				value={channel}
+				onChange={(v) => setSetting(updateChannel, v)}
+				options={[
+					{ value: "stable", label: t("settings.about.channel.stable") },
+					{ value: "beta", label: t("settings.about.channel.beta") },
+				]}
+			/>
+		</Row>
+	);
+}
 
 /** Manual update check; a found update is downloaded and installed on demand. */
 function UpdateRow() {
@@ -69,6 +102,7 @@ export function AboutPage() {
 					</Button>
 				</Row>
 				<UpdateRow />
+				<ChannelRow />
 				<Row label={t("whatsNew.about.label")} desc={t("whatsNew.about.desc")}>
 					<Button onClick={openWhatsNew}>{t("whatsNew.about.open")}</Button>
 				</Row>

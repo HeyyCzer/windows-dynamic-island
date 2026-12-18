@@ -48,7 +48,7 @@ export function WhatsNewApp() {
 	const isNew = (version: string) =>
 		typeof since === "string"
 			? compareVersions(version, since) > 0 && compareVersions(version, __APP_VERSION__) <= 0
-			: since === null && version === __APP_VERSION__;
+			: since === null && compareVersions(version, __APP_VERSION__) === 0;
 
 	const dismiss = () => {
 		// Seen up to this version: nothing is new anymore.

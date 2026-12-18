@@ -228,9 +228,13 @@ Copy `src/locales/en.json5` to `src/locales/<code>.json5` (e.g. `es.json5`), tra
 ```sh
 bun run v patch            # bumps package.json, commits and tags vX.Y.Z
 git push --follow-tags
+
+bun run v preminor --preid beta   # first beta of the next minor: vX.Y.0-beta.0
+bun run v prerelease              # next beta: vX.Y.0-beta.1
+bun run v minor                   # the final vX.Y.0
 ```
 
-The tag triggers [the release workflow](.github/workflows/release.yml), which builds the installers and publishes them as a GitHub release.
+The tag triggers [the release workflow](.github/workflows/release.yml), which builds the installers and publishes them as a GitHub release. A pre-release version (`-beta.N`) becomes a GitHub pre-release, which only apps on the beta update channel install.
 
 ## Acknowledgements
 

@@ -83,7 +83,7 @@ To play a muted copy of a YouTube video you are watching in your browser, the ap
 
 ### Updates
 
-The app checks GitHub Releases for new versions. GitHub sees a normal download request (such as your IP address), as with any website.
+The app checks GitHub Releases for new versions. On the beta update channel (**Settings → About**), it first asks the GitHub API (`api.github.com`) for the list of releases, to find the newest pre-release. GitHub sees a normal download request (such as your IP address), as with any website.
 
 ### What's new
 

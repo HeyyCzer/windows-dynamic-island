@@ -85,7 +85,7 @@ Para tocar uma cópia sem som de um vídeo do YouTube que você está vendo no n
 
 ### Atualizações
 
-O app verifica no GitHub Releases se há versões novas. O GitHub vê uma requisição de download comum (como o seu endereço IP), como em qualquer site.
+O app verifica no GitHub Releases se há versões novas. No canal de atualização beta (**Configurações → Sobre**), ele antes pede à API do GitHub (`api.github.com`) a lista de versões, para achar o pré-lançamento mais novo. O GitHub vê uma requisição de download comum (como o seu endereço IP), como em qualquer site.
 
 ### Novidades
 

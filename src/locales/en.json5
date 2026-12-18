@@ -98,6 +98,12 @@
         check: "Check",
         install: "Restart and update",
       },
+      channel: {
+        label: "Update channel",
+        desc: "Beta gets new versions early, before they're stable. Back on stable, a beta stays until a newer stable version is out.",
+        stable: "Stable",
+        beta: "Beta",
+      },
     },
   },
 

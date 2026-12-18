@@ -87,6 +87,12 @@
         check: "Verificar",
         install: "Reiniciar e atualizar",
       },
+      channel: {
+        label: "Canal de atualização",
+        desc: "O beta recebe as novas versões antes, ainda não estáveis. De volta ao estável, o beta fica até sair uma versão estável mais nova.",
+        stable: "Estável",
+        beta: "Beta",
+      },
     },
   },
 
