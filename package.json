@@ -16,6 +16,7 @@
 		"package:store": "pwsh -NoProfile -File scripts/package-msix.ps1",
 		"v": "bun pm version",
 		"beta": "bun pm version prerelease --preid beta",
+		"beta:minor": "bun pm version preminor --preid beta",
 		"version": "bun scripts/sync-cargo-version.ts"
 	},
 	"dependencies": {

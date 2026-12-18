@@ -230,7 +230,7 @@ bun run v patch            # bumps package.json, commits and tags vX.Y.Z
 git push --follow-tags
 
 bun run beta               # next beta: vX.Y.Z-beta.0 after a stable vX.Y.(Z-1), then -beta.1, ...
-bun run v preminor --preid beta   # or a beta of the next minor: vX.Y.0-beta.0
+bun run beta:minor         # or a beta of the next minor: vX.Y.0-beta.0
 bun run v patch            # the final release of a vX.Y.Z-beta.N: vX.Y.Z
 ```
 
