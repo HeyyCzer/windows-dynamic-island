@@ -1,6 +1,6 @@
 # Privacy Policy — Island for Windows
 
-*Last updated: October 26, 2026*
+*Last updated: December 18, 2026*
 
 Island for Windows ("the app") is a free, open-source desktop app published at [github.com/HeyyCzer/windows-island](https://github.com/HeyyCzer/windows-island). This policy explains what data the app touches, where it goes and how to remove it.
 
@@ -8,7 +8,7 @@ Island for Windows ("the app") is a free, open-source desktop app published at [
 
 - The app runs entirely on your computer. **There is no server of ours**: no account, no analytics, no telemetry, no ads, no crash reporting.
 - We (the developers) **never receive any of your data**.
-- When a feature needs an online service (Google Calendar, Spotify, GitHub, Anthropic, YouTube, update checks), the app talks to that service directly from your computer, and only after you turn that feature on.
+- When a feature needs an online service (Google Calendar, Spotify, GitHub, Anthropic, YouTube, update checks, release notes), the app talks to that service directly from your computer, and only after you turn that feature on (update checks and release notes are on by default).
 - We do not sell, rent or share your data with anyone.
 
 ## What stays on your computer
@@ -84,6 +84,10 @@ To play a muted copy of a YouTube video you are watching in your browser, the ap
 ### Updates
 
 The app checks GitHub Releases for new versions. GitHub sees a normal download request (such as your IP address), as with any website.
+
+### What's new
+
+After an update, the app opens a "What's new" window with that version's release notes (you can turn this off in **Settings → General**, and open it any time from the tray menu or **Settings → About**). The text of the notes ships with the app; while the window is open, it loads their pictures and short videos from the project's website (`island.heyyczer.com`, hosted on GitHub Pages) or, for a note that links one, from another site such as GitHub, and the thumbnails of YouTube videos from `i.ytimg.com`. Those servers see a normal request (such as your IP address), as with any website; we don't get their logs. A YouTube video only plays when you click it, in your browser.
 
 ### Local API
 

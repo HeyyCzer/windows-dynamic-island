@@ -1,6 +1,6 @@
 # Política de Privacidade — Island for Windows
 
-*Última atualização: 26 de outubro de 2026*
+*Última atualização: 18 de dezembro de 2026*
 
 Island for Windows ("o app") é um app de desktop gratuito e de código aberto, publicado em [github.com/HeyyCzer/windows-island](https://github.com/HeyyCzer/windows-island). Esta política explica quais dados o app acessa, para onde eles vão e como removê-los.
 
@@ -10,7 +10,7 @@ Esta é uma tradução da [versão em inglês](https://island.heyyczer.com/priva
 
 - O app roda inteiramente no seu computador. **Não existe servidor nosso**: sem conta, sem analytics, sem telemetria, sem anúncios, sem relatórios de falha.
 - Nós (os desenvolvedores) **nunca recebemos nenhum dado seu**.
-- Quando um recurso precisa de um serviço online (Google Agenda, Spotify, GitHub, Anthropic, YouTube, verificação de atualizações), o app fala com esse serviço direto do seu computador, e só depois que você liga esse recurso.
+- Quando um recurso precisa de um serviço online (Google Agenda, Spotify, GitHub, Anthropic, YouTube, verificação de atualizações, novidades), o app fala com esse serviço direto do seu computador, e só depois que você liga esse recurso (a verificação de atualizações e as novidades vêm ligadas).
 - Não vendemos, alugamos nem compartilhamos seus dados com ninguém.
 
 ## O que fica no seu computador
@@ -86,6 +86,10 @@ Para tocar uma cópia sem som de um vídeo do YouTube que você está vendo no n
 ### Atualizações
 
 O app verifica no GitHub Releases se há versões novas. O GitHub vê uma requisição de download comum (como o seu endereço IP), como em qualquer site.
+
+### Novidades
+
+Depois de uma atualização, o app abre a janela "Novidades" com as notas daquela versão (dá para desligar isso em **Configurações → Geral** e abrir quando quiser pelo menu da bandeja ou em **Configurações → Sobre**). O texto das notas vem junto com o app; enquanto a janela está aberta, ela carrega as imagens e vídeos curtos das notas do site do projeto (`island.heyyczer.com`, hospedado no GitHub Pages) ou, quando uma nota aponta para outro site, como o GitHub, de lá, e as miniaturas dos vídeos do YouTube de `i.ytimg.com`. Esses servidores veem uma requisição comum (como o seu endereço IP), como em qualquer site; nós não recebemos os logs deles. Um vídeo do YouTube só toca quando você clica nele, no seu navegador.
 
 ### API local
 
