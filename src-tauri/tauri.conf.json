@@ -4,7 +4,7 @@
   "version": "../package.json",
   "identifier": "com.heyyczer.dynamicisland",
   "build": {
-    "beforeDevCommand": "bun run dev",
+    "beforeDevCommand": "bun scripts/stop-running-app.ts && bun run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "bun run build",
     "frontendDist": "../dist",
