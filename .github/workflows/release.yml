@@ -4,8 +4,8 @@ name: Release
 # the Windows installers and publish them as a GitHub release. Can also be run
 # by hand from the Actions tab; the release is named after the app version.
 #
-# A pre-release version (e.g. `bun run v preminor --preid beta`, tag
-# `v0.7.0-beta.0`) is published as a GitHub pre-release: apps on the beta
+# A pre-release version (e.g. `bun run beta`, tag
+# `v0.6.5-beta.0`) is published as a GitHub pre-release: apps on the beta
 # update channel get it, stable ones don't (their feed is GitHub's "latest"
 # release, which skips pre-releases). It ships the NSIS installer and the
 # portable zip only: the MSI and the MSIX need numeric versions.

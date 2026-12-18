@@ -15,6 +15,7 @@
 		"app:build:local": "tauri build --config src-tauri/tauri.nosign.conf.json",
 		"package:store": "pwsh -NoProfile -File scripts/package-msix.ps1",
 		"v": "bun pm version",
+		"beta": "bun pm version prerelease --preid beta",
 		"version": "bun scripts/sync-cargo-version.ts"
 	},
 	"dependencies": {
