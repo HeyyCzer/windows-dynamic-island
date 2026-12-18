@@ -75,6 +75,7 @@ pub fn run() {
                                     "plugin://shortcut",
                                     serde_json::json!({ "plugin": plugin, "shortcut": shortcut }),
                                 );
+                                plugins::backend::shortcut(app, &plugin, &shortcut);
                             }
                         }
                     }
@@ -93,6 +94,7 @@ pub fn run() {
             let handle = app.handle().clone();
             app.manage(settings::Settings::load(&handle));
             app.manage(plugins::Plugins::load(&handle));
+            app.manage(plugins::backend::Backends::new(&handle));
 
             let hub = Arc::new(Hub::new(handle.clone()));
             let providers = providers::registry();
@@ -101,6 +103,8 @@ pub fn run() {
             }
             app.manage(hub);
             app.manage(Providers(providers));
+            // After the hub: backends read providers from their first run.
+            plugins::backend::sync(&handle);
 
             if let Some(win) = app.get_webview_window(window::ISLAND_LABEL) {
                 window::make_overlay(&win);
@@ -170,6 +174,13 @@ pub fn run() {
             plugins::api::plugin_launch_app,
             plugins::api::plugin_app_running,
             plugins::api::plugin_media_control,
+            plugins::backend::plugin_backend_views,
+            plugins::backend::plugin_backend_problems,
+            plugins::backend::plugin_backend_state,
+            plugins::backend::plugin_backend_set_state,
+            plugins::backend::plugin_backend_send,
+            plugins::backend::plugin_backend_panel,
+            plugins::backend::plugin_backend_alarms,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -10,6 +10,11 @@ use serde::Serialize;
 /// (clipboard, notifications, Claude…) carry private data and stay off limits.
 pub const READABLE_PROVIDERS: &[&str] = &["music", "monitor"];
 
+/// Named pipes a plugin may open (`pipe:<name>`): each opens `\\.\pipe\<name>-0`
+/// to `<name>-<count - 1>`. A list, not free text: a free pipe name could reach
+/// services the user can't judge (an elevated updater's, say).
+pub const PIPES: &[(&str, u32)] = &[("discord-ipc", 10)];
+
 /// Folders a `fs:read:` pattern or a `launch:` exe can start from.
 pub const PATH_VARS: &[&str] = &[
     "$HOME",
@@ -37,6 +42,8 @@ pub enum Permission {
     Launch(String),
     /// Play, pause and skip in media sessions.
     MediaControl,
+    /// Talk to a local app over one of the named pipes in [`PIPES`] (SDK 1.2).
+    Pipe(String),
 }
 
 impl Permission {
@@ -65,6 +72,9 @@ impl Permission {
                         Self::Provider(value.to_string())
                     }
                     "launch" if super::apps::valid(value) => Self::Launch(value.to_string()),
+                    "pipe" if PIPES.iter().any(|(name, _)| *name == value) => {
+                        Self::Pipe(value.to_string())
+                    }
                     _ => return Err(bad()),
                 }
             }
@@ -132,6 +142,28 @@ pub fn allows_host(granted: &[Permission], host: &str, port: Option<u16>) -> boo
             Some(base) => host == base || host.ends_with(&format!(".{base}")),
             None => host == pattern_host,
         }
+    })
+}
+
+/// Whether `granted` lets a plugin open the pipe `name` (`discord-ipc-0`).
+pub fn allows_pipe(granted: &[Permission], name: &str) -> bool {
+    granted.iter().any(|p| {
+        let Permission::Pipe(base) = p else {
+            return false;
+        };
+        let Some(&(_, count)) = PIPES.iter().find(|(n, _)| n == base) else {
+            return false;
+        };
+        name.strip_prefix(base.as_str())
+            .and_then(|rest| rest.strip_prefix('-'))
+            // Plain decimal: no sign, no leading zero.
+            .filter(|n| {
+                !n.is_empty()
+                    && n.bytes().all(|b| b.is_ascii_digit())
+                    && (*n == "0" || !n.starts_with('0'))
+            })
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_some_and(|n| n < count)
     })
 }
 
@@ -229,6 +261,10 @@ mod tests {
             Permission::parse("media:control"),
             Ok(Permission::MediaControl)
         );
+        assert_eq!(
+            Permission::parse("pipe:discord-ipc"),
+            Ok(Permission::Pipe("discord-ipc".into()))
+        );
     }
 
     #[test]
@@ -253,6 +289,9 @@ mod tests {
             "launch:",
             "launch:C:/Windows/System32/cmd.exe",
             "media:read",
+            "pipe:",
+            "pipe:discord-ipc-0",
+            "pipe:anything",
             "shell",
         ] {
             assert!(Permission::parse(p).is_err(), "{p}");
@@ -276,6 +315,20 @@ mod tests {
         assert!(allows_host(&granted, "weather.dev", Some(8443)));
         assert!(!allows_host(&granted, "weather.dev", None));
         assert!(!allows_host(&[], "api.github.com", None));
+    }
+
+    #[test]
+    fn matches_pipes() {
+        let granted = [Permission::parse("pipe:discord-ipc").unwrap()];
+        assert!(allows_pipe(&granted, "discord-ipc-0"));
+        assert!(allows_pipe(&granted, "discord-ipc-9"));
+        assert!(!allows_pipe(&granted, "discord-ipc-10"));
+        assert!(!allows_pipe(&granted, "discord-ipc-09"));
+        assert!(!allows_pipe(&granted, "discord-ipc"));
+        assert!(!allows_pipe(&granted, "discord-ipc-"));
+        assert!(!allows_pipe(&granted, "discord-ipc-1\\..\\x"));
+        assert!(!allows_pipe(&granted, "other-0"));
+        assert!(!allows_pipe(&[], "discord-ipc-0"));
     }
 
     fn home(name: &str) -> Option<PathBuf> {

@@ -13,7 +13,7 @@ use super::permissions::Permission;
 
 /// The SDK this build implements. A plugin asking for `major.minor` loads when
 /// the major matches and its minor is not newer than ours.
-pub const SDK_VERSION: (u32, u32) = (1, 1);
+pub const SDK_VERSION: (u32, u32) = (1, 2);
 
 /// Name of the manifest at the root of a plugin package.
 pub const MANIFEST_FILE: &str = "plugin.json";
@@ -39,10 +39,15 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     /// Script (or HTML page) the island runs for the plugin, out of sight.
+    /// Deprecated since SDK 1.2 in favor of `backend`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
-    /// Keep the background running for as long as the plugin is on. Without
-    /// it the background only runs when something happens (an alarm, a
+    /// WebAssembly component the app runs for the plugin (SDK 1.2), built
+    /// against the `island:plugin/backend` world. See `backend/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    /// Keep the background (or backend) running for as long as the plugin is
+    /// on. Without it, it only runs when something happens (an alarm, a
     /// shortcut, a panel's state…) and stops once idle, which saves memory.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub persistent: bool,
@@ -177,11 +182,23 @@ impl Manifest {
                 return Err(format!("module '{}': size out of range", module.id));
             }
         }
-        if self.modules.is_empty() && self.background.is_none() {
-            return Err("a plugin needs a module or a background script".into());
+        if self.background.is_some() && self.backend.is_some() {
+            return Err("a plugin has a 'background' or a 'backend', not both".into());
         }
-        if self.persistent && self.background.is_none() {
-            return Err("'persistent' needs a background script".into());
+        if let Some(backend) = &self.backend {
+            if !backend.ends_with(".wasm") {
+                return Err(format!("backend: '{backend}' isn't a .wasm file"));
+            }
+            if sdk < (1, 2) {
+                return Err("'backend' needs sdk 1.2".into());
+            }
+        }
+        let runs = self.background.is_some() || self.backend.is_some();
+        if self.modules.is_empty() && !runs {
+            return Err("a plugin needs a module, a backend or a background script".into());
+        }
+        if self.persistent && !runs {
+            return Err("'persistent' needs a backend or a background script".into());
         }
 
         unique("setting", self.settings.iter().map(|s| s.key.as_str()))?;
@@ -208,6 +225,7 @@ impl Manifest {
         self.icon
             .iter()
             .chain(&self.background)
+            .chain(&self.backend)
             .chain(
                 self.modules
                     .iter()
@@ -443,6 +461,29 @@ mod tests {
         assert!(parse(m.clone()).is_err());
         m["background"] = "bg.js".into();
         assert!(parse(m).is_ok());
+    }
+
+    #[test]
+    fn takes_a_backend() {
+        let mut m = minimal();
+        m["sdk"] = "1.2".into();
+        m["modules"] = serde_json::json!([]);
+        m["backend"] = "backend.wasm".into();
+        m["persistent"] = true.into();
+        let manifest = parse(m.clone()).unwrap();
+        assert_eq!(manifest.files().collect::<Vec<_>>(), ["backend.wasm"]);
+
+        let mut both = m.clone();
+        both["background"] = "bg.js".into();
+        assert!(parse(both).unwrap_err().contains("not both"));
+
+        let mut not_wasm = m.clone();
+        not_wasm["backend"] = "backend.js".into();
+        assert!(parse(not_wasm).is_err());
+
+        let mut old_sdk = m;
+        old_sdk["sdk"] = "1.1".into();
+        assert!(parse(old_sdk).unwrap_err().contains("sdk 1.2"));
     }
 
     #[test]

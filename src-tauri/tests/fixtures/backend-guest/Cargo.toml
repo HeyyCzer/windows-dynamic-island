@@ -1,0 +1,23 @@
+# Test fixture for `src/plugins/backend/tests.rs`. Rebuild after changing
+# it or `wit/plugin.wit`:
+#   cargo build --release --target wasm32-wasip2 --manifest-path tests/fixtures/backend-guest/Cargo.toml
+#   cp tests/fixtures/backend-guest/target/wasm32-wasip2/release/backend_guest.wasm tests/fixtures/backend-guest.wasm
+[package]
+name = "backend-guest"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "0.64"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+
+[workspace]

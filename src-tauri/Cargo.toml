@@ -44,6 +44,12 @@ getrandom = "0.4"
 url = "2"
 # Plugin packages (zip), see `src/plugins/`.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# Plugin backends (WebAssembly components), see `src/plugins/backend/`.
+# Only the features they need: ~7 MB instead of ~10 MB with the defaults.
+wasmtime = { version = "51.0.2", default-features = false, features = ["runtime", "cranelift", "component-model", "async", "std"] }
+wasmtime-wasi = { version = "51.0.2", default-features = false, features = ["p2"] }
+# Named pipes for `pipe:` (Tauri already runs on tokio).
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt"] }
 
 [target.'cfg(windows)'.dependencies]
 # Drags shelf items out of the island into other apps (OLE drag & drop).

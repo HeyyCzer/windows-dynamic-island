@@ -9,6 +9,7 @@
 
 pub mod api;
 pub mod apps;
+pub mod backend;
 #[cfg(windows)]
 pub mod frames;
 mod manifest;
@@ -66,6 +67,11 @@ impl Plugins {
         self.root.join("installed")
     }
 
+    /// Compiled plugin backends, reused across starts.
+    pub fn cache_dir(&self) -> PathBuf {
+        self.root.join("cache")
+    }
+
     pub fn data_path(&self, id: &str) -> PathBuf {
         self.root.join("data").join(format!("{id}.json"))
     }
@@ -90,6 +96,11 @@ impl Plugins {
             })
             .collect();
         *self.loaded.write().unwrap() = loaded;
+    }
+
+    /// Every installed plugin, loaded or not.
+    pub fn loaded_list(&self) -> Vec<Arc<Loaded>> {
+        self.loaded.read().unwrap().values().cloned().collect()
     }
 
     pub fn get(&self, id: &str) -> Option<Arc<Loaded>> {
@@ -183,6 +194,7 @@ pub fn is_disabled<R: tauri::Runtime>(app: &AppHandle<R>, id: &str) -> bool {
 }
 
 fn changed(app: &AppHandle) {
+    backend::sync(app);
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
@@ -556,6 +568,7 @@ pub async fn plugins_reload(app: AppHandle) -> Result<(), String> {
     })
     .await?;
     changed(&app);
+    backend::retry(&app);
     Ok(())
 }
 

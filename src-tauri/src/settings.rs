@@ -74,6 +74,7 @@ pub fn set(app: &AppHandle, key: &str, value: Value) {
         data.clone()
     };
     let _ = app.emit(CHANGED_EVENT, snapshot);
+    crate::plugins::backend::setting_changed(app, key);
     if key == crate::tray::HIDDEN_KEY {
         crate::tray::sync_hidden(app);
         crate::memory::sync_island(app);

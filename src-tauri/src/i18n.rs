@@ -46,6 +46,11 @@ pub fn t(app: &AppHandle, key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
+/// The locale the frontend reported, if it did yet.
+pub fn current(app: &AppHandle) -> Option<String> {
+    app.state::<Locale>().0.lock().unwrap().clone()
+}
+
 #[tauri::command]
 pub fn set_locale(app: AppHandle, locale: State<Locale>, code: String) {
     {
@@ -56,6 +61,7 @@ pub fn set_locale(app: AppHandle, locale: State<Locale>, code: String) {
         *current = Some(code);
     }
     crate::tray::relabel(&app);
+    crate::plugins::backend::locale_changed(&app);
     if let Some(win) = app.get_webview_window(crate::settings::SETTINGS_LABEL) {
         let _ = win.set_title(&t(&app, "window.settings"));
     }

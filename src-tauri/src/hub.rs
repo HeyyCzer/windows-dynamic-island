@@ -43,6 +43,12 @@ impl Hub {
             state.insert(id.to_string(), value.clone());
         }
         let _ = self.app.emit(UPDATE_EVENT, Update { id, data: &value });
+        crate::plugins::backend::provider_published(&self.app, id, &value);
+    }
+
+    /// A provider's latest state.
+    pub fn get(&self, id: &str) -> Option<Value> {
+        self.state.lock().unwrap().get(id).cloned()
     }
 
     /// Fire-and-forget event for high-frequency data that should not be cached

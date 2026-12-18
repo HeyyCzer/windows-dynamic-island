@@ -1,0 +1,299 @@
+/// SDK 1.2: the world a plugin backend (`backend.wasm`) is built against.
+/// See `docs/plugins/backend.md`.
+///
+/// Conventions:
+/// - Open-ended values (state, storage, settings, provider state, messages)
+///   cross as JSON text. The host validates and size-limits them.
+/// - Every call that can be refused returns `result<_, error>`. A refused
+///   permission is `error.denied`, never a trap.
+/// - Calls never wait on the outside world while the guest runs: the host does
+///   the waiting and delivers the outcome as an `event` (`subscribe` style).
+package island:plugin@1.2.0;
+
+interface types {
+    variant error {
+        /// The plugin lacks the permission. The text names it.
+        denied(string),
+        /// Bad argument: unknown name, value out of range, too large.
+        invalid(string),
+        /// The operation ran and failed (network down, file missing).
+        failed(string),
+    }
+
+    /// JSON text.
+    type json = string;
+}
+
+// ─── No permission needed ──────────────────────────────────────────────────
+
+/// Lines for the app's log, tagged with the plugin's id.
+interface log {
+    enum level { debug, info, warn, error }
+    write: func(level: level, message: string);
+}
+
+/// Persistent, private, 1 MB in total. Same store as `island.storage`.
+interface storage {
+    use types.{error, json};
+    get: func(key: string) -> option<json>;
+    set: func(key: string, value: json) -> result<_, error>;
+    remove: func(key: string);
+    keys: func() -> list<string>;
+    clear: func();
+}
+
+/// In-memory state shared with the plugin's panels (`island.state`), 256 KB.
+interface state {
+    use types.{error, json};
+    get: func() -> option<json>;
+    /// Panels see the new value. Panel changes arrive as `event.state-changed`.
+    set: func(value: json) -> result<_, error>;
+}
+
+interface settings {
+    use types.{error, json};
+    get: func(key: string) -> option<json>;
+    /// Every setting as a JSON object.
+    all: func() -> json;
+    /// Validated against `plugin.json`.
+    set: func(key: string, value: json) -> result<_, error>;
+}
+
+/// Kept by the host: they fire, and wake the backend, while it's stopped.
+interface alarms {
+    use types.{error};
+    record alarm {
+        name: string,
+        /// Milliseconds since the Unix epoch.
+        due: u64,
+        /// Seconds, for repeating alarms.
+        every: option<u32>,
+    }
+    /// `delay` and `every` in seconds, 30 s to 7 days. Same name replaces.
+    create: func(name: string, delay: option<u32>, every: option<u32>) -> result<_, error>;
+    all: func() -> list<alarm>;
+    clear: func(name: string);
+    clear-all: func();
+}
+
+/// Short timers that live only as long as the running instance (a ticking
+/// pill). They keep it awake, so prefer alarms for anything longer.
+interface timers {
+    use types.{error};
+    /// Fires `event.timer(id)` once after `ms` (50 ms to 1 h). Returns the id.
+    set-timeout: func(ms: u32) -> result<u32, error>;
+    /// Fires `event.timer(id)` every `ms` (250 ms to 1 h).
+    set-interval: func(ms: u32) -> result<u32, error>;
+    clear: func(id: u32);
+}
+
+/// What the island shows for a module while it's closed (`island.setView`).
+interface view {
+    use types.{error};
+
+    record segment {
+        text: option<string>,
+        /// Path in the package.
+        icon: option<string>,
+        /// `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`.
+        color: option<string>,
+        bold: bool,
+        mono: bool,
+        dim: bool,
+    }
+
+    record compact {
+        left: list<segment>,
+        right: list<segment>,
+        /// 180–420 px.
+        width: option<u32>,
+    }
+
+    record module-view {
+        active: bool,
+        /// 0–100, default 50.
+        priority: option<u8>,
+        compact: option<compact>,
+        ambient: option<segment>,
+        icon: option<string>,
+        accent: option<string>,
+        activity-key: option<string>,
+        attention: bool,
+        hidden: bool,
+    }
+
+    /// `none` clears it.
+    set: func(module: string, view: option<module-view>) -> result<_, error>;
+}
+
+interface island {
+    use types.{error};
+    /// Open the island, on one of the plugin's modules or the current tab.
+    expand: func(module: option<string>) -> result<_, error>;
+    collapse: func();
+    locale: func() -> string;
+    /// Looks up a key in the plugin's locales. `args` is a JSON object.
+    t: func(key: string, args: option<string>) -> string;
+}
+
+/// Messages to the plugin's open panels. Panels answer with
+/// `island.backend.send()`, which arrives as `event.message`.
+interface panels {
+    use types.{error, json};
+    /// To one module's panel, or every open panel.
+    send: func(module: option<string>, message: json) -> result<_, error>;
+    /// Modules whose panel is open right now.
+    open: func() -> list<string>;
+}
+
+// ─── Behind a permission ───────────────────────────────────────────────────
+
+/// `network:<host>`. HTTPS only, no redirects followed, no cookies, 10 MB,
+/// 30 s. At most 8 requests in flight.
+interface http {
+    use types.{error};
+
+    enum method { get, head, post, put, patch, delete, options }
+
+    record request {
+        method: method,
+        url: string,
+        headers: list<tuple<string, string>>,
+        body: option<list<u8>>,
+    }
+
+    record response {
+        status: u16,
+        url: string,
+        headers: list<tuple<string, string>>,
+        body: list<u8>,
+    }
+
+    /// Starts the request and returns its id at once. The outcome arrives as
+    /// `event.http-response(id, result)`.
+    fetch: func(req: request) -> result<u32, error>;
+}
+
+/// `clipboard:read`, `clipboard:write`.
+interface clipboard {
+    use types.{error};
+    /// `none` when it isn't text or a password manager marked it private.
+    read-text: func() -> result<option<string>, error>;
+    write-text: func(text: string) -> result<_, error>;
+}
+
+/// `fs:read:<pattern>`. Text files up to 5 MB, links resolved before checking.
+interface fs {
+    use types.{error};
+    read-text: func(path: string) -> result<string, error>;
+}
+
+/// `open-url`.
+interface browser {
+    use types.{error};
+    open-url: func(url: string) -> result<_, error>;
+}
+
+/// `launch:<target>`. `target` is written exactly as in the permission.
+interface apps {
+    use types.{error};
+    /// `true` when it was started, `false` when it already ran.
+    launch: func(target: string, args: list<string>, quiet: bool) -> result<bool, error>;
+    is-running: func(target: string) -> result<bool, error>;
+}
+
+/// `media:control`.
+interface media {
+    use types.{error};
+    enum action { play, pause, toggle, next, previous }
+    /// `true` when a session took it. `app` matches the session's app id.
+    control: func(action: action, app: option<string>) -> result<bool, error>;
+}
+
+/// `provider:<id>`.
+interface providers {
+    use types.{error, json};
+    get: func(id: string) -> result<option<json>, error>;
+    /// Changes arrive as `event.provider-changed(id, state)` until
+    /// `unsubscribe`. A subscription keeps the instance awake.
+    subscribe: func(id: string) -> result<_, error>;
+    unsubscribe: func(id: string);
+}
+
+/// `pipe:<name>`. Local named pipes (`\\.\pipe\<name>`), such as Discord's
+/// `discord-ipc-0`…`9` for `pipe:discord-ipc`.
+interface pipe {
+    use types.{error};
+
+    resource connection {
+        /// Matches the `id` of `pipe-data` / `pipe-closed` events.
+        id: func() -> u32;
+        /// Queues bytes to write. Fails once the pipe closed.
+        write: func(data: list<u8>) -> result<_, error>;
+        /// Closes it. Dropping the handle does too.
+        close: func();
+    }
+
+    /// Opens the pipe. From then on, data arrives as
+    /// `event.pipe-data(id, bytes)` and the end as `event.pipe-closed(id, reason)`.
+    /// An open connection keeps the instance awake.
+    connect: func(name: string) -> result<connection, error>;
+}
+
+// ─── The world ─────────────────────────────────────────────────────────────
+
+interface events {
+    use types.{error, json};
+    use http.{response};
+
+    variant event {
+        /// The plugin's shortcut `id` was pressed.
+        shortcut(string),
+        alarm(string),
+        timer(u32),
+        /// A panel changed the shared state. The new value.
+        state-changed(json),
+        /// The user changed settings. All of them, as a JSON object.
+        settings-changed(json),
+        locale-changed(string),
+        /// A panel sent `message` (`module`, payload).
+        message(tuple<string, json>),
+        /// A module's panel opened or closed.
+        panel-opened(string),
+        panel-closed(string),
+        http-response(tuple<u32, result<response, error>>),
+        provider-changed(tuple<string, option<json>>),
+        pipe-data(tuple<u32, list<u8>>),
+        pipe-closed(tuple<u32, string>),
+    }
+}
+
+world backend {
+    import log;
+    import storage;
+    import state;
+    import settings;
+    import alarms;
+    import timers;
+    import view;
+    import island;
+    import panels;
+    import http;
+    import clipboard;
+    import fs;
+    import browser;
+    import apps;
+    import media;
+    import providers;
+    import pipe;
+
+    use events.{event};
+
+    /// Called once per instance, before any event. The event that woke an
+    /// on-demand backend is delivered right after.
+    export init: func();
+
+    /// One at a time, in order. Return quickly: long work is cut off
+    /// (see "Limits" in docs/plugins/backend.md).
+    export on-event: func(event: event);
+}

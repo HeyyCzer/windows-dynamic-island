@@ -5,7 +5,7 @@
 //! the plugin by the frame the message came from. The permission check
 //! happens here so a bug in the relay can't widen it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Map, Value};
@@ -55,14 +55,23 @@ pub fn plugin_storage(
     if plugins.get(&plugin).is_none_or(|p| !p.ok()) {
         return Err("unknown plugin".into());
     }
-    let path = plugins.data_path(&plugin);
+    storage(&plugins.data_path(&plugin), &op, key, value)
+}
+
+/// One storage operation on the plugin's data file at `path`.
+pub(super) fn storage(
+    path: &Path,
+    op: &str,
+    key: Option<String>,
+    value: Option<Value>,
+) -> Result<Value, String> {
     let _lock = STORAGE.lock().unwrap();
-    let mut data: Map<String, Value> = std::fs::read_to_string(&path)
+    let mut data: Map<String, Value> = std::fs::read_to_string(path)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
     let key = || key.clone().ok_or("missing key");
-    match op.as_str() {
+    match op {
         "get" => return Ok(data.get(&key()?).cloned().unwrap_or(Value::Null)),
         "keys" => return Ok(data.keys().cloned().collect()),
         "set" => {
@@ -81,12 +90,12 @@ pub fn plugin_storage(
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(Value::Null)
 }
 
 /// Folders a `fs:read:` pattern or a `launch:` exe may start from.
-fn path_var(app: &AppHandle, name: &str) -> Option<PathBuf> {
+pub(super) fn path_var(app: &AppHandle, name: &str) -> Option<PathBuf> {
     let path = app.path();
     match name {
         "$HOME" => path.home_dir().ok(),
@@ -108,31 +117,30 @@ pub async fn plugin_read_file(
     path: String,
 ) -> Result<String, String> {
     let granted = plugins.granted(&plugin);
-    blocking(move || {
-        let expanded = match permissions::PATH_VARS
-            .iter()
-            .find(|v| path.starts_with(**v))
-        {
-            Some(var) => {
-                let base = path_var(&app, var).ok_or("unknown folder")?;
-                base.join(path[var.len()..].trim_start_matches(['/', '\\']))
-            }
-            None => PathBuf::from(&path),
-        };
-        // Canonical: no `..`, links resolved, before comparing with the grant.
-        let real = expanded
-            .canonicalize()
-            .map_err(|e| format!("{path}: {e}"))?;
-        if !permissions::allows_path(&granted, &real, |name| path_var(&app, name)) {
-            return Err(format!("{plugin}: reading {path} wasn't granted"));
+    blocking(move || read_file(&app, &granted, &path)).await
+}
+
+/// Reads a text file the grants allow (`path` absolute or starting with a variable).
+pub(super) fn read_file(app: &AppHandle, granted: &[Permission], path: &str) -> Result<String, String> {
+    let expanded = match permissions::PATH_VARS.iter().find(|v| path.starts_with(**v)) {
+        Some(var) => {
+            let base = path_var(app, var).ok_or("unknown folder")?;
+            base.join(path[var.len()..].trim_start_matches(['/', '\\']))
         }
-        let meta = std::fs::metadata(&real).map_err(|e| e.to_string())?;
-        if !meta.is_file() || meta.len() > MAX_READ_BYTES {
-            return Err(format!("{path}: not a file, or larger than 5 MB"));
-        }
-        std::fs::read_to_string(&real).map_err(|e| format!("{path}: {e}"))
-    })
-    .await
+        None => PathBuf::from(path),
+    };
+    // Canonical: no `..`, links resolved, before comparing with the grant.
+    let real = expanded
+        .canonicalize()
+        .map_err(|e| format!("{path}: {e}"))?;
+    if !permissions::allows_path(granted, &real, |name| path_var(app, name)) {
+        return Err(format!("permission to read {path} wasn't granted"));
+    }
+    let meta = std::fs::metadata(&real).map_err(|e| e.to_string())?;
+    if !meta.is_file() || meta.len() > MAX_READ_BYTES {
+        return Err(format!("{path}: not a file, or larger than 5 MB"));
+    }
+    std::fs::read_to_string(&real).map_err(|e| format!("{path}: {e}"))
 }
 
 /// `island.clipboard.readText` / `writeText`.
@@ -210,18 +218,20 @@ pub async fn plugin_media_control(
     app: Option<String>,
 ) -> Result<bool, String> {
     require(&plugins, &plugin, &Permission::MediaControl)?;
+    blocking(move || media_control(&action, app.as_deref())).await
+}
+
+/// Play, pause, skip; with `app`, in the session whose app id contains it.
+pub(super) fn media_control(action: &str, app: Option<&str>) -> Result<bool, String> {
     let app = app.map(|a| a.trim().to_lowercase());
     if app.as_deref() == Some("") {
         return Err("app is empty".into());
     }
-    blocking(move || {
-        let owns = app.map(|app| move |id: &str| id.to_lowercase().contains(&app));
-        crate::providers::music::control_session(
-            &action,
-            owns.as_ref().map(|f| f as &dyn Fn(&str) -> bool),
-        )
-    })
-    .await
+    let owns = app.map(|app| move |id: &str| id.to_lowercase().contains(&app));
+    crate::providers::music::control_session(
+        action,
+        owns.as_ref().map(|f| f as &dyn Fn(&str) -> bool),
+    )
 }
 
 /// Whether a plugin may read a built-in provider's state (checked by the host,
