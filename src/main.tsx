@@ -28,11 +28,14 @@ startBridge();
 startSettings();
 
 // Same bundle for every window; pick the UI by window label
-// (or `#settings` / `#pip` when previewing in a browser).
+// (or `#settings` / `#pip` / `#whats-new` when previewing in a browser).
 const label = isTauri ? getCurrentWindow().label : location.hash.slice(1) || "island";
 
-// The PiP window never shows plugins.
-if (label !== "pip") startPlugins();
+// The PiP and "What's new" windows never show plugins.
+if (label !== "pip" && label !== "whats-new") startPlugins();
+
+// Once after an update, the island opens "What's new".
+if (label === "island") import("./whats-new/auto").then((m) => m.checkWhatsNew());
 
 // No browser context menu (reload, inspect…) in release builds.
 if (import.meta.env.PROD) document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -47,6 +50,7 @@ const windows: Record<string, LoadUi> = {
 	island: async () => ({ default: (await import("./components/Island")).Island }),
 	settings: async () => ({ default: (await import("./settings/SettingsApp")).SettingsApp }),
 	pip: async () => ({ default: (await import("./pip/PipApp")).PipApp }),
+	"whats-new": async () => ({ default: (await import("./whats-new/WhatsNewApp")).WhatsNewApp }),
 };
 
 const App = React.lazy(windows[label] ?? windows.island);

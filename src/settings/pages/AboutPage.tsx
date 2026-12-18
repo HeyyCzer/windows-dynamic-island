@@ -50,6 +50,7 @@ function UpdateRow() {
 export function AboutPage() {
 	const t = useT();
 	const openRepo = () => (isTauri ? command("open_repo") : window.open(REPO_URL, "_blank"));
+	const openWhatsNew = () => (isTauri ? command("open_whats_new") : window.open("#whats-new", "_blank"));
 
 	return (
 		<>
@@ -68,6 +69,9 @@ export function AboutPage() {
 					</Button>
 				</Row>
 				<UpdateRow />
+				<Row label={t("whatsNew.about.label")} desc={t("whatsNew.about.desc")}>
+					<Button onClick={openWhatsNew}>{t("whatsNew.about.open")}</Button>
+				</Row>
 				<Row label={t("settings.about.license")} desc="GNU GPL v3.0"></Row>
 			</Card>
 		</>

@@ -34,6 +34,7 @@ mod sound;
 mod store;
 mod tray;
 mod updater;
+mod whats_new;
 mod window;
 
 use std::sync::Arc;
@@ -143,6 +144,7 @@ pub fn run() {
             settings::open_external,
             updater::check_update,
             updater::install_update,
+            whats_new::open_whats_new,
             i18n::set_locale,
             pip::open_pip,
             pip::close_pip,

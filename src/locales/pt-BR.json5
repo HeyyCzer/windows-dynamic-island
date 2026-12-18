@@ -94,6 +94,7 @@
   tray: {
     update: "Reiniciar para atualizar para v{version}",
     settings: "Configurações…",
+    whatsNew: "Novidades",
     autostart: "Iniciar com o Windows",
     recenter: "Recentralizar",
     quit: "Sair",
@@ -103,6 +104,25 @@
   },
   window: {
     settings: "Island for Windows — Configurações",
+    whatsNew: "Island for Windows — Novidades",
+  },
+
+  whatsNew: {
+    title: "Novidades",
+    version: "Versão {version}",
+    unseen: "Novo",
+    close: "Entendi",
+    watch: "Ver no YouTube",
+    empty: "Ainda não há notas de versão.",
+    about: {
+      label: "Novidades",
+      desc: "Notas desta versão e das anteriores.",
+      open: "Abrir",
+    },
+    showAfterUpdate: {
+      label: "Mostrar novidades após atualizar",
+      desc: "Abre as notas de versão uma vez sempre que o app atualiza.",
+    },
   },
 
   island: {

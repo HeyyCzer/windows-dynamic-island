@@ -39,10 +39,14 @@ const subscribe = (l: () => void) => {
 
 const LOCAL_KEY = "island-settings";
 
-let started = false;
-export async function startSettings() {
-	if (started) return;
-	started = true;
+let started: Promise<void> | undefined;
+/** Loads the settings; later calls wait for that same load. */
+export function startSettings(): Promise<void> {
+	started ??= load();
+	return started;
+}
+
+async function load() {
 	if (!isTauri) {
 		try {
 			values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");

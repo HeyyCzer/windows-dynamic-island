@@ -1,7 +1,7 @@
 name: Website
 
 # Builds website/ (Astro) and publishes it to GitHub Pages. Runs when the site,
-# the privacy policy, the screenshots or the app version (shown in the footer)
+# the privacy policy, the screenshots, the release-note media or the app version (shown in the footer)
 # change on main. Needs Settings → Pages → Source set to "GitHub Actions".
 on:
   push:
@@ -10,6 +10,7 @@ on:
       - "website/**"
       - "docs/privacy/**"
       - "docs/screenshots/**"
+      - "docs/whats-new/**"
       - "docs/social-preview.png"
       - "src-tauri/icons/**"
       - "package.json"

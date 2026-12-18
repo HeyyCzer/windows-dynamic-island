@@ -124,7 +124,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
 /// Restore, show and activate the window, even when the app isn't the
 /// foreground app (the island never takes the focus, so Windows' foreground
 /// lock would otherwise leave settings behind other windows or minimized).
-fn bring_to_front(win: &WebviewWindow) {
+pub fn bring_to_front(win: &WebviewWindow) {
     let _ = win.unminimize();
     let _ = win.show();
     #[cfg(windows)]

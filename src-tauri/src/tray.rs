@@ -21,6 +21,7 @@ struct TrayItems {
     update: Mutex<Option<(MenuItem<Wry>, String)>>,
     toggle: MenuItem<Wry>,
     settings: MenuItem<Wry>,
+    whats_new: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     recenter: MenuItem<Wry>,
     quit: MenuItem<Wry>,
@@ -45,6 +46,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let settings = MenuItem::with_id(app, "settings", t("tray.settings"), true, None::<&str>)?;
+    let whats_new = MenuItem::with_id(app, "whats-new", t("tray.whatsNew"), true, None::<&str>)?;
     let recenter = MenuItem::with_id(app, "recenter", t("tray.recenter"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", t("tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -52,6 +54,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         &[
             &toggle,
             &settings,
+            &whats_new,
             &autostart,
             &recenter,
             &PredefinedMenuItem::separator(app)?,
@@ -63,6 +66,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         update: Mutex::default(),
         toggle: toggle.clone(),
         settings: settings.clone(),
+        whats_new: whats_new.clone(),
         autostart: autostart.clone(),
         recenter: recenter.clone(),
         quit: quit.clone(),
@@ -96,6 +100,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             "settings" => {
                 let _ = crate::settings::open(app);
             }
+            "whats-new" => crate::whats_new::open(app),
             "recenter" => {
                 if let Some(win) = app.get_webview_window(ISLAND_LABEL) {
                     let _ = crate::display::place(&win);
@@ -208,6 +213,7 @@ pub fn relabel(app: &AppHandle) {
     let t = |key| i18n::t(app, key);
     let _ = items.toggle.set_text(t(toggle_key(is_hidden(app))));
     let _ = items.settings.set_text(t("tray.settings"));
+    let _ = items.whats_new.set_text(t("tray.whatsNew"));
     let _ = items.autostart.set_text(t("tray.autostart"));
     let _ = items.recenter.set_text(t("tray.recenter"));
     let _ = items.quit.set_text(t("tray.quit"));

@@ -106,6 +106,7 @@
     // {version}: the new version, e.g. 1.2.3
     update: "Restart to update to v{version}",
     settings: "Settings…",
+    whatsNew: "What's new",
     autostart: "Start with Windows",
     recenter: "Recenter",
     quit: "Quit",
@@ -115,6 +116,28 @@
   },
   window: {
     settings: "Island for Windows — Settings",
+    whatsNew: "Island for Windows — What's new",
+  },
+
+  // "What's new" window: release notes shown after an update
+  whatsNew: {
+    title: "What's new",
+    // {version}: a version, e.g. 1.2.3
+    version: "Version {version}",
+    // Badge on releases the user hasn't seen yet
+    unseen: "New",
+    close: "Got it",
+    watch: "Watch on YouTube",
+    empty: "No release notes yet.",
+    about: {
+      label: "What's new",
+      desc: "Release notes for this version and earlier ones.",
+      open: "Open",
+    },
+    showAfterUpdate: {
+      label: "Show what's new after updates",
+      desc: "Opens the release notes once each time the app updates.",
+    },
   },
 
   // Island chrome

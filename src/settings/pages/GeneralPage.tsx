@@ -4,6 +4,7 @@ import { Select } from "../../components/ui/form";
 import { command, isTauri } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
 import { readSetting, setSetting } from "../../core/settings";
+import { showAfterUpdate } from "../../whats-new/auto";
 import { Title } from "../components/Heading";
 import { Toggle } from "../components/Toggle";
 
@@ -15,6 +16,13 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			<Card>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
+				<Row
+					as="label"
+					label={t(showAfterUpdate.label)}
+					desc={showAfterUpdate.description && t(showAfterUpdate.description)}
+				>
+					<Toggle checked={readSetting(values, showAfterUpdate)} onChange={(v) => setSetting(showAfterUpdate, v)} />
+				</Row>
 			</Card>
 		</>
 	);

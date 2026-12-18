@@ -102,6 +102,7 @@
     // {version}: 新版本号，例如 1.2.3
     update: "重启以更新至 v{version}",
     settings: "设置…",
+    whatsNew: "新功能",
     autostart: "开机自启动",
     recenter: "恢复居中",
     quit: "退出",
@@ -111,6 +112,26 @@
   },
   window: {
     settings: "Windows 灵动岛 — 设置",
+    whatsNew: "Windows 灵动岛 — 新功能",
+  },
+
+  whatsNew: {
+    title: "新功能",
+    // {version}: 版本号，例如 1.2.3
+    version: "版本 {version}",
+    unseen: "新",
+    close: "知道了",
+    watch: "在 YouTube 上观看",
+    empty: "暂无更新说明。",
+    about: {
+      label: "新功能",
+      desc: "此版本及以往版本的更新说明。",
+      open: "打开",
+    },
+    showAfterUpdate: {
+      label: "更新后显示新功能",
+      desc: "每次应用更新后打开一次更新说明。",
+    },
   },
 
   // 灵动岛主界面
