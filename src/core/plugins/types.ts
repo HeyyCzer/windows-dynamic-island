@@ -110,6 +110,21 @@ export interface CatalogEntry {
 	update: boolean;
 }
 
+/** A plugin update waiting for the user (`plugin_updates`, `plugins://updates`). */
+export interface PluginUpdate {
+	id: string;
+	source: string;
+	name: LocalizedText;
+	version: string;
+	/** Every permission the new version asks for. */
+	permissions: string[];
+	/** Those it doesn't have yet: the user has to approve them. */
+	newPermissions: string[];
+	persistent: boolean;
+	/** Didn't keep a background running before. */
+	newlyPersistent: boolean;
+}
+
 export interface CatalogSource {
 	source: PluginSource;
 	name: LocalizedText | null;

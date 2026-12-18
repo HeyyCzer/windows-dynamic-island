@@ -98,6 +98,18 @@
         check: "Check",
         install: "Restart and update",
       },
+      mode: {
+        label: "When an update is out",
+        desc: "What the app does when it finds a new version by itself.",
+        auto: "Install it automatically",
+        autoDesc: "Installs new versions as soon as they're out. The app restarts on its own for a few seconds.",
+        download: "Download it and ask",
+        downloadDesc: "Downloads new versions in the background, then offers them in the tray menu and here.",
+        notify: "Only let me know",
+        notifyDesc: "Offers new versions in the tray menu and here; nothing is downloaded until you pick it.",
+        off: "Don't check",
+        offDesc: "Never looks for new versions by itself. You can still check here.",
+      },
       channel: {
         label: "Update channel",
         desc: "Beta gets new versions early, before they're stable. Back on stable, a beta stays until a newer stable version is out.",
@@ -994,6 +1006,25 @@
     installed: {
       empty: "No plugins yet. Find some in the marketplace.",
     },
+    updates: {
+      // {count}: how many updates wait, e.g. 2
+      badge: "Plugin updates: {count}",
+      // {version}: the new version
+      chip: "{version} available",
+      label: "Updates",
+      none: "Your plugins are up to date.",
+      // {count}: how many updates wait, e.g. 2
+      waiting: "Waiting for you: {count}",
+      check: "Check now",
+      checking: "Checking…",
+      approval: "Asks for more",
+      review: "Review",
+      install: "Update",
+      auto: {
+        label: "Update plugins automatically",
+        desc: "Installs new versions by themselves. One that asks for new permissions or to run in the background waits for you here.",
+      },
+    },
     marketplace: {
       empty: "Add a source to see its plugins.",
       loading: "Loading…",
@@ -1036,6 +1067,8 @@
       permissions: "It will be able to:",
       none: "It doesn't ask for anything beyond its own sandbox.",
       warning: "Plugins are made by third parties, not by Island for Windows. We don't review them and aren't responsible for what they do. Only install plugins from people you trust: they can do whatever these permissions allow.",
+      // Marks a permission an update adds
+      new: "New",
       cancel: "Cancel",
       accept: "Install",
     },

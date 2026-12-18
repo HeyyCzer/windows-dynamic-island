@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppLogo, GitHubIcon } from "../../components/icons";
 import { Button } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
@@ -26,6 +26,36 @@ export const updateChannel: SettingDef<UpdateChannel> = {
 	default: __APP_VERSION__.includes("-") ? "beta" : "stable",
 };
 
+export type UpdateMode = "auto" | "download" | "notify" | "off";
+
+/** What the app does when it finds an update by itself (read by `src-tauri/src/updater.rs`). */
+export const updateMode: SettingDef<UpdateMode> = {
+	key: "updates.mode",
+	label: "settings.about.mode.label",
+	description: "settings.about.mode.desc",
+	default: "auto",
+};
+
+/** Install by itself, download and ask, only tell, or never look. */
+function ModeRow() {
+	const t = useT();
+	const mode = useSetting(updateMode);
+	return (
+		<Row as="label" label={t(updateMode.label)} desc={t(`settings.about.mode.${mode}Desc`)}>
+			<Select<UpdateMode>
+				value={mode}
+				onChange={(v) => setSetting(updateMode, v)}
+				options={[
+					{ value: "auto", label: t("settings.about.mode.auto") },
+					{ value: "download", label: t("settings.about.mode.download") },
+					{ value: "notify", label: t("settings.about.mode.notify") },
+					{ value: "off", label: t("settings.about.mode.off") },
+				]}
+			/>
+		</Row>
+	);
+}
+
 /** Stable or beta releases. */
 function ChannelRow() {
 	const t = useT();
@@ -44,10 +74,21 @@ function ChannelRow() {
 	);
 }
 
-/** Manual update check; a found update is downloaded and installed on demand. */
+/**
+ * Manual update check; a found update is downloaded and installed on demand.
+ * One a background check already found shows right away.
+ */
 function UpdateRow() {
 	const t = useT();
 	const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
+
+	useEffect(() => {
+		if (!isTauri) return;
+		command<string | null>("pending_update").then(
+			(version) => version && setStatus((s) => (s.state === "idle" ? { state: "ready", version } : s)),
+			() => {},
+		);
+	}, []);
 
 	const check = async () => {
 		setStatus({ state: "checking" });
@@ -102,6 +143,7 @@ export function AboutPage() {
 					</Button>
 				</Row>
 				<UpdateRow />
+				<ModeRow />
 				<ChannelRow />
 				<Row label={t("whatsNew.about.label")} desc={t("whatsNew.about.desc")}>
 					<Button onClick={openWhatsNew}>{t("whatsNew.about.open")}</Button>

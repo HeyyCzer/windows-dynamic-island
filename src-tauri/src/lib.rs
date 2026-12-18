@@ -123,6 +123,7 @@ pub fn run() {
             tray::setup(&handle)?;
             tray::enable_autostart_on_first_run(&handle);
             updater::spawn(handle.clone());
+            plugins::updates::spawn(handle.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -148,6 +149,7 @@ pub fn run() {
             settings::open_external,
             updater::check_update,
             updater::install_update,
+            updater::pending_update,
             whats_new::open_whats_new,
             i18n::set_locale,
             pip::open_pip,
@@ -165,6 +167,8 @@ pub fn run() {
             plugins::plugin_load_dev,
             plugins::plugin_pick_dev_folder,
             plugins::plugins_reload,
+            plugins::updates::plugin_updates,
+            plugins::updates::plugin_check_updates,
             plugins::api::plugin_fetch,
             plugins::api::plugin_storage,
             plugins::api::plugin_read_file,

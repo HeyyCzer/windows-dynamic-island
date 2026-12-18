@@ -1,4 +1,5 @@
 import {
+	ArrowUpCircleIcon,
 	BadgeCheckIcon,
 	BookOpenIcon,
 	CodeXmlIcon,
@@ -12,14 +13,22 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { PluginIcon } from "../../../components/plugins/Segments";
 import { Button, IconButton } from "../../../components/ui/button";
-import { Block, Card, Collapsible, Desc, List, ListItem, RowText } from "../../../components/ui/card";
+import { Block, Card, Collapsible, Desc, List, ListItem, Row, RowText } from "../../../components/ui/card";
 import { Input, Segmented } from "../../../components/ui/form";
 import { Chip, Empty, SectionLabel } from "../../../components/ui/text";
 import { command, isTauri } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
-import { pluginEnabled, pluginKey, useBackendProblems, usePlugins } from "../../../core/plugins/store";
-import type { CatalogEntry, CatalogSource, PluginInfo, PluginSource } from "../../../core/plugins/types";
+import {
+	pluginAutoUpdate,
+	pluginEnabled,
+	pluginKey,
+	setPluginUpdates,
+	useBackendProblems,
+	usePlugins,
+	usePluginUpdates,
+} from "../../../core/plugins/store";
+import type { CatalogEntry, CatalogSource, PluginInfo, PluginSource, PluginUpdate } from "../../../core/plugins/types";
 import { readSetting, setSetting } from "../../../core/settings";
 import { Lead, Title } from "../../components/Heading";
 import { Toggle } from "../../components/Toggle";
@@ -75,8 +84,10 @@ function Installed({ values, onBrowse }: { values: Record<string, unknown>; onBr
 	const t = useT();
 	const plugins = usePlugins();
 	const problems = useBackendProblems();
+	const updates = usePluginUpdates();
 	return (
 		<>
+			<Updates values={values} updates={updates} />
 			{plugins.length ? (
 				<Card className="py-1.5">
 					<ul className="list-none">
@@ -86,6 +97,7 @@ function Installed({ values, onBrowse }: { values: Record<string, unknown>; onBr
 								plugin={p}
 								enabled={readSetting(values, pluginEnabled(p.id))}
 								backendProblem={problems[p.id]}
+								update={updates.find((u) => u.id === p.id)}
 							/>
 						))}
 					</ul>
@@ -105,10 +117,12 @@ function InstalledRow({
 	plugin,
 	enabled,
 	backendProblem,
+	update,
 }: {
 	plugin: PluginInfo;
 	enabled: boolean;
 	backendProblem?: string;
+	update?: PluginUpdate;
 }) {
 	const t = useT();
 	const navigate = useNavigate();
@@ -126,6 +140,11 @@ function InstalledRow({
 						<span className="truncate text-[13.5px] font-semibold group-hover/open:underline">{name}</span>
 						<span className="text-[11.5px] text-text-faint">{t("plugins.version", { version: plugin.version })}</span>
 						{plugin.dev && <Chip icon={<CodeXmlIcon size={12} />}>{t("plugins.dev")}</Chip>}
+						{update && (
+							<Chip className="text-accent" icon={<ArrowUpCircleIcon size={12} />}>
+								{t("plugins.updates.chip", { version: update.version })}
+							</Chip>
+						)}
 						{plugin.manifest?.persistent && <PersistentChip />}
 						{plugin.manifest?.background && (
 							<span title={t("plugins.deprecatedHint")}>
@@ -159,6 +178,113 @@ function InstalledRow({
 				›
 			</button>
 		</li>
+	);
+}
+
+/**
+ * Updates waiting for the user (auto-update off, or new permissions to
+ * approve), the auto-update switch and a manual check.
+ */
+function Updates({ values, updates }: { values: Record<string, unknown>; updates: PluginUpdate[] }) {
+	const t = useT();
+	const localize = useLocalize();
+	const [pending, setPending] = useState<PluginUpdate | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [checking, setChecking] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	const check = async () => {
+		setChecking(true);
+		setError(null);
+		try {
+			setPluginUpdates(await command<PluginUpdate[]>("plugin_check_updates"));
+		} catch (e) {
+			setError(message(e));
+		} finally {
+			setChecking(false);
+		}
+	};
+	const install = async () => {
+		if (!pending) return;
+		setBusy(true);
+		setError(null);
+		try {
+			await command("plugin_install", { source: pending.source, id: pending.id, approved: pending.permissions });
+			setPending(null);
+		} catch (e) {
+			setError(message(e));
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<>
+			<Card>
+				<Row
+					as="label"
+					label={t(pluginAutoUpdate.label)}
+					desc={pluginAutoUpdate.description && t(pluginAutoUpdate.description)}
+				>
+					<Toggle checked={readSetting(values, pluginAutoUpdate)} onChange={(v) => setSetting(pluginAutoUpdate, v)} />
+				</Row>
+				<Row
+					label={t("plugins.updates.label")}
+					desc={
+						updates.length ? t("plugins.updates.waiting", { count: String(updates.length) }) : t("plugins.updates.none")
+					}
+				>
+					<Button onClick={check} disabled={checking}>
+						<RefreshCwIcon size={13} className={cn(checking && "animate-spin")} />
+						{checking ? t("plugins.updates.checking") : t("plugins.updates.check")}
+					</Button>
+				</Row>
+				{updates.length > 0 && (
+					<Block>
+						<List>
+							{updates.map((u) => {
+								const approval = u.newPermissions.length > 0 || u.newlyPersistent;
+								return (
+									<ListItem key={u.id} name={`${localize(u.name)} · ${t("plugins.version", { version: u.version })}`}>
+										{approval && (
+											<Chip className="text-warn" icon={<ShieldAlertIcon size={12} />}>
+												{t("plugins.updates.approval")}
+											</Chip>
+										)}
+										<Button
+											variant="primary"
+											className="h-6.5 px-3 text-[12px]"
+											onClick={() => {
+												setError(null);
+												setPending(u);
+											}}
+										>
+											{approval ? t("plugins.updates.review") : t("plugins.updates.install")}
+										</Button>
+									</ListItem>
+								);
+							})}
+						</List>
+					</Block>
+				)}
+				{error && !pending && (
+					<Block>
+						<Desc tone="error">{error}</Desc>
+					</Block>
+				)}
+			</Card>
+			<ConfirmInstall
+				name={pending ? localize(pending.name) : null}
+				update
+				permissions={pending?.permissions ?? []}
+				newPermissions={pending?.newPermissions}
+				persistent={!!pending?.persistent}
+				busy={busy}
+				error={error}
+				onCancel={() => setPending(null)}
+				onAccept={install}
+			/>
+		</>
 	);
 }
 

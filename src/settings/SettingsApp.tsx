@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
+import { usePluginUpdates } from "../core/plugins/store";
 import { useSettings } from "../core/settings";
 import { ModulesNav } from "./components/ModulesNav";
 import { NavItem, NavSection } from "./components/NavItem";
@@ -32,6 +33,7 @@ const scrollbar =
 export function SettingsApp() {
 	const values = useSettings();
 	const t = useT();
+	const pluginUpdates = usePluginUpdates();
 	useSyncLocale();
 
 	return (
@@ -58,7 +60,15 @@ export function SettingsApp() {
 							<NavSection label={t("settings.section.island")} />
 							<ModulesNav values={values} />
 							<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
-							<NavItem to="/plugins" end={false} icon={<PuzzleIcon size={14} />} label={t("plugins.title")} />
+							<NavItem
+								to="/plugins"
+								end={false}
+								icon={<PuzzleIcon size={14} />}
+								label={t("plugins.title")}
+								badge={
+									pluginUpdates.length ? t("plugins.updates.badge", { count: String(pluginUpdates.length) }) : undefined
+								}
+							/>
 						</div>
 						<NavItem to="/about" icon={<InfoIcon size={15} />} label={t("settings.about.title")} />
 					</nav>

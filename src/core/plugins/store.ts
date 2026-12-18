@@ -8,7 +8,7 @@ import { command, isTauri, onEvent } from "../bridge";
 import type { MessageKey } from "../i18n";
 import { setPluginMessages } from "../i18n";
 import type { SettingDef } from "../settings";
-import type { PluginInfo } from "./types";
+import type { PluginInfo, PluginUpdate } from "./types";
 
 export const PLUGINS_CHANGED = "plugins://changed";
 
@@ -82,6 +82,43 @@ export function useBackendProblems(): Record<string, string> {
 		() => backendProblems,
 	);
 }
+
+/**
+ * Plugin updates waiting for the user (`plugins://updates`): auto-update off,
+ * or new permissions to approve. The settings sidebar shows a dot for them.
+ */
+export const PLUGIN_UPDATES = "plugins://updates";
+let updates: PluginUpdate[] = [];
+const updateListeners = new Set<() => void>();
+let updatesStarted = false;
+export function setPluginUpdates(next: PluginUpdate[] | null) {
+	updates = next ?? [];
+	for (const l of updateListeners) l();
+}
+function startUpdates() {
+	if (updatesStarted) return;
+	updatesStarted = true;
+	command<PluginUpdate[]>("plugin_updates").then(setPluginUpdates, console.error);
+	onEvent<PluginUpdate[]>(PLUGIN_UPDATES, setPluginUpdates);
+}
+export function usePluginUpdates(): PluginUpdate[] {
+	return useSyncExternalStore(
+		(l) => {
+			startUpdates();
+			updateListeners.add(l);
+			return () => void updateListeners.delete(l);
+		},
+		() => updates,
+	);
+}
+
+/** Install updates that ask for nothing new on their own (read by `src-tauri/src/plugins/updates.rs`). */
+export const pluginAutoUpdate: SettingDef = {
+	key: "plugins.autoUpdate",
+	label: "plugins.updates.auto.label",
+	description: "plugins.updates.auto.desc",
+	default: true,
+};
 
 export const getPlugins = () => plugins;
 export const usePlugins = () => useSyncExternalStore(subscribe, () => plugins);

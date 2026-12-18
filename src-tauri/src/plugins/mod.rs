@@ -19,6 +19,7 @@ pub mod permissions;
 pub mod protocol;
 mod registry;
 mod source;
+pub mod updates;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -453,6 +454,7 @@ fn install(
         plugins.save(&registry)?;
     }
     plugins.refresh();
+    updates::forget(app, id);
     plugins
         .info_of(id)
         .ok_or_else(|| "installed, but didn't load".into())
@@ -477,6 +479,7 @@ pub async fn plugin_uninstall(app: AppHandle, id: String) -> Result<(), String> 
         }
         let _ = std::fs::remove_file(plugins.data_path(&id));
         plugins.refresh();
+        updates::forget(&handle, &id);
         Ok(())
     })
     .await?;

@@ -2,10 +2,14 @@
 //!
 //! The release workflow publishes a signed `latest.json` next to the
 //! installers of every release (public key in `tauri.conf.json`). Installed
-//! builds check it shortly after startup and install a newer version right
-//! away, silently (`installMode: quiet`); the installer restarts the app when
-//! done. Later checks, every few hours, only download it and offer it in the
-//! tray, since installing on Windows closes the app mid-use.
+//! builds check it shortly after startup and every few hours after; what a
+//! found update does depends on the mode picked in the About page (setting
+//! `updates.mode`):
+//! - auto (default): installed right away, silently (`installMode: quiet`);
+//!   the installer restarts the app when done;
+//! - download: downloaded, then offered in the tray and the About page;
+//! - notify: only offered there; downloaded once the user picks it;
+//! - off: no checks of its own; the About page can still check.
 //!
 //! Two channels, picked in the About page (setting `updates.channel`):
 //! - stable: the endpoint in `tauri.conf.json`, the `latest.json` of GitHub's
@@ -31,6 +35,8 @@ const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// Setting holding the channel: `"stable"` or `"beta"`.
 const CHANNEL_KEY: &str = "updates.channel";
+/// Setting holding what a found update does: see [`Mode`].
+const MODE_KEY: &str = "updates.mode";
 /// Newest releases first (by creation date), pre-releases included.
 const RELEASES_API: &str = "https://api.github.com/repos/HeyyCzer/windows-island/releases?per_page=30";
 /// The updater manifest tauri-action uploads to each release.
@@ -62,10 +68,46 @@ fn default_channel(version: &Version) -> Channel {
     }
 }
 
-/// A downloaded update waiting for the user: the update, its installer and
-/// the channel it came from (dropped if the user switches channels).
+/// What the background checks do with a found update.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    /// Download and install it without asking.
+    Auto,
+    /// Download it and offer to install it.
+    Download,
+    /// Only offer it; it's downloaded when the user picks it.
+    Notify,
+    /// No background checks.
+    Off,
+}
+
+fn mode(app: &AppHandle) -> Mode {
+    let picked = app
+        .try_state::<crate::settings::Settings>()
+        .and_then(|s| s.get(MODE_KEY));
+    parse_mode(picked.as_ref().and_then(Value::as_str))
+}
+
+fn parse_mode(value: Option<&str>) -> Mode {
+    match value {
+        Some("download") => Mode::Download,
+        Some("notify") => Mode::Notify,
+        Some("off") => Mode::Off,
+        _ => Mode::Auto,
+    }
+}
+
+/// An update waiting for the user, with the channel it came from (dropped if
+/// the user switches channels).
+struct Found {
+    update: Update,
+    /// The installer, once downloaded.
+    bytes: Option<Vec<u8>>,
+    channel: Channel,
+}
+
 #[derive(Default)]
-pub struct Pending(Mutex<Option<(Update, Vec<u8>, Channel)>>);
+pub struct Pending(Mutex<Option<Found>>);
 
 pub fn spawn(app: AppHandle) {
     if cfg!(debug_assertions) {
@@ -80,34 +122,41 @@ pub fn spawn(app: AppHandle) {
     app.manage(Pending::default());
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
-        match tauri::async_runtime::block_on(check(&app)) {
-            Ok(Some(_)) => install(&app),
-            Ok(None) => {}
-            Err(e) => log::warn!("update check failed: {e}"),
-        }
         loop {
-            std::thread::sleep(INTERVAL);
-            if let Err(e) = tauri::async_runtime::block_on(check(&app)) {
-                log::warn!("update check failed: {e}");
+            let mode = mode(&app);
+            if mode != Mode::Off {
+                match tauri::async_runtime::block_on(check(&app, mode != Mode::Notify)) {
+                    Ok(Some(_)) if mode == Mode::Auto => install(&app),
+                    Ok(_) => {}
+                    Err(e) => log::warn!("update check failed: {e}"),
+                }
             }
+            std::thread::sleep(INTERVAL);
         }
     });
 }
 
-/// Look for a newer release on the current channel and download it. Returns
-/// the version waiting to be installed, if any.
-async fn check(app: &AppHandle) -> Result<Option<String>, String> {
+/// Look for a newer release on the current channel and, with `download`,
+/// download it. Returns the version waiting to be installed, if any.
+async fn check(app: &AppHandle, download: bool) -> Result<Option<String>, String> {
     let channel = channel(app);
-    {
+    let waiting = {
         let state = app.state::<Pending>();
         let mut pending = state.0.lock().unwrap();
-        match &*pending {
-            Some((update, _, from)) if *from == channel => {
-                return Ok(Some(update.version.clone())); // already waiting on the user
-            }
-            Some(_) => *pending = None, // from the other channel
-            None => {}
+        match pending.take() {
+            Some(found) if found.channel == channel => Some(found),
+            _ => None, // nothing, or from the other channel
         }
+    };
+    if let Some(mut found) = waiting {
+        // Already waiting on the user; download it now if asked to.
+        if download && found.bytes.is_none() {
+            let bytes = found.update.download(|_, _| {}, || {}).await;
+            found.bytes = bytes.inspect_err(|e| log::warn!("update download failed: {e}")).ok();
+        }
+        let version = found.update.version.clone();
+        *app.state::<Pending>().0.lock().unwrap() = Some(found);
+        return Ok(Some(version));
     }
     let updater = match channel {
         Channel::Stable => app.updater(),
@@ -122,12 +171,22 @@ async fn check(app: &AppHandle) -> Result<Option<String>, String> {
     let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
         return Ok(None);
     };
-    let bytes = update
-        .download(|_, _| {}, || {})
-        .await
-        .map_err(|e| e.to_string())?;
+    let bytes = if download {
+        Some(
+            update
+                .download(|_, _| {}, || {})
+                .await
+                .map_err(|e| e.to_string())?,
+        )
+    } else {
+        None
+    };
     let version = update.version.clone();
-    *app.state::<Pending>().0.lock().unwrap() = Some((update, bytes, channel));
+    *app.state::<Pending>().0.lock().unwrap() = Some(Found {
+        update,
+        bytes,
+        channel,
+    });
     crate::tray::show_update(app, &version);
     Ok(Some(version))
 }
@@ -187,7 +246,18 @@ pub async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     if app.try_state::<Pending>().is_none() {
         return Err("dev".into());
     }
-    check(&app).await.inspect_err(|e| log::warn!("update check failed: {e}"))
+    check(&app, true)
+        .await
+        .inspect_err(|e| log::warn!("update check failed: {e}"))
+}
+
+/// The update a background check found, so the About page can offer it
+/// without checking again.
+#[tauri::command]
+pub fn pending_update(app: AppHandle) -> Option<String> {
+    let pending = app.try_state::<Pending>()?;
+    let found = pending.0.lock().unwrap();
+    found.as_ref().map(|f| f.update.version.clone())
 }
 
 /// Install the pending update from the About page.
@@ -196,20 +266,43 @@ pub fn install_update(app: AppHandle) {
     install(&app);
 }
 
-/// Install the downloaded update. On Windows the installer takes over and the
-/// app exits; the installer starts it again when done.
+/// Install the pending update, downloading it first if it isn't yet (notify
+/// mode). On Windows the installer takes over and the app exits; the
+/// installer starts it again when done.
 pub fn install(app: &AppHandle) {
     let Some(pending) = app.try_state::<Pending>() else {
         return;
     };
-    let Some((update, bytes, _)) = pending.0.lock().unwrap().take() else {
+    let Some(found) = pending.0.lock().unwrap().take() else {
         return;
     };
-    if let Err(e) = update.install(bytes) {
-        log::error!("update install failed: {e}");
-        return;
-    }
-    app.restart();
+    let app = app.clone();
+    // Off the caller's thread: the tray menu calls this on the main thread.
+    std::thread::spawn(move || {
+        let Found { update, bytes, channel } = found;
+        let bytes = match bytes {
+            Some(bytes) => bytes,
+            None => match tauri::async_runtime::block_on(update.download(|_, _| {}, || {})) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    log::error!("update download failed: {e}");
+                    // Keep offering it: the user can try again.
+                    let state = app.state::<Pending>();
+                    state.0.lock().unwrap().get_or_insert(Found {
+                        update,
+                        bytes: None,
+                        channel,
+                    });
+                    return;
+                }
+            },
+        };
+        if let Err(e) = update.install(bytes) {
+            log::error!("update install failed: {e}");
+            return;
+        }
+        app.restart();
+    });
 }
 
 #[cfg(test)]
@@ -257,6 +350,16 @@ mod tests {
         ];
         assert_eq!(newest_feed(&releases).as_deref(), Some("https://x/v0.7.0/latest.json"));
         assert_eq!(newest_feed(&[]), None);
+    }
+
+    #[test]
+    fn mode_defaults_to_auto() {
+        assert_eq!(parse_mode(None), Mode::Auto);
+        assert_eq!(parse_mode(Some("auto")), Mode::Auto);
+        assert_eq!(parse_mode(Some("something-newer")), Mode::Auto);
+        assert_eq!(parse_mode(Some("download")), Mode::Download);
+        assert_eq!(parse_mode(Some("notify")), Mode::Notify);
+        assert_eq!(parse_mode(Some("off")), Mode::Off);
     }
 
     #[test]

@@ -79,6 +79,13 @@ pub fn set(app: &AppHandle, key: &str, value: Value) {
         crate::tray::sync_hidden(app);
         crate::memory::sync_island(app);
     }
+    if key == crate::plugins::updates::AUTO_KEY && value_is_on(app, key) {
+        crate::plugins::updates::check_soon(app);
+    }
+}
+
+fn value_is_on(app: &AppHandle, key: &str) -> bool {
+    app.state::<Settings>().get(key) != Some(Value::Bool(false))
 }
 
 #[tauri::command]

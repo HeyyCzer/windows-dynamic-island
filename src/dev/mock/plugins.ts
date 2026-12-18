@@ -4,8 +4,8 @@
  * the backend's plugin commands are answered here.
  */
 import { emitLocal } from "../../core/bridge";
-import { getPlugins, PLUGINS_CHANGED, setPlugins } from "../../core/plugins/store";
-import type { CatalogSource, PluginInfo, PluginSource } from "../../core/plugins/types";
+import { getPlugins, PLUGIN_UPDATES, PLUGINS_CHANGED, setPlugins } from "../../core/plugins/store";
+import type { CatalogSource, PluginInfo, PluginSource, PluginUpdate } from "../../core/plugins/types";
 import { defineMock } from "./kit";
 
 async function load() {
@@ -44,6 +44,30 @@ const official: PluginSource = {
 let sources: PluginSource[] = [official, examples];
 
 type Args = Record<string, unknown>;
+
+/** One update that only asks for what it has, one that wants a new permission. */
+let updates: PluginUpdate[] = [
+	{
+		id: "water",
+		source: "examples",
+		name: "Water",
+		version: "9.9.0",
+		permissions: [],
+		newPermissions: [],
+		persistent: false,
+		newlyPersistent: false,
+	},
+	{
+		id: "counter",
+		source: "examples",
+		name: "Counter",
+		version: "9.9.0",
+		permissions: ["clipboard:write"],
+		newPermissions: ["clipboard:write"],
+		persistent: false,
+		newlyPersistent: false,
+	},
+];
 const granted = (plugin: unknown, permission: string) =>
 	getPlugins()
 		.find((p) => p.id === plugin)
@@ -108,7 +132,14 @@ export const pluginsMock = defineMock({
 					};
 				}),
 			),
-		plugin_install: (args) => getPlugins().find((p) => p.id === (args as Args).id),
+		plugin_updates: () => updates,
+		plugin_check_updates: () => updates,
+		plugin_install: (args) => {
+			const id = (args as Args).id;
+			updates = updates.filter((u) => u.id !== id);
+			emitLocal(PLUGIN_UPDATES, updates);
+			return getPlugins().find((p) => p.id === id);
+		},
 		plugin_uninstall: () => undefined,
 		plugin_load_dev: () => {
 			throw new Error("not in the preview");

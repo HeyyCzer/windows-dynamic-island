@@ -40,7 +40,8 @@ export function useLocalize() {
 	};
 }
 
-export function PermissionList({ permissions }: { permissions: string[] }) {
+/** `fresh`: permissions not granted yet (an update asking for more), marked as new. */
+export function PermissionList({ permissions, fresh = [] }: { permissions: string[]; fresh?: string[] }) {
 	const t = useT();
 	return (
 		<ul className="flex list-none flex-col gap-1.5 py-1">
@@ -49,6 +50,11 @@ export function PermissionList({ permissions }: { permissions: string[] }) {
 					<span className="mt-1.5 size-1.5 flex-none rounded-full bg-warn" />
 					<span>
 						{permissionLabel(p, t)}
+						{fresh.includes(p) && (
+							<span className="ml-2 rounded-full bg-warn/15 px-1.5 py-px text-[10.5px] font-bold text-warn uppercase">
+								{t("plugins.confirm.new")}
+							</span>
+						)}
 						<code className="ml-2 font-[Cascadia_Code,Consolas,monospace] text-[11px] text-text-faint">{p}</code>
 					</span>
 				</li>
@@ -118,6 +124,7 @@ export function ConfirmInstall({
 	name,
 	update,
 	permissions,
+	newPermissions,
 	persistent,
 	busy,
 	error,
@@ -127,6 +134,8 @@ export function ConfirmInstall({
 	name: string | null;
 	update: boolean;
 	permissions: string[];
+	/** On an update: the permissions it didn't have before. */
+	newPermissions?: string[];
 	persistent: boolean;
 	busy: boolean;
 	error: string | null;
@@ -142,7 +151,7 @@ export function ConfirmInstall({
 			{permissions.length ? (
 				<>
 					<p className="text-[13px] text-text-dim">{t("plugins.confirm.permissions")}</p>
-					<PermissionList permissions={permissions} />
+					<PermissionList permissions={permissions} fresh={newPermissions} />
 				</>
 			) : (
 				<p className="text-[13px] text-text-dim">{t("plugins.confirm.none")}</p>

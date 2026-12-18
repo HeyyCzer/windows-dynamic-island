@@ -21,6 +21,7 @@ export function NavItem({
 	icon,
 	label,
 	off,
+	badge,
 	end = true,
 	size = "md",
 	className,
@@ -29,6 +30,8 @@ export function NavItem({
 	icon: ReactNode;
 	label: string;
 	off?: boolean;
+	/** Shows a dot: something there wants the user's attention. */
+	badge?: string;
 	end?: boolean;
 	size?: "md" | "sm";
 	className?: string;
@@ -62,6 +65,14 @@ export function NavItem({
 						{icon}
 					</span>
 					<span className={cn("relative truncate", off && "opacity-50")}>{label}</span>
+					{badge && (
+						<span
+							role="status"
+							title={badge}
+							aria-label={badge}
+							className="relative ml-auto size-2 flex-none rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_22%,transparent)]"
+						/>
+					)}
 				</>
 			)}
 		</NavLink>
