@@ -10,7 +10,7 @@
  * Types: `@windows-island/plugin-sdk` (packages/plugin-sdk/index.d.ts).
  */
 (() => {
-	const SDK = "1.1";
+	const SDK = "1.2";
 	const PROTOCOL = 1;
 
 	if (window.parent === window) {
@@ -279,6 +279,12 @@
 		media: Object.freeze({
 			control: (action, options) =>
 				call("media.control", { action: String(action), app: options?.app == null ? null : String(options.app) }),
+		}),
+
+		/** The plugin's WebAssembly backend (SDK 1.2), from a panel. */
+		backend: Object.freeze({
+			send: (message) => call("backend.send", { message: message ?? null }),
+			onMessage: (callback) => on("message", callback),
 		}),
 
 		/** Built-in providers' state (`provider:<id>` permission). */

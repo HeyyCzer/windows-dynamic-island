@@ -34,12 +34,17 @@
 		"icon": { "$ref": "#/definitions/path" },
 		"background": {
 			"$ref": "#/definitions/path",
-			"description": "A .js file (run as a module) or an .html page. Runs when something happens (alarm, shortcut, panel state, settings) and stops once idle, unless `persistent`."
+			"deprecated": true,
+			"description": "Deprecated since SDK 1.2 (removed in 2.0): use `backend`. A .js file (run as a module) or an .html page. Runs when something happens (alarm, shortcut, panel state, settings) and stops once idle, unless `persistent`."
+		},
+		"backend": {
+			"allOf": [{ "$ref": "#/definitions/path" }, { "pattern": "\\.wasm$" }],
+			"description": "SDK 1.2. A WebAssembly component built against the `island:plugin/backend` world. Runs when something happens (alarm, shortcut, panel state or message, settings) and stops once idle, unless `persistent`. Not with `background`."
 		},
 		"persistent": {
 			"type": "boolean",
 			"default": false,
-			"description": "Keep the background running for as long as the plugin is on. Costs memory: only for work that can't wait for an event (a ticking timer…). The marketplace shows it."
+			"description": "Keep the background (or backend) running for as long as the plugin is on. Costs memory: only for work that can't wait for an event (a ticking timer…). The marketplace shows it."
 		},
 		"modules": {
 			"type": "array",

@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative, resolve, sep } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
-const SDK = [1, 1];
+const SDK = [1, 2];
 const ID = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PATH_VARS = ["$HOME", "$APPDATA", "$LOCALAPPDATA", "$DOCUMENTS", "$PROGRAMFILES"];
@@ -128,11 +128,20 @@ export function validate(dir) {
 	if (!m.name) errors.push("name is required");
 	if (m.homepage && !m.homepage.startsWith("https://")) errors.push("homepage: only https links");
 	const modules = m.modules ?? [];
-	if (!modules.length && !m.background) errors.push("a plugin needs a module or a background script");
+	if (m.background && m.backend) errors.push("a plugin has a 'background' or a 'backend', not both");
+	if (m.backend !== undefined) {
+		if (typeof m.backend !== "string" || !m.backend.endsWith(".wasm"))
+			errors.push(`backend: '${m.backend}' isn't a .wasm file`);
+		if (sdk && Number(sdk[1]) === 1 && Number(sdk[2] ?? 0) < 2) errors.push("'backend' needs sdk 1.2");
+	}
+	if (m.background)
+		warnings.push("'background' is deprecated since SDK 1.2 and goes away in 2.0: move to a WebAssembly 'backend'");
+	const runs = !!(m.background || m.backend);
+	if (!modules.length && !runs) errors.push("a plugin needs a module, a backend or a background script");
 	if (m.persistent !== undefined && typeof m.persistent !== "boolean") errors.push("persistent: true or false");
-	if (m.persistent && !m.background) errors.push("'persistent' needs a background script");
+	if (m.persistent && !runs) errors.push("'persistent' needs a backend or a background script");
 
-	const paths = [m.icon, m.background, ...modules.flatMap((x) => [x.icon, x.panel])].filter(Boolean);
+	const paths = [m.icon, m.background, m.backend, ...modules.flatMap((x) => [x.icon, x.panel])].filter(Boolean);
 	for (const p of paths) {
 		if (p.startsWith("/") || p.includes("..") || p.includes("\\") || p.includes(":"))
 			errors.push(`path '${p}' must stay in the package`);

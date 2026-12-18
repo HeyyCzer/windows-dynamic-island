@@ -976,7 +976,10 @@
     problem: {
       tampered: "Os arquivos dele mudaram depois da instalação, então ele não vai rodar. Instale de novo.",
       invalid: "Ele não pode rodar: {error}",
+      backend: "O backend dele parou: {error}. Aperte Recarregar, ou desligue e ligue, para tentar de novo.",
     },
+    deprecated: "Formato antigo",
+    deprecatedHint: "Usa o script de background antigo, que vai sair numa versão futura. O autor precisa atualizar o plugin.",
     devMode: {
       title: "Modo desenvolvedor",
       desc: "Carregue um plugin direto de uma pasta com o plugin.json dele. As mudanças aparecem quando você clica em Recarregar.",

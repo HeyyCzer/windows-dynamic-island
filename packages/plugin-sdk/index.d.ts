@@ -84,7 +84,7 @@ export interface AlarmInfo {
 export type MediaAction = "play" | "pause" | "toggle" | "next" | "previous";
 
 export interface IslandSDK {
-	/** SDK version the runtime implements (`"1.1"`). */
+	/** SDK version the runtime implements (`"1.2"`). */
 	readonly sdk: string;
 	/** Resolves once the island has answered; calls made before are queued. */
 	readonly ready: Promise<IslandSDK>;
@@ -187,6 +187,16 @@ export interface IslandSDK {
 		 * it refused.
 		 */
 		control(action: MediaAction, options?: { app?: string }): Promise<boolean>;
+	};
+
+	/**
+	 * SDK 1.2, panels only: the plugin's WebAssembly `backend`. Messages are
+	 * JSON values, up to 256 KB; the backend gets them as `event.message` and
+	 * answers with `panels.send`.
+	 */
+	readonly backend: {
+		send(message: unknown): Promise<void>;
+		onMessage(callback: (message: unknown) => void): Unsubscribe;
 	};
 
 	/** Built-in providers' state. Needs `provider:<id>` (`music`, `monitor`). */

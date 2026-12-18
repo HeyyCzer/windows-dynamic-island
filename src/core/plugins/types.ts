@@ -46,8 +46,11 @@ export interface Manifest {
 	author?: string;
 	homepage?: string;
 	icon?: string;
+	/** Deprecated since SDK 1.2: a background page. */
 	background?: string;
-	/** The background runs for as long as the plugin is on (otherwise only on events). */
+	/** SDK 1.2: a WebAssembly component the app runs in Rust. */
+	backend?: string;
+	/** The background or backend runs for as long as the plugin is on (otherwise only on events). */
 	persistent?: boolean;
 	modules: PluginModuleDef[];
 	settings: PluginSettingDef[];

@@ -58,6 +58,31 @@ export async function startPlugins() {
 	await refreshPlugins();
 }
 
+/** Backends that stopped for good, and why (`plugins://backend-problems`). */
+let backendProblems: Record<string, string> = {};
+const problemListeners = new Set<() => void>();
+let problemsStarted = false;
+function startProblems() {
+	if (problemsStarted || !isTauri) return;
+	problemsStarted = true;
+	const set = (next: Record<string, string> | null) => {
+		backendProblems = next ?? {};
+		for (const l of problemListeners) l();
+	};
+	command<Record<string, string>>("plugin_backend_problems").then(set, console.error);
+	onEvent<Record<string, string>>("plugins://backend-problems", set);
+}
+export function useBackendProblems(): Record<string, string> {
+	return useSyncExternalStore(
+		(l) => {
+			startProblems();
+			problemListeners.add(l);
+			return () => void problemListeners.delete(l);
+		},
+		() => backendProblems,
+	);
+}
+
 export const getPlugins = () => plugins;
 export const usePlugins = () => useSyncExternalStore(subscribe, () => plugins);
 export const usePluginGeneration = () => useSyncExternalStore(subscribe, () => generation);

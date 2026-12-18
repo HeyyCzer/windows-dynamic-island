@@ -18,7 +18,7 @@ import { Chip, Empty, SectionLabel } from "../../../components/ui/text";
 import { command, isTauri } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
-import { pluginEnabled, pluginKey, usePlugins } from "../../../core/plugins/store";
+import { pluginEnabled, pluginKey, useBackendProblems, usePlugins } from "../../../core/plugins/store";
 import type { CatalogEntry, CatalogSource, PluginInfo, PluginSource } from "../../../core/plugins/types";
 import { readSetting, setSetting } from "../../../core/settings";
 import { Lead, Title } from "../../components/Heading";
@@ -74,13 +74,19 @@ export function PluginsPage({ values }: { values: Record<string, unknown> }) {
 function Installed({ values, onBrowse }: { values: Record<string, unknown>; onBrowse: () => void }) {
 	const t = useT();
 	const plugins = usePlugins();
+	const problems = useBackendProblems();
 	return (
 		<>
 			{plugins.length ? (
 				<Card className="py-1.5">
 					<ul className="list-none">
 						{plugins.map((p) => (
-							<InstalledRow key={p.id} plugin={p} enabled={readSetting(values, pluginEnabled(p.id))} />
+							<InstalledRow
+								key={p.id}
+								plugin={p}
+								enabled={readSetting(values, pluginEnabled(p.id))}
+								backendProblem={problems[p.id]}
+							/>
 						))}
 					</ul>
 				</Card>
@@ -95,7 +101,15 @@ function Installed({ values, onBrowse }: { values: Record<string, unknown>; onBr
 	);
 }
 
-function InstalledRow({ plugin, enabled }: { plugin: PluginInfo; enabled: boolean }) {
+function InstalledRow({
+	plugin,
+	enabled,
+	backendProblem,
+}: {
+	plugin: PluginInfo;
+	enabled: boolean;
+	backendProblem?: string;
+}) {
 	const t = useT();
 	const navigate = useNavigate();
 	const broken = !!plugin.problem || !plugin.manifest;
@@ -113,12 +127,21 @@ function InstalledRow({ plugin, enabled }: { plugin: PluginInfo; enabled: boolea
 						<span className="text-[11.5px] text-text-faint">{t("plugins.version", { version: plugin.version })}</span>
 						{plugin.dev && <Chip icon={<CodeXmlIcon size={12} />}>{t("plugins.dev")}</Chip>}
 						{plugin.manifest?.persistent && <PersistentChip />}
+						{plugin.manifest?.background && (
+							<span title={t("plugins.deprecatedHint")}>
+								<Chip icon={<TriangleAlertIcon size={12} />}>{t("plugins.deprecated")}</Chip>
+							</span>
+						)}
 					</span>
 					{broken ? (
 						<Desc tone="error" className="truncate">
 							{plugin.problem === "tampered"
 								? t("plugins.problem.tampered")
 								: t("plugins.problem.invalid", { error: plugin.error ?? "" })}
+						</Desc>
+					) : backendProblem && enabled ? (
+						<Desc tone="error" className="truncate" title={backendProblem}>
+							{t("plugins.problem.backend", { error: backendProblem.split("\n")[0] })}
 						</Desc>
 					) : (
 						plugin.manifest?.description && (

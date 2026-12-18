@@ -1071,7 +1071,11 @@
       tampered: "Its files changed after it was installed, so it won't run. Install it again.",
       // {error}: why
       invalid: "It can't run: {error}",
+      // {error}: why
+      backend: "Its backend stopped: {error}. Press Reload, or turn it off and on, to try again.",
     },
+    deprecated: "Old format",
+    deprecatedHint: "Built on the old background script, which goes away in a future version. Its author needs to update it.",
     devMode: {
       title: "Developer mode",
       desc: "Load a plugin straight from a folder that has its plugin.json. Changes show up when you press Reload.",

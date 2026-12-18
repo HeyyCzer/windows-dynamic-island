@@ -12,16 +12,21 @@
  * a panel's state, new settings…), hands it the events, and unmounts it once
  * it has been quiet for a moment. Views, state and alarms live here, so they
  * outlast the frame.
+ *
+ * A plugin with a WebAssembly `backend` (SDK 1.2) runs in Rust instead
+ * (`plugins/backend/`), which owns its state, views and alarms: its panels'
+ * calls for those go there, and what the backend does comes back as events.
+ * JavaScript backgrounds are deprecated; their path here goes with them in 2.0.
  */
 import { useSyncExternalStore } from "react";
-import { command, getProvider, onEvent, subscribeProviders } from "../bridge";
+import { command, getProvider, isTauri, onEvent, subscribeProviders } from "../bridge";
 import { languageSetting, matchLocale, resolveLocale } from "../i18n";
 import { getSettings, readSetting, setSetting, subscribeSettings, type Values } from "../settings";
 import { pluginModuleId, pluginSettingKey } from "./store";
 import type { PluginInfo, PluginSettingDef, PluginView, Segment } from "./types";
 
 const PROTOCOL = 1;
-const SDK = "1.1";
+const SDK = "1.2";
 
 export type FrameContext = "background" | "panel";
 
@@ -52,22 +57,33 @@ export const setIslandControls = (c: IslandControls | null) => {
 	controls = c;
 };
 
-// Views (`island.setView`) by island module id.
+// Views (`island.setView`) by island module id: the ones set here, and the
+// ones backends set (already checked in Rust), which win.
 let views: Record<string, PluginView> = {};
+let backendViews: Record<string, PluginView> = {};
+let allViews: Record<string, PluginView> = {};
 const viewListeners = new Set<() => void>();
 const subscribeViews = (l: () => void) => {
 	viewListeners.add(l);
 	return () => void viewListeners.delete(l);
 };
-export const usePluginViews = () => useSyncExternalStore(subscribeViews, () => views);
+export const usePluginViews = () => useSyncExternalStore(subscribeViews, () => allViews);
+
+function publishViews() {
+	allViews = { ...views, ...backendViews };
+	for (const l of viewListeners) l();
+}
 
 function setView(moduleId: string, view: PluginView | null) {
 	const next = { ...views };
 	if (view) next[moduleId] = view;
 	else delete next[moduleId];
 	views = next;
-	for (const l of viewListeners) l();
+	publishViews();
 }
+
+/** The plugin runs a WebAssembly backend (in Rust) rather than a background page. */
+const hasBackend = (plugin: PluginInfo) => !!plugin.manifest?.backend;
 
 /** Forget what a plugin left behind (it was turned off, removed or reloaded). */
 function resetPlugin(pluginId: string) {
@@ -78,7 +94,7 @@ function resetPlugin(pluginId: string) {
 	const prefix = pluginModuleId(pluginId, "");
 	if (Object.keys(views).some((id) => id.startsWith(prefix))) {
 		views = Object.fromEntries(Object.entries(views).filter(([id]) => !id.startsWith(prefix)));
-		for (const l of viewListeners) l();
+		publishViews();
 	}
 }
 
@@ -296,8 +312,12 @@ export function registerFrame(
 ): () => void {
 	start();
 	frames.set(win, { win, plugin, context, module, providers: new Map(), ready: false });
+	// A backend hears about its panels opening and closing.
+	const backendPanel = hasBackend(plugin) && context === "panel" && module !== null && isTauri;
+	if (backendPanel) void command("plugin_backend_panel", { plugin: plugin.id, module, open: true });
 	return () => {
 		frames.delete(win);
+		if (backendPanel) void command("plugin_backend_panel", { plugin: plugin.id, module, open: false });
 	};
 }
 
@@ -359,6 +379,32 @@ function start() {
 		toPanels(e.plugin, "shortcut", e.shortcut);
 		toBackground(e.plugin, "shortcut", e.shortcut);
 	});
+	if (isTauri) startBackends();
+}
+
+/** What backends (in Rust) do, for the island and their panels. */
+function startBackends() {
+	const setBackendViews = (next: Record<string, PluginView>) => {
+		backendViews = next ?? {};
+		publishViews();
+	};
+	command<Record<string, PluginView>>("plugin_backend_views").then(setBackendViews, console.error);
+	onEvent<Record<string, PluginView>>("plugins://backend-views", setBackendViews);
+	onEvent<{ plugin: string; value: unknown }>("plugins://backend-state", (e) => {
+		states.set(e.plugin, e.value);
+		toPanels(e.plugin, "state", e.value);
+	});
+	onEvent<{ plugin: string; module: string | null; message: unknown }>("plugins://backend-message", (e) => {
+		for (const frame of framesOf(e.plugin)) {
+			if (frame.context === "panel" && (e.module === null || frame.module === e.module)) {
+				event(frame, "message", e.message);
+			}
+		}
+	});
+	onEvent<{ action: "expand" | "collapse"; plugin: string; module: string | null }>("plugins://backend-island", (e) => {
+		if (e.action === "collapse") controls?.collapse();
+		else controls?.expand(e.module ? pluginModuleId(e.plugin, e.module) : undefined);
+	});
 }
 
 function onMessage(e: MessageEvent) {
@@ -367,7 +413,15 @@ function onMessage(e: MessageEvent) {
 	const msg = e.data;
 	if (!msg || typeof msg !== "object" || msg.island !== PROTOCOL) return;
 	if (msg.type === "hello") {
-		init(frame);
+		if (hasBackend(frame.plugin) && isTauri) {
+			// The state lives in Rust: start the page with its latest value.
+			command("plugin_backend_state", { plugin: frame.plugin.id })
+				.then((value) => states.set(frame.plugin.id, value ?? null))
+				.catch(console.error)
+				.finally(() => init(frame));
+		} else {
+			init(frame);
+		}
 		return;
 	}
 	if (msg.type !== "call" || typeof msg.id !== "number" || typeof msg.method !== "string") return;
@@ -445,9 +499,49 @@ function ownModule(frame: Frame, module: unknown): string {
 
 type Params = Record<string, unknown>;
 
+/** Calls a backend plugin's panel makes that Rust answers; `undefined` for the rest. */
+function handleBackend(frame: Frame, method: string, p: Params): Promise<unknown> | undefined {
+	const plugin = frame.plugin.id;
+	const alarms = (op: string) =>
+		command<unknown[]>("plugin_backend_alarms", {
+			plugin,
+			op,
+			name: typeof p.name === "string" ? p.name : null,
+			delay: typeof p.delay === "number" ? p.delay : null,
+			every: typeof p.every === "number" ? p.every : null,
+		});
+	switch (method) {
+		case "state.set": {
+			if (JSON.stringify(p.value ?? null).length > 256 * 1024) throw new Error("state is too big (256 KB)");
+			states.set(plugin, p.value);
+			toPanels(plugin, "state", p.value, frame);
+			return command("plugin_backend_set_state", { plugin, value: p.value ?? null });
+		}
+		case "backend.send":
+			if (frame.context !== "panel" || !frame.module) throw new Error("only panels send to the backend");
+			return command("plugin_backend_send", { plugin, module: frame.module, message: p.message ?? null });
+		case "alarms.create":
+			return alarms("create").then(() => undefined);
+		case "alarms.clear":
+			return alarms("clear").then(() => undefined);
+		case "alarms.clearAll":
+			return alarms("clearAll").then(() => undefined);
+		case "alarms.list":
+			return alarms("list");
+		default:
+			return undefined;
+	}
+}
+
 async function handle(frame: Frame, method: string, p: Params): Promise<unknown> {
 	const plugin = frame.plugin.id;
+	if (hasBackend(frame.plugin) && isTauri) {
+		const answer = handleBackend(frame, method, p);
+		if (answer) return answer;
+	}
 	switch (method) {
+		case "backend.send":
+			throw new Error("this plugin has no backend");
 		case "view.set":
 			setView(ownModule(frame, p.module), p.view ? sanitizeView(p.view) : null);
 			return;

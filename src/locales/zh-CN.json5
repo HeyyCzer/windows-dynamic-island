@@ -1051,7 +1051,10 @@
     problem: {
       tampered: "安装后它的文件被修改过，因此不会运行。请重新安装。",
       invalid: "无法运行：{error}",
+      backend: "它的后端已停止：{error}。点击重新加载，或关闭后再打开，以重试。",
     },
+    deprecated: "旧格式",
+    deprecatedHint: "使用旧的后台脚本，该功能将在未来版本中移除。需要作者更新它。",
     devMode: {
       title: "开发者模式",
       desc: "直接从包含 plugin.json 的文件夹加载插件。点击“重新加载”即可看到改动。",
