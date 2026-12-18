@@ -15,7 +15,9 @@ The SDK also injects a small stylesheet with the island's look: dark color schem
 await island.ready; // the island answered: locale, settings and state are filled in
 ```
 
-Calls made before that are queued. `island.context` is `"background"` or `"panel"`, and `island.module` is the panel's module id (`null` in the background). A panel is created when its tab opens and destroyed when it closes. Unless it's [persistent](manifest.md#background-on-demand-or-persistent), the background also comes and goes: it's started for an event and stopped when idle. Keep anything that has to survive in `island.state` or `island.storage`.
+This is the API of your **pages**: panels, and the deprecated background page. A WebAssembly backend (SDK 1.2) imports the same features from the `island:plugin` world instead, see [backend.md](backend.md).
+
+Calls made before that are queued. `island.context` is `"background"` or `"panel"`, and `island.module` is the panel's module id (`null` in the background). A panel is created when its tab opens and destroyed when it closes. Unless it's [persistent](manifest.md#backend-on-demand-or-persistent), the background also comes and goes: it's started for an event and stopped when idle. Keep anything that has to survive in `island.state` or `island.storage`.
 
 An on-demand background runs its script from the top every time it starts. Register your listeners (`onAlarm`, `onShortcut`, `state.subscribe`…) on every run: the event that started it is held until you subscribe to it, even after other `await`s.
 
@@ -57,6 +59,17 @@ const off = island.state.subscribe((s) => render(s)); // fires on changes from a
 ```
 
 State is in memory and per plugin: the background and every open panel see the same value. A panel changing it starts an on-demand background. It survives the background stopping when idle, and is gone when the plugin stops (app restart, plugin turned off or updated). Limit: 256 KB as JSON.
+
+## Backend (SDK 1.2)
+
+Panels of a plugin with a [backend](backend.md) talk to it with messages: any JSON value, up to 256 KB.
+
+```js
+await island.backend.send({ type: "refresh" }); // the backend gets event.message(module, json)
+const off = island.backend.onMessage((message) => render(message)); // from panels.send
+```
+
+Shared state works as with a background: `island.state.set` reaches the backend as `event.state-changed`, and its `state.set` reaches every panel. Alarms created from a panel are delivered to the backend.
 
 ## Settings
 

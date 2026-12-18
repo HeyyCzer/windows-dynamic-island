@@ -7,6 +7,7 @@ Plugins add modules (tabs) to the island, along with their own settings, global 
 | This page | How plugins work, quickstart |
 | [manifest.md](manifest.md) | `plugin.json`, field by field |
 | [sdk.md](sdk.md) | The `island` API your code calls |
+| [backend.md](backend.md) | WebAssembly backends: the runtime, the API, writing one |
 | [permissions.md](permissions.md) | What a plugin may do, and how it's enforced |
 | [publishing.md](publishing.md) | Source repositories, `island-plugins.json`, packaging, releases |
 
@@ -32,7 +33,7 @@ A plugin is a small website: HTML, JavaScript and CSS, plus a `plugin.json` that
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-- **Background** (optional): a script that reacts to alarms, shortcuts, settings and panels, and tells the island what to show while it's closed with `island.setView()`. It runs only when there's something to do and stops when idle, unless the manifest makes it [persistent](manifest.md#background-on-demand-or-persistent).
+- **Backend** (optional, SDK 1.2): a WebAssembly component the app runs in Rust. It reacts to alarms, shortcuts, settings and panels, and tells the island what to show while it's closed. It runs only when there's something to do and stops when idle, unless the manifest makes it [persistent](manifest.md#backend-on-demand-or-persistent). See [backend.md](backend.md). The older **background** script (a hidden page) is deprecated and goes away in 2.0.
 - **Modules**: tabs in the island. Each can have a **panel**, an HTML page shown in the tab's area when it's open. The pill, bubble and tab icon are *declarative*: you describe them (text, icon, color, priority) and the island draws them, so they look native and cost nothing while the island is closed.
 - **SDK**: the app injects `window.island` into every page of your plugin before your own scripts run. There's nothing to bundle, and the version always matches the app.
 

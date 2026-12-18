@@ -18,6 +18,7 @@ The marketplace shows them in plain words before installing ("Connect to api.git
 | `provider:<id>` | Read the state of a built-in module: `music`, `monitor` |
 | `launch:<target>` | Start an exe, or the app that opens a URI scheme (SDK 1.1) |
 | `media:control` | Play, pause and skip in media sessions (SDK 1.1) |
+| `pipe:<name>` | Talk to a local app over its named pipes (SDK 1.2, backends only). Only names on the list below |
 
 `fs:read` patterns start with `$HOME`, `$APPDATA`, `$LOCALAPPDATA`, `$DOCUMENTS` or `$PROGRAMFILES`:
 
@@ -38,6 +39,14 @@ Wildcards can only be the last part (`*` or `**`), and `..` isn't allowed.
 
 There's no list of approved apps: running an exe is as powerful as it sounds, and the user takes that risk knowingly. Grants are stored as the exact text, so an update that changes a target (another exe, another folder) is a new permission and asks again.
 
+`pipe:` takes a name from a fixed list, not free text: a free pipe name could reach services you can't judge, like an elevated updater's.
+
+| Permission | Opens | Shown as |
+|---|---|---|
+| `pipe:discord-ipc` | `\\.\pipe\discord-ipc-0` … `discord-ipc-9` | Talk to Discord on this PC |
+
+The app only moves bytes: what goes through the pipe is up to the plugin.
+
 These don't need permissions: the plugin's own storage, settings, state, translations and views, opening or closing the island, and its own shortcuts.
 
 **Ask for as little as you can.** Name exact hosts, not wildcards, and the narrowest folder that works. Users read this list.
@@ -50,8 +59,9 @@ Several layers, so a mistake in one doesn't open everything:
 2. **Content Security Policy** on every file the `plugin://` protocol serves. It allows only the plugin's own files and the SDK: `connect-src 'none'` blocks fetch, XHR, WebSocket and EventSource, remote images, fonts and media are blocked, and so are frames and workers. The SDK also removes WebRTC, which CSP doesn't cover.
 3. **Navigation guard.** On Windows, a plugin frame can't navigate away from the `plugin://` protocol.
 4. **No app API.** The app's IPC isn't available inside plugin frames. A plugin only reaches the app through `postMessage` to the island's host, which identifies it by the frame the message came from, never by anything the message claims.
-5. **The backend checks again.** Network, file and clipboard calls are checked in Rust against the permissions the user granted, so even a bug in the host can't widen them. Network requests don't follow redirects, so a granted host can't bounce the plugin elsewhere.
-6. **Integrity.**
+5. **The app checks again.** Network, file and clipboard calls are checked in Rust against the permissions the user granted, so even a bug in the host can't widen them. Network requests don't follow redirects, so a granted host can't bounce the plugin elsewhere.
+6. **WebAssembly backends** (SDK 1.2) can only call the functions the app imports into them, each checked against the grants in Rust. WASI's filesystem and sockets are linked with no folders and no network, so they reach nothing. Each backend has 64 MB of memory and 1 second per call; three traps in a minute suspend it until you reload it. See [backend.md](backend.md).
+7. **Integrity.**
    - When installing, the package's SHA-256 has to match the one in the source's index, or nothing is unpacked.
    - Unpacking rejects entries that would land outside the plugin's folder, links, and oversized archives.
    - The SHA-256 of every file is recorded. At every start, a plugin whose files changed or went missing doesn't load ("its files changed after it was installed"), and every file served to it is checked against its hash again.
