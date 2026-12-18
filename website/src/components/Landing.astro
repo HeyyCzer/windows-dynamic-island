@@ -2,8 +2,7 @@
 import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import Island from "./Island.astro";
-import { DOWNLOAD, REPO, STORE, href, strings, type Lang } from "../i18n";
-import pkg from "../../../package.json";
+import { DOWNLOAD, REPO, STORE, VERSION, href, strings, type Lang } from "../i18n";
 
 import demo from "../../../docs/demo.gif";
 
@@ -110,7 +109,7 @@ const looks = [lookDynamic, lookClassic, lookMono, lookAurora];
   </main>
 
   <footer class="wrap footer">
-    <a href={DOWNLOAD}>{t.footer.version}: v{pkg.version}</a>
+    {VERSION && <a href={DOWNLOAD}>{t.footer.version}: v{VERSION}</a>}
     <a href={href(lang, "privacy")}>{t.footer.privacy}</a>
     <a href={`${REPO}/issues`}>{t.footer.issues}</a>
     <a href={href(t.otherLang.lang)} hreflang={t.otherLang.lang} lang={t.otherLang.lang}>{t.otherLang.label}</a>
