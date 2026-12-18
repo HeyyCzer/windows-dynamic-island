@@ -1,8 +1,12 @@
-"""Island for Windows client (standard library only).
+# Python
 
-    from island import notify, activity, remove
-    notify("Treino finalizado", subtitle="loss 0.031", icon="check", color="#30D158")
-"""
+A client using only the standard library (Python 3.8+). See the [API reference](README.md) for what each field does.
+
+## Client
+
+Save as `island.py`:
+
+```python
 import json
 import os
 import urllib.parse
@@ -33,14 +37,26 @@ def activity(id, title=None, subtitle=None, icon="info", color=None, progress=No
 
 
 def remove(id):
-    return _call("DELETE", f"/activity/{urllib.parse.quote(id)}")
+    return _call("DELETE", f"/activity/{urllib.parse.quote(id, safe='')}")
 
 
-if __name__ == "__main__":
-    import time
+def status():
+    return _call("GET", "/status")
+```
 
-    for step in range(11):
-        activity("py-train", title="Treinando modelo", icon="code", color="#BF5AF2", progress=step / 10)
-        time.sleep(0.3)
-    remove("py-train")
-    notify("Training finished", subtitle="Accuracy: 98.2%", icon="check", color="#30D158")
+`urlopen` raises `urllib.error.HTTPError` on a `400` or `404` (for example, removing an id that doesn't exist), and `URLError` when the island isn't running.
+
+## Usage
+
+Progress while training a model, then a notification with the result:
+
+```python
+import time
+from island import activity, notify, remove
+
+for step in range(11):
+    activity("train", title="Training model", icon="code", color="#BF5AF2", progress=step / 10)
+    time.sleep(0.3)
+remove("train")
+notify("Training finished", subtitle="Accuracy: 98.2%", icon="check", color="#30D158")
+```
