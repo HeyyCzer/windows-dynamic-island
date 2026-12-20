@@ -8,11 +8,10 @@
  * published. An absolute `https://` URL is used as is.
  */
 
-// `location` is missing outside a page (unit tests), where `DEV` may still be set.
-export const MEDIA_BASE =
-	import.meta.env?.DEV && typeof location !== "undefined"
-		? `${location.origin}/docs/whats-new/`
-		: "https://island.heyyczer.com/whats-new/";
+/** The dev server's origin in a dev build; `location` is missing outside a page (unit tests), where `DEV` may still be set. */
+const DEV_ORIGIN = import.meta.env?.DEV && typeof location !== "undefined" ? location.origin : null;
+
+export const MEDIA_BASE = DEV_ORIGIN ? `${DEV_ORIGIN}/docs/whats-new/` : "https://island.heyyczer.com/whats-new/";
 
 export type Media =
 	| { kind: "image"; src: string }
@@ -30,7 +29,7 @@ export function toMedia(src: string): Media | null {
 	} catch {
 		return null;
 	}
-	const devServer = import.meta.env?.DEV && url.origin === location.origin;
+	const devServer = url.origin === DEV_ORIGIN;
 	if (url.protocol !== "https:" && !devServer) return null;
 
 	const id = youtubeId(url);
