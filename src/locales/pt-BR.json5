@@ -634,6 +634,12 @@
   },
   appearance: {
     title: "Aparência",
+    tabStyle: {
+      label: "Troca de módulos",
+      desc: "A barra de abas da ilha aberta, ou só pontinhos de página (troque com a roda do mouse).",
+      tabs: "Abas",
+      dots: "Pontinhos",
+    },
     style: {
       label: "Estilo",
       desc: "Como a ilha aparece na sua tela.",

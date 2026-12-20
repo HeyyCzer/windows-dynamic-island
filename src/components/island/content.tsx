@@ -5,6 +5,7 @@ import { type IslandController, LAUNCHER } from "../../core/useIslandController"
 import { IdleClock } from "../IdleClock";
 import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
+import { PageDots } from "./PageDots";
 import { Tabs } from "./Tabs";
 
 /**
@@ -35,23 +36,33 @@ export function islandContent(ctl: IslandController, look: Appearance, v: Varian
 	}
 
 	if ((mode === "expanded" || mode === "peek") && (focused || ctl.launcher)) {
-		const tabs = mode === "expanded" && (
-			<Tabs
-				entries={ctl.tabs}
-				current={ctl.tab}
-				onSelect={ctl.setTab}
-				iconsOnly={windows}
-				bottom={v.tabsAtBottom}
-				transition={v.shellSpring}
-				extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
-				pinned={ctl.pinned}
-				onPin={ctl.setPinned}
-			/>
-		);
+		const tabs =
+			mode === "expanded" &&
+			(look.pageDots ? (
+				<PageDots entries={ctl.tabs} current={ctl.tab} onSelect={ctl.setTab} transition={v.shellSpring} />
+			) : (
+				<Tabs
+					entries={ctl.tabs}
+					current={ctl.tab}
+					onSelect={ctl.setTab}
+					iconsOnly={windows}
+					bottom={v.tabsAtBottom}
+					transition={v.shellSpring}
+					extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
+					pinned={ctl.pinned}
+					onPin={ctl.setPinned}
+				/>
+			));
 		return {
 			key: ctl.launcher ? `big:${LAUNCHER}` : `big:${focused?.module.id}`,
 			node: (
-				<div className={cn("flex h-full flex-col px-5 pt-3.5 pb-4.5", v.tabsAtBottom && "pb-2")}>
+				<div
+					className={cn(
+						"flex h-full flex-col px-5 pt-3.5 pb-4.5",
+						v.tabsAtBottom && "pb-2",
+						look.pageDots && mode === "expanded" && "pb-1.5",
+					)}
+				>
 					{!v.tabsAtBottom && tabs}
 					<div className="min-h-0 flex-1">
 						{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}

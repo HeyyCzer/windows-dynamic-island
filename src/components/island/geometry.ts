@@ -80,7 +80,16 @@ export const BUBBLE_GAP = 10;
 /** Gap between ambient bubbles (px). */
 const AMBIENT_GAP = 8;
 
+/** Height of the page dots row that can replace the tab bar (px). */
+const DOTS_BAR = 18;
+
 export function variantOf(look: Appearance, dock?: Dock): Variant {
+	const v = baseVariant(look, dock);
+	// Page dots always sit under the content, in a much shorter row.
+	return look.pageDots ? { ...v, tabBar: DOTS_BAR, tabsAtBottom: true } : v;
+}
+
+function baseVariant(look: Appearance, dock?: Dock): Variant {
 	if (look.style !== "windows") return DYNAMIC;
 	const windows = { ...WINDOWS, tabsAtBottom: look.tabsPosition === "bottom" };
 	if (!dock?.taskbar) return windows;

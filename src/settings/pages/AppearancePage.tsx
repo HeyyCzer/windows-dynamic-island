@@ -181,6 +181,19 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 			</motion.section>
 
 			<Card>
+				<Row label={t(appearanceSettings.tabStyle.label)} desc={t("appearance.tabStyle.desc")}>
+					<Segmented
+						options={[
+							{ value: "tabs", label: t("appearance.tabStyle.tabs") },
+							{ value: "dots", label: t("appearance.tabStyle.dots") },
+						]}
+						value={readSetting(values, appearanceSettings.tabStyle)}
+						onChange={(value) => setSetting(appearanceSettings.tabStyle, value)}
+					/>
+				</Row>
+			</Card>
+
+			<Card>
 				<Row as="label" label={t("appearance.hide.label")} desc={t("appearance.hide.desc")}>
 					<Toggle checked={hidden} onChange={(v) => setSetting(ISLAND_HIDDEN_KEY, v)} />
 				</Row>

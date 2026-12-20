@@ -674,6 +674,12 @@
   // Appearance page (settings): island style and rim
   appearance: {
     title: "Appearance",
+    tabStyle: {
+      label: "Switching modules",
+      desc: "The open island's tab bar, or just page dots (switch with the mouse wheel).",
+      tabs: "Tabs",
+      dots: "Page dots",
+    },
     style: {
       label: "Style",
       desc: "How the island looks on your screen.",

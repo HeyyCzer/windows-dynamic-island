@@ -322,6 +322,13 @@ export const appearanceSettings = {
 		description: "appearance.glass.desc",
 		default: "off" as GlassLevel,
 	} satisfies SettingDef<GlassLevel>,
+	/** The open island's module switcher: the tab bar, or just page dots (switch with the wheel). */
+	tabStyle: {
+		key: "appearance.tabStyle",
+		label: "appearance.tabStyle.label",
+		description: "appearance.tabStyle.desc",
+		default: "tabs" as "tabs" | "dots",
+	} as SettingDef<"tabs" | "dots">,
 	idleClock: {
 		key: "appearance.idleClock",
 		label: "appearance.idleClock.label",

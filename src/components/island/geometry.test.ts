@@ -16,6 +16,13 @@ describe("geometry", () => {
 		expect(g.height).toBe(MAX_HEIGHT);
 	});
 
+	test("page dots take a shorter row than the tab bar, always under the content", () => {
+		const dots = variantOf({ style: "dynamic", pageDots: true } as Appearance);
+		expect(dots.tabBar).toBeLessThan(v.tabBar);
+		expect(dots.tabsAtBottom).toBe(true);
+		expect(geometry(dots, look, "expanded", { width: 560, height: 200 }, undefined).height).toBe(200 + dots.tabBar);
+	});
+
 	test("peek has no tab bar and is clamped too", () => {
 		expect(geometry(v, look, "peek", { width: 560, height: 200 }, undefined).height).toBe(200);
 		expect(geometry(v, look, "peek", { width: 560, height: 900 }, undefined).height).toBe(MAX_HEIGHT);

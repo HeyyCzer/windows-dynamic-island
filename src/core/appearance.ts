@@ -51,6 +51,8 @@ export const THICKNESSES = [1, 2, 3] as const;
 export interface Appearance {
 	style: IslandStyle;
 	tabsPosition: "top" | "bottom";
+	/** Page dots instead of the tab bar. */
+	pageDots: boolean;
 	/** Gradient stops; empty = classic hairline. */
 	rim: string[];
 	thickness: number;
@@ -73,6 +75,7 @@ export function useAppearance(): Appearance {
 	return {
 		style,
 		tabsPosition,
+		pageDots: readSetting(s, appearanceSettings.tabStyle) === "dots",
 		rim: borderColors(readSetting(s, appearanceSettings.border), readSetting(s, appearanceSettings.customColors)),
 		thickness: Math.min(3, Math.max(1, Number(readSetting(s, appearanceSettings.thickness)) || 2)),
 		animate: readSetting(s, appearanceSettings.animate),
