@@ -148,4 +148,14 @@ export interface PluginView {
 	activityKey?: string;
 	attention?: boolean;
 	hidden?: boolean;
+	alert?: PluginAlert;
+}
+
+/** See `PluginAlert` in the SDK. */
+export interface PluginAlert {
+	title: Segment[];
+	text: Segment[];
+	icon?: string;
+	width: number;
+	actions: { id: string; label: string; primary: boolean }[];
 }

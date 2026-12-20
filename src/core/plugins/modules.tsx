@@ -5,15 +5,16 @@
  * plus its panel page in a sandboxed frame.
  */
 import { useMemo } from "react";
+import { AlertButton, AlertText } from "../../components/island/alert";
 import { PluginFrame } from "../../components/plugins/PluginFrame";
 import { PluginIcon, Segments } from "../../components/plugins/Segments";
 import { modules as builtinModules } from "../../modules";
 import { useT } from "../i18n";
 import { inOrder, layoutSettings, readSetting, useSettings } from "../settings";
 import type { IslandModule, ModuleEntry, ModuleView } from "../types";
-import { usePluginViews } from "./host";
+import { alertAction, usePluginViews } from "./host";
 import { isRunnable, pluginKey, pluginModuleId, pluginUrl, usePluginGeneration, usePlugins } from "./store";
-import type { PluginInfo, PluginModuleDef, PluginView } from "./types";
+import type { PluginAlert, PluginInfo, PluginModuleDef, PluginView } from "./types";
 
 /** Never called: the controller takes plugin views from `usePluginEntries`. */
 const noView = (): ModuleView => {
@@ -110,5 +111,47 @@ function toView(module: IslandModule, view: PluginView | undefined, title: strin
 		activityKey: view?.activityKey,
 		attention: view?.attention,
 		hidden: view?.hidden,
+		alert: view?.alert && {
+			content: <PluginAlertRow pluginId={plugin.id} module={def.id} alert={view.alert} />,
+			width: view.alert.width,
+			// Nothing to press: just news, hovering opens the panel.
+			opensOnHover: !view.alert.actions.length,
+		},
 	};
+}
+
+/** A plugin's alert: its icon, two lines of segments and up to two buttons. */
+function PluginAlertRow({ pluginId, module, alert }: { pluginId: string; module: string; alert: PluginAlert }) {
+	return (
+		<>
+			{alert.icon && (
+				<span className="grid size-9 flex-none place-items-center rounded-xl bg-white/8">
+					<PluginIcon pluginId={pluginId} path={alert.icon} size={20} />
+				</span>
+			)}
+			<AlertText
+				title={
+					<span className="flex min-w-0 items-center gap-1.5">
+						<Segments pluginId={pluginId} segments={alert.title} />
+					</span>
+				}
+				subtitle={
+					alert.text.length ? (
+						<span className="flex min-w-0 items-center gap-1.5">
+							<Segments pluginId={pluginId} segments={alert.text} />
+						</span>
+					) : undefined
+				}
+			/>
+			{alert.actions.map((a) => (
+				<AlertButton
+					key={a.id}
+					color={a.primary ? "#0a84ff" : undefined}
+					onClick={() => alertAction(pluginId, module, a.id)}
+				>
+					{a.label}
+				</AlertButton>
+			))}
+		</>
+	);
 }

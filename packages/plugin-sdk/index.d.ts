@@ -47,6 +47,26 @@ export interface PluginView {
 	attention?: boolean;
 	/** Leave this module out of the tab bar for now. */
 	hidden?: boolean;
+	/**
+	 * SDK 1.3. Shown instead of the panel when the island peeks on this module
+	 * (`activityKey` changed): one line, no tab bar. A click on its background
+	 * opens the panel; without `actions`, hovering does too.
+	 */
+	alert?: PluginAlert;
+}
+
+/** A one-line alert (`PluginView.alert`). */
+export interface PluginAlert {
+	/** First line (up to 4 segments). Required. */
+	title: Segment | Segment[];
+	/** Second, dimmed line. */
+	text?: Segment | Segment[];
+	/** Image in the package, shown on the left. */
+	icon?: string;
+	/** 240–520 px (default 400). */
+	width?: number;
+	/** Up to 2 buttons; pressing one calls `onAlertAction` with its `id`. */
+	actions?: { id: string; label: string; primary?: boolean }[];
 }
 
 export interface FetchInit {
@@ -84,7 +104,7 @@ export interface AlarmInfo {
 export type MediaAction = "play" | "pause" | "toggle" | "next" | "previous";
 
 export interface IslandSDK {
-	/** SDK version the runtime implements (`"1.2"`). */
+	/** SDK version the runtime implements (`"1.3"`). */
 	readonly sdk: string;
 	/** Resolves once the island has answered; calls made before are queued. */
 	readonly ready: Promise<IslandSDK>;
@@ -134,6 +154,8 @@ export interface IslandSDK {
 
 	/** A shortcut from `plugin.json` was pressed (its `id`). */
 	onShortcut(callback: (id: string) => void): Unsubscribe;
+	/** SDK 1.3: a button of a module's alert was pressed. */
+	onAlertAction(callback: (event: { module: string; action: string }) => void): Unsubscribe;
 
 	/**
 	 * Timers kept by the island, delivered to the background with `onAlarm`.

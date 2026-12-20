@@ -48,6 +48,29 @@ island.setView("timer", {
 island.setView("timer", null); // back to nothing
 ```
 
+### Alert (SDK 1.3)
+
+When the island peeks on your module (its `activityKey` changed), an `alert` takes the place of the panel: one line, no tab bar. A click on its background opens the panel; without buttons, hovering does too.
+
+```js
+island.setView("timer", {
+  activityKey: "done:42",
+  alert: {
+    title: { text: "Focus done", bold: true },
+    text: "Take 5 minutes",            // second, dimmed line
+    icon: "icons/tomato.svg",
+    width: 400,                         // 240–520 px
+    actions: [                          // up to 2
+      { id: "snooze", label: "+5 min" },
+      { id: "break", label: "Break", primary: true },
+    ],
+  },
+});
+island.onAlertAction(({ module, action }) => { … });
+```
+
+Only pages have alerts for now; a WebAssembly backend can't set one yet.
+
 A *segment* is a string or `{ text, icon, color, bold, mono, dim }`, and `left`/`right` take one or a list (up to 4). Icons are paths in your package. Colors are `#rgb`, `#rrggbb`, `#rrggbbaa` or `rgb()`/`rgba()`. Anything else is dropped. The island only draws compact content while `active` is set. For reference, built-in modules use 30 (notifications), 50 (music playing), 60 (an AI agent working), 75 (just copied) and 90 (an AI agent waiting on you).
 
 ## State shared by your pages

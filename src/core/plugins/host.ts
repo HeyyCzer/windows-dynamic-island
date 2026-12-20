@@ -23,10 +23,10 @@ import { command, getProvider, isTauri, onEvent, subscribeProviders } from "../b
 import { languageSetting, matchLocale, resolveLocale } from "../i18n";
 import { getSettings, readSetting, setSetting, subscribeSettings, type Values } from "../settings";
 import { pluginModuleId, pluginSettingKey } from "./store";
-import type { PluginInfo, PluginSettingDef, PluginView, Segment } from "./types";
+import type { PluginAlert, PluginInfo, PluginSettingDef, PluginView, Segment } from "./types";
 
 const PROTOCOL = 1;
-const SDK = "1.2";
+const SDK = "1.3";
 
 export type FrameContext = "background" | "panel";
 
@@ -239,6 +239,13 @@ function toPanels(pluginId: string, name: string, data: unknown, except?: Frame)
 	for (const frame of framesOf(pluginId)) {
 		if (frame.context === "panel" && frame !== except) event(frame, name, data);
 	}
+}
+
+/** A button of a module's alert was pressed: tell the background and the open panels (`onAlertAction`). */
+export function alertAction(pluginId: string, module: string, action: string) {
+	const data = { module, action };
+	toPanels(pluginId, "alertAction", data);
+	toBackground(pluginId, "alertAction", data);
 }
 
 // ---------------------------------------------------------------------------
@@ -683,6 +690,28 @@ function sanitizeSegments(s: unknown): Segment[] {
 		.filter((x): x is Segment => x !== null);
 }
 
+const MAX_ALERT_ACTIONS = 2;
+
+function sanitizeAlert(raw: unknown): PluginAlert | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const a = raw as Record<string, unknown>;
+	const title = sanitizeSegments(a.title);
+	if (!title.length) return undefined;
+	const actions = (Array.isArray(a.actions) ? a.actions : []).flatMap((x) => {
+		const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+		const id = short(o.id, 40);
+		const label = short(o.label, 24);
+		return id && label ? [{ id, label, primary: o.primary === true }] : [];
+	});
+	return {
+		title,
+		text: sanitizeSegments(a.text),
+		icon: short(a.icon, 200),
+		width: clamp(a.width, 240, 520, 400),
+		actions: actions.slice(0, MAX_ALERT_ACTIONS),
+	};
+}
+
 /** Only what the island knows how to draw, within bounds. */
 function sanitizeView(raw: unknown): PluginView {
 	const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -703,5 +732,6 @@ function sanitizeView(raw: unknown): PluginView {
 		activityKey: short(v.activityKey, 120),
 		attention: v.attention === true,
 		hidden: v.hidden === true,
+		alert: sanitizeAlert(v.alert),
 	};
 }

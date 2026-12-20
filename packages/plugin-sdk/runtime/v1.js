@@ -10,7 +10,7 @@
  * Types: `@windows-island/plugin-sdk` (packages/plugin-sdk/index.d.ts).
  */
 (() => {
-	const SDK = "1.2";
+	const SDK = "1.3";
 	const PROTOCOL = 1;
 
 	if (window.parent === window) {
@@ -244,6 +244,8 @@
 
 		/** A global shortcut declared in plugin.json was pressed. */
 		onShortcut: (callback) => on("shortcut", callback),
+		/** SDK 1.3: a button of a module's alert was pressed. */
+		onAlertAction: (callback) => on("alertAction", callback),
 
 		/** Timers kept by the island: they fire (and start the background) while it's stopped. */
 		alarms: Object.freeze({
