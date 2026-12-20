@@ -812,6 +812,11 @@
   // Ask Claude 模块
   ask: {
     title: "Ask Claude",
+    // Switch on the AI Agents settings page
+    enable: {
+      label: "问 Claude",
+      desc: "在岛内与 Claude 对话，就在代理摘要旁边。",
+    },
     // Button in the AI Agents tab that swaps the summary and the chat
     toggle: {
       chat: "问 Claude",

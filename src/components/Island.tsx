@@ -31,7 +31,7 @@ import { useHitRects } from "../core/useHitRects";
 import { useIslandController } from "../core/useIslandController";
 import { useIslandDrag } from "../core/useIslandDrag";
 import { modules } from "../modules";
-import { requestAskFocus } from "../modules/ask/store";
+import { openAsk, useAskEnabled } from "../modules/ask/store";
 import { requestFindFocus } from "../modules/find/store";
 import { AmbientBubbles, SecondaryBubble } from "./island/Bubbles";
 import { islandContent } from "./island/content";
@@ -86,8 +86,9 @@ export function Island() {
 		onDragChange: ctl.lockHover,
 	});
 
-	// Global shortcut: the page opens (controller) and its input takes the keyboard.
-	useTauriEvent("island://ask", requestAskFocus);
+	// Global shortcuts: the page opens and its input takes the keyboard ("Find": the controller opens it).
+	const askEnabled = useAskEnabled();
+	useTauriEvent("island://ask", () => askEnabled && openAsk(ctl));
 	useTauriEvent("island://find", requestFindFocus);
 
 	const api: IslandApi = useMemo(

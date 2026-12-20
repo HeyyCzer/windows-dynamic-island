@@ -8,16 +8,19 @@ import type { ModuleEntry } from "../../core/types";
 import { LAUNCHER } from "../../core/useIslandController";
 import { MAX_VISIBLE_TABS, tabWindow } from "./tabWindow";
 
-/** How much of the next tab shows, cut off, past an edge that hides more tabs. */
-const PEEK = 14;
-/** How far the edge fade reaches into the strip. */
-const FADE = 24;
+/**
+ * How much of the next tab shows, cut off, past an edge that hides more tabs,
+ * and how far the edge fade reaches into the strip. Round icon tabs show more
+ * of it under a shorter fade: otherwise only a sliver of the icon is left, too
+ * faint to see, and the spot reads as an empty (yet clickable) gap.
+ */
+const EDGE = { text: { peek: 14, fade: 24 }, icons: { peek: 20, fade: 12 } };
 
 /** Fades the strip's clipped edges out, so the tabs never butt into the buttons beside them. */
-function edgeMask(left: boolean, right: boolean) {
+function edgeMask(left: boolean, right: boolean, fade: number) {
 	if (!left && !right) return undefined;
-	const from = left ? `transparent 0, #000 ${FADE}px` : "#000 0";
-	const to = right ? `#000 calc(100% - ${FADE}px), transparent 100%` : "#000 100%";
+	const from = left ? `transparent 0, #000 ${fade}px` : "#000 0";
+	const to = right ? `#000 calc(100% - ${fade}px), transparent 100%` : "#000 100%";
 	return `linear-gradient(to right, ${from}, ${to})`;
 }
 
@@ -89,6 +92,7 @@ export function Tabs({
 }) {
 	const t = useT();
 	const s = tabs({ iconsOnly, bottom });
+	const edge = iconsOnly ? EDGE.icons : EDGE.text;
 	const pill = <motion.span layoutId="tab-pill" className={s.pill()} transition={transition} />;
 
 	// Too many modules: show a window of them that slides along with the selection.
@@ -109,8 +113,8 @@ export function Tabs({
 		const first = items?.[start] as HTMLElement | undefined;
 		const last = items?.[end - 1] as HTMLElement | undefined;
 		if (!first || !last) return setFrame(null);
-		const left = hiddenLeft ? first.offsetLeft - PEEK : 0;
-		const width = last.offsetLeft + last.offsetWidth + (hiddenRight ? PEEK : 0) - left;
+		const left = hiddenLeft ? first.offsetLeft - edge.peek : 0;
+		const width = last.offsetLeft + last.offsetWidth + (hiddenRight ? edge.peek : 0) - left;
 		setFrame((f) => (f?.left === left && f.width === width ? f : { left, width }));
 	});
 
@@ -132,7 +136,7 @@ export function Tabs({
 			<div
 				ref={clipRef}
 				className={s.clip()}
-				style={{ width: frame?.width, maskImage: edgeMask(hiddenLeft, hiddenRight || squeezed) }}
+				style={{ width: frame?.width, maskImage: edgeMask(hiddenLeft, hiddenRight || squeezed, edge.fade) }}
 			>
 				<motion.div
 					ref={rowRef}

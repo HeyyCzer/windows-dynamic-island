@@ -62,6 +62,9 @@ function ModuleSettings({ module, values }: { module: IslandModule; values: Reco
 				)}
 				<Card>
 					<ShortcutRow id={moduleShortcutId(module)} values={values} />
+					{module.shortcuts?.map((id) => (
+						<ShortcutRow key={id} id={id} values={values} />
+					))}
 				</Card>
 				{Section &&
 					(module.settingsSectionCards ? (

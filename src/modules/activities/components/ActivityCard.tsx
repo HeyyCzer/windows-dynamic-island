@@ -3,13 +3,14 @@ import { Badge } from "../../../components/Glyph";
 import { providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useIsland } from "../../../core/island";
+import { openAsk } from "../../ask/store";
 import { ACTIVITIES_PROVIDER, type Activity } from "../types";
 
 /** Opens what an activity points to: its link or app, or the module it came from. */
 export function useOpenActivity() {
 	const island = useIsland();
 	return (a: Activity) => {
-		if (a.source === "ask") island.expand("ask");
+		if (a.source === "ask") openAsk(island);
 		else if (a.action) providerAction(ACTIVITIES_PROVIDER, "open", a.id);
 	};
 }

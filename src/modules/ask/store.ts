@@ -1,6 +1,6 @@
 import { providerAction } from "../../core/bridge";
 import { createStore } from "../../core/island";
-import { moduleEnabled, useSetting } from "../../core/settings";
+import { moduleEnabled, readSetting, type SettingDef, useSettings } from "../../core/settings";
 
 /** Mirrors `Attachment` in `src-tauri/src/providers/ask/mod.rs`. */
 export interface Attachment {
@@ -27,14 +27,33 @@ export interface AskState {
 }
 
 export const ASK_PROVIDER = "ask";
-/** The tab "Ask Claude" is a page of, when that module is on. */
+/** "Ask Claude" is a page of the AI Agents tab. */
 export const AGENTS_MODULE = "ai-agents";
-
-/** "Ask Claude" is turned on: other modules offer to send it things. */
-export const useAskEnabled = () => useSetting(moduleEnabled({ id: ASK_PROVIDER, title: "ask.title" }));
 export const CLAUDE_ORANGE = "#D97757";
-/** The AI Agents module is on: "Ask Claude" lives in its tab. */
-export const useAgentsEnabled = () => useSetting(moduleEnabled({ id: AGENTS_MODULE, title: "agents.title" }));
+
+const agentsEnabled = moduleEnabled({ id: AGENTS_MODULE, title: "agents.title" });
+/** The chat's own switch, on the AI Agents settings page (the key it had as a module of its own). */
+export const askChatSetting: SettingDef = {
+	key: "module.ask.enabled",
+	label: "ask.enable.label",
+	description: "ask.enable.desc",
+	default: true,
+};
+
+/** "Ask Claude" is on (AI Agents and its chat): other modules offer to send it things. */
+export const askEnabledIn = (values: Record<string, unknown>) =>
+	readSetting(values, agentsEnabled) && readSetting(values, askChatSetting);
+export const useAskEnabled = () => askEnabledIn(useSettings());
+
+/** The AI Agents tab shows the chat instead of the agents' summary. */
+export const askPage = createStore(false);
+
+/** Opens the chat page of the AI Agents tab, its input taking the keyboard. */
+export function openAsk(island: { expand: (moduleId?: string) => void }) {
+	askPage.set(true);
+	requestAskFocus();
+	island.expand(AGENTS_MODULE);
+}
 
 /** Goes with the next question (screenshots, dropped files, shelf items). */
 export const pendingAttachments = createStore<Attachment[]>([]);

@@ -5,7 +5,7 @@ import { providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
 import { draggingFiles, useIsland } from "../../../core/island";
-import { attachFiles, requestAskFocus, useAskEnabled } from "../../ask/store";
+import { attachFiles, openAsk, useAskEnabled } from "../../ask/store";
 import { SHELF_PROVIDER, type ShelfItem, type ShelfState, shelfAction } from "../actions";
 
 const DRAG_THRESHOLD = 5;
@@ -93,8 +93,7 @@ function Tile({ item }: { item: ShelfItem }) {
 					title={t("shelf.ask")}
 					onClick={() => {
 						attachFiles([item.path]);
-						requestAskFocus();
-						island.expand("ask");
+						openAsk(island);
 					}}
 				>
 					<MessageCircleIcon size={10} />

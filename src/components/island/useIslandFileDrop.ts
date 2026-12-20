@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { draggingFiles } from "../../core/island";
 import { useFileDrop } from "../../core/useFileDrop";
 import type { IslandController } from "../../core/useIslandController";
-import { attachFiles } from "../../modules/ask/store";
+import { AGENTS_MODULE, askPage, attachFiles } from "../../modules/ask/store";
 import { addToShelf } from "../../modules/shelf/actions";
 
 /**
@@ -13,7 +13,7 @@ import { addToShelf } from "../../modules/shelf/actions";
 export function useIslandFileDrop(ctl: IslandController) {
 	const live = useRef(ctl);
 	live.current = ctl;
-	const asking = () => live.current.mode === "expanded" && live.current.tab === "ask";
+	const asking = () => live.current.mode === "expanded" && live.current.tab === AGENTS_MODULE && askPage.get();
 
 	useFileDrop({
 		onEnter: () => {

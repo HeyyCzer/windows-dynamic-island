@@ -127,9 +127,8 @@ export function useIslandController(modules: IslandModule[]) {
 
 	// The pinned video went back to the island: show the player for a moment.
 	useTauriEvent("pip://return", () => peek("music", { full: true }));
-	// Global shortcuts (`core/shortcuts.ts`) open "Ask Claude" and "Find on screen".
+	// Global shortcuts (`core/shortcuts.ts`) open "Find on screen" ("Ask Claude": `Island.tsx`).
 	const enabled = (id: string) => entries.some((e) => e.module.id === id);
-	useTauriEvent("island://ask", () => enabled("ask") && expand("ask"));
 	useTauriEvent("island://find", () => enabled("find") && expand("find"));
 	useTauriEvent<string>("island://open-module", (id) => enabled(id) && expand(id));
 	const onPointer = useCallback(

@@ -6,7 +6,7 @@ import { cn } from "../../../core/cn";
 import { type Translate, useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import { formatAgo, useNow } from "../../ai-agents/common/format";
-import { attachFiles, draftRequest, requestAskFocus, useAskEnabled } from "../../ask/store";
+import { attachFiles, draftRequest, openAsk, useAskEnabled } from "../../ask/store";
 import { addToShelf } from "../../shelf/actions";
 import { CLIPBOARD_PROVIDER, CLIPBOARD_YELLOW, type ClipboardState, type ClipItem, clipAction } from "../types";
 
@@ -103,8 +103,7 @@ function useItemActions(item: ClipItem) {
 						const paths = await clipAction<string[]>("keep", item.id);
 						if (paths?.length) await attachFiles(paths);
 					}
-					requestAskFocus();
-					island.expand("ask");
+					openAsk(island);
 				}
 			: undefined,
 		open: () => clipAction("open", item.id),

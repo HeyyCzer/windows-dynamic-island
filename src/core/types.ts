@@ -96,6 +96,8 @@ export interface IslandModule {
 	settingsSectionCards?: boolean;
 	/** Global shortcut that opens it, editable on its settings page. */
 	shortcut?: ShortcutId;
+	/** More global shortcuts of its own (e.g. one that opens a page of it), listed with it in the settings. */
+	shortcuts?: ShortcutId[];
 	/**
 	 * Set on a plugin's module (`core/plugins/modules.tsx`): its view comes
 	 * from the plugin, not from `useView`.

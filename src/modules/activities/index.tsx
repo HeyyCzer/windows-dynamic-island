@@ -14,6 +14,7 @@ import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { askEnabledIn } from "../ask/store";
 import { ActivityAlert } from "./components/ActivityAlert";
 import { ActivityCard } from "./components/ActivityCard";
 import { ActivityCompactLeft, ActivityCompactRight } from "./components/ActivityCompact";
@@ -27,7 +28,6 @@ const MAX_ROWS = 4;
 /** Sources owned by other modules: shown only while that module is on. */
 const MODULE_SOURCES: Record<string, string> = {
 	notification: "notifications",
-	ask: "ask",
 	monitor: "monitor",
 };
 
@@ -46,6 +46,7 @@ export const activitiesModule: IslandModule = {
 		const settings = useSettings();
 
 		const shown = (a: Activity) => {
+			if (a.source === "ask") return askEnabledIn(settings);
 			const owner = MODULE_SOURCES[a.source];
 			if (owner) return readSetting(settings, moduleEnabled({ id: owner, title: "activities.title" }));
 			return readSetting(settings, SOURCE_SETTING[a.source] ?? activitySettings.api);

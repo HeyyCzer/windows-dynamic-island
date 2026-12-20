@@ -8,9 +8,11 @@
  * published. An absolute `https://` URL is used as is.
  */
 
-export const MEDIA_BASE = import.meta.env?.DEV
-	? `${location.origin}/docs/whats-new/`
-	: "https://island.heyyczer.com/whats-new/";
+// `location` is missing outside a page (unit tests), where `DEV` may still be set.
+export const MEDIA_BASE =
+	import.meta.env?.DEV && typeof location !== "undefined"
+		? `${location.origin}/docs/whats-new/`
+		: "https://island.heyyczer.com/whats-new/";
 
 export type Media =
 	| { kind: "image"; src: string }

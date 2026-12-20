@@ -1,7 +1,6 @@
 import type { IslandModule } from "../core/types";
 import { activitiesModule } from "./activities";
 import { aiAgentsModule } from "./ai-agents";
-import { askModule } from "./ask";
 import { clipboardModule } from "./clipboard";
 import { clockModule } from "./clock";
 import { findModule } from "./find";
@@ -24,7 +23,6 @@ import { weatherModule } from "./weather";
 export const modules: IslandModule[] = [
 	musicModule,
 	aiAgentsModule,
-	askModule,
 	findModule,
 	notificationsModule,
 	activitiesModule,

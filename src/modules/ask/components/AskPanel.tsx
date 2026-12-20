@@ -1,6 +1,6 @@
 import { ArrowUpIcon, CameraIcon, FolderIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconButton, TextButton } from "../../../components/ui/button";
 import { command, providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
@@ -23,8 +23,11 @@ import { Formatted } from "./Formatted";
 const userBubble =
 	"flex max-w-85 flex-col gap-1.5 self-end rounded-[15px] bg-[#2c2c2e] px-3 py-1.75 text-[13px] whitespace-pre-wrap";
 
-/** "Ask Claude": a conversation with Claude Code (headless) inside the island. */
-export function AskPanel({ state }: { state: AskState | undefined }) {
+/**
+ * "Ask Claude": a conversation with Claude Code (headless) inside the island.
+ * `toggle`: back to the agents' summary, at the right of the header.
+ */
+export function AskPanel({ state, toggle }: { state: AskState | undefined; toggle?: ReactNode }) {
 	const t = useT();
 	const hotkey = useShortcutKeys("ask");
 	const island = useIsland();
@@ -121,6 +124,7 @@ export function AskPanel({ state }: { state: AskState | undefined }) {
 	if (state && !state.available) {
 		return (
 			<div className="flex h-full flex-col gap-2">
+				{toggle && <div className="flex justify-end">{toggle}</div>}
 				<div className="m-auto max-w-105 text-center text-[12.5px]/[1.45] text-text-dim">{t("ask.notFound")}</div>
 			</div>
 		);
@@ -144,6 +148,7 @@ export function AskPanel({ state }: { state: AskState | undefined }) {
 				{messages.length > 0 && !running && (
 					<TextButton onClick={() => providerAction(ASK_PROVIDER, "new")}>{t("ask.new")}</TextButton>
 				)}
+				{toggle}
 			</div>
 
 			{messages.length === 0 ? (

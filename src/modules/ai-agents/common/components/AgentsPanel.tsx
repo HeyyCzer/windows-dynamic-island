@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { SectionLabel } from "../../../../components/ui/text";
 import { cn } from "../../../../core/cn";
 import { useT } from "../../../../core/i18n";
@@ -9,15 +9,20 @@ import { PermissionPrompt } from "./PermissionPrompt";
 import { SessionList } from "./SessionList";
 import { UsageChart } from "./UsageChart";
 
-/** Expanded "AI Agents" dashboard. */
+/**
+ * Expanded "AI Agents" dashboard. `extra`: at the right of the agent tabs
+ * (the "Ask Claude" toggle); the row shows for it even with a single agent.
+ */
 export function AgentsPanel({
 	agents,
 	snapshots,
 	sessions,
+	extra,
 }: {
 	agents: AgentDefinition[];
 	snapshots: AgentSnapshot[];
 	sessions: AgentSessionRef[];
+	extra?: ReactNode;
 }) {
 	const busy = sessions.some((s) => s.session.status === "working" || s.session.status === "waiting");
 	const now = useNow(busy ? 1000 : 30_000);
@@ -48,29 +53,31 @@ export function AgentsPanel({
 
 	return (
 		<div className="flex h-full flex-col gap-3">
-			{agents.length > 1 && (
-				<div className="-mb-0.5 flex gap-1.5" role="tablist">
-					{agents.map((a) => (
-						<button
-							type="button"
-							key={a.id}
-							role="tab"
-							aria-selected={a === agent}
-							className={cn(
-								"inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-white/5 px-2.5 text-[12px] font-[650] text-text-faint transition-colors duration-150 hover:bg-white/9 hover:text-text-dim",
-								a === agent &&
-									"bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] text-(--agent) hover:bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] hover:text-(--agent)",
-							)}
-							style={{ "--agent": a.color } as React.CSSProperties}
-							onClick={(e) => {
-								e.stopPropagation();
-								setPicked(a.id);
-							}}
-						>
-							<a.Icon size={14} />
-							{a.name}
-						</button>
-					))}
+			{(agents.length > 1 || extra) && (
+				<div className="-mb-0.5 flex items-center gap-1.5" role="tablist">
+					{agents.length > 1 &&
+						agents.map((a) => (
+							<button
+								type="button"
+								key={a.id}
+								role="tab"
+								aria-selected={a === agent}
+								className={cn(
+									"inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-white/5 px-2.5 text-[12px] font-[650] text-text-faint transition-colors duration-150 hover:bg-white/9 hover:text-text-dim",
+									a === agent &&
+										"bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] text-(--agent) hover:bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] hover:text-(--agent)",
+								)}
+								style={{ "--agent": a.color } as React.CSSProperties}
+								onClick={(e) => {
+									e.stopPropagation();
+									setPicked(a.id);
+								}}
+							>
+								<a.Icon size={14} />
+								{a.name}
+							</button>
+						))}
+					{extra && <div className="ml-auto flex">{extra}</div>}
 				</div>
 			)}
 			<AgentCard key={agent.id} agent={agent} snapshot={snapshots[index]} now={now} />

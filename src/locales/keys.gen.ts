@@ -507,6 +507,8 @@ export type MessageKey =
 	| "shortcuts.taken"
 	| "shortcuts.duplicate"
 	| "ask.title"
+	| "ask.enable.label"
+	| "ask.enable.desc"
 	| "ask.toggle.chat"
 	| "ask.toggle.chatShort"
 	| "ask.toggle.summary"

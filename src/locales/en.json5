@@ -820,6 +820,11 @@
   // Ask Claude module
   ask: {
     title: "Ask Claude",
+    // Switch on the AI Agents settings page
+    enable: {
+      label: "Ask Claude",
+      desc: "Chat with Claude inside the island, next to the agents' summary.",
+    },
     // Button in the AI Agents tab that swaps the summary and the chat
     toggle: {
       chat: "Ask Claude",

@@ -17,7 +17,7 @@ export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 			<Title>{t("shortcuts.title")}</Title>
 			<Lead>{t("shortcuts.desc")}</Lead>
 			<Card>
-				{modules.map((module) => (
+				{modules.flatMap((module) => [
 					<ShortcutRow
 						key={module.id}
 						id={moduleShortcutId(module)}
@@ -25,8 +25,11 @@ export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 						label={t(module.title)}
 						icon={module.settingsIcon}
 						hint={false}
-					/>
-				))}
+					/>,
+					...(module.shortcuts ?? []).map((id) => (
+						<ShortcutRow key={id} id={id} values={values} icon={module.settingsIcon} hint={false} />
+					)),
+				])}
 				{plugins.flatMap((plugin) =>
 					(plugin.manifest?.shortcuts ?? []).map((s) => (
 						<ShortcutRow

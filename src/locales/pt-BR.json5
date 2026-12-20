@@ -773,6 +773,11 @@
 
   ask: {
     title: "Pergunte ao Claude",
+    // Switch on the AI Agents settings page
+    enable: {
+      label: "Pergunte ao Claude",
+      desc: "Converse com o Claude dentro da ilha, ao lado do resumo dos agentes.",
+    },
     // Button in the AI Agents tab that swaps the summary and the chat
     toggle: {
       chat: "Perguntar ao Claude",
