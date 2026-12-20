@@ -58,6 +58,11 @@ export interface ModuleView {
 	attention?: boolean;
 	/** Keeps the island open until this module's required action is resolved. */
 	forceExpanded?: boolean;
+	/**
+	 * What it waits on holds up work (a permission an agent asks for): it may
+	 * open the island during quiet hours, if the user allows that.
+	 */
+	blocking?: boolean;
 }
 
 export interface IslandModule {

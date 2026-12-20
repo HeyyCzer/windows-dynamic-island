@@ -162,6 +162,20 @@
   // Settings' Behavior page: how the island opens and closes
   behavior: {
     title: "行为",
+    quiet: {
+      label: "免打扰时段",
+      desc: "灵动岛不会自行展开。期间的提醒会等待，结束时显示最新的一条。",
+      add: "添加时段",
+      remove: "删除此时段",
+      when: "从",
+      to: "到",
+      start: "免打扰开始",
+      end: "免打扰结束",
+      allowBlocking: {
+        label: "允许权限请求",
+        desc: "等待你授权的智能体仍会显示。",
+      },
+    },
     openOn: {
       label: "展开灵动岛",
       desc: "灵动岛在何时展开。",

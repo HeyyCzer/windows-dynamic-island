@@ -152,6 +152,20 @@
   // Settings' Behavior page: how the island opens and closes
   behavior: {
     title: "Comportamento",
+    quiet: {
+      label: "Horário de silêncio",
+      desc: "Nada abre a ilha sozinho. O que ia aparecer espera, e o mais recente aparece quando o silêncio acaba.",
+      add: "Adicionar horário",
+      remove: "Remover este horário",
+      when: "Das",
+      to: "às",
+      start: "Início do silêncio",
+      end: "Fim do silêncio",
+      allowBlocking: {
+        label: "Deixar passar pedidos de permissão",
+        desc: "Um agente esperando sua permissão ainda aparece.",
+      },
+    },
     openOn: {
       label: "Abrir a ilha",
       desc: "O que expande a ilha.",

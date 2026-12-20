@@ -168,6 +168,20 @@
   // Settings' Behavior page: how the island opens and closes
   behavior: {
     title: "Behavior",
+    quiet: {
+      label: "Quiet hours",
+      desc: "Nothing opens the island by itself. What would have shown up waits, and the latest shows when quiet hours end.",
+      add: "Add a time",
+      remove: "Remove this time",
+      when: "From",
+      to: "to",
+      start: "Quiet hours start",
+      end: "Quiet hours end",
+      allowBlocking: {
+        label: "Let permission requests through",
+        desc: "An agent waiting for your permission still shows up.",
+      },
+    },
     openOn: {
       label: "Open the island",
       desc: "What expands the island.",

@@ -1,6 +1,7 @@
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } from "react";
 import { command, isTauri, useTauriEvent } from "./bridge";
 import { usePluginEntries, usePluginModules } from "./plugins/modules";
+import { quietSettings, useQuietHours } from "./quietHours";
 import {
 	behaviorSettings,
 	ISLAND_HIDDEN_KEY,
@@ -41,13 +42,18 @@ export function useIslandController(modules: IslandModule[]) {
 	const covered = useCovered();
 	const reveal = useReveal();
 
+	// Quiet hours: nothing opens the island by itself, except (when allowed) a request that blocks work.
+	const quiet = useQuietHours(settings);
+	const allowBlocking = readSetting(settings, quietSettings.allowBlocking);
+	const mayInterrupt = (e: ModuleEntry) => !quiet || (allowBlocking && !!e.view.blocking);
+
 	// Required actions (such as a hydration reminder at zero) take precedence
 	// over ordinary attention requests when deciding which tab opens.
-	const forced = entries.find((e) => e.view.forceExpanded);
+	const forced = entries.find((e) => e.view.forceExpanded && mayInterrupt(e));
 	const forcedId = forced?.module.id ?? null;
 	const attentionId = forcedId ?? entries.find((e) => e.view.attention)?.module.id ?? null;
 	const tabMemory = useTabMemory(attentionId);
-	const { peekId, peekFull, peek, endPeek, hold: holdPeek } = usePeek(entries);
+	const { peekId, peekFull, peek, endPeek, hold: holdPeek } = usePeek(entries, quiet);
 	const peeking = entries.find((e) => e.module.id === peekId);
 	const peekAlert = peekFull ? undefined : peeking?.view.alert;
 	// A one-line alert takes the place of the panel; a forced one wins over a peek.
@@ -73,8 +79,12 @@ export function useIslandController(modules: IslandModule[]) {
 		alert: alertId !== null,
 		forceExpanded,
 		peeking: peekId !== null,
-		// Out of the way of the app in front, unless something waits on the user.
-		tucked: covered && readSetting(settings, placementSettings.tuck) && !reveal.revealed && attentionId === null,
+		// Out of the way of the app in front, unless something waits on the user (and may say so now).
+		tucked:
+			covered &&
+			readSetting(settings, placementSettings.tuck) &&
+			!reveal.revealed &&
+			(quiet ? forcedId : attentionId) === null,
 		busy: primary !== undefined,
 	});
 
