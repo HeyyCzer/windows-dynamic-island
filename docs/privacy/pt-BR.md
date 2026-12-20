@@ -1,6 +1,6 @@
 # Política de Privacidade — Island for Windows
 
-*Última atualização: 18 de dezembro de 2026*
+*Última atualização: 20 de dezembro de 2026*
 
 Island for Windows ("o app") é um app de desktop gratuito e de código aberto, publicado em [github.com/HeyyCzer/windows-island](https://github.com/HeyyCzer/windows-island). Esta política explica quais dados o app acessa, para onde eles vão e como removê-los.
 
@@ -10,7 +10,7 @@ Esta é uma tradução da [versão em inglês](https://island.heyyczer.com/priva
 
 - O app roda inteiramente no seu computador. **Não existe servidor nosso**: sem conta, sem analytics, sem telemetria, sem anúncios, sem relatórios de falha.
 - Nós (os desenvolvedores) **nunca recebemos nenhum dado seu**.
-- Quando um recurso precisa de um serviço online (Google Agenda, Spotify, GitHub, Anthropic, YouTube, verificação de atualizações, novidades), o app fala com esse serviço direto do seu computador, e só depois que você liga esse recurso (a verificação de atualizações e as novidades vêm ligadas).
+- Quando um recurso precisa de um serviço online (Google Agenda, Spotify, GitHub, Anthropic, YouTube, LRCLIB, Open-Meteo, OpenStreetMap, verificação de atualizações, novidades), o app fala com esse serviço direto do seu computador, e só depois que você liga esse recurso (a verificação de atualizações e as novidades vêm ligadas).
 - Não vendemos, alugamos nem compartilhamos seus dados com ninguém.
 
 ## O que fica no seu computador
@@ -29,7 +29,7 @@ O app lê, sem enviar para lugar nenhum, informações que o Windows e outros ap
 
 Como o app não tem servidor, nenhum dado seu chega até nós, então não existe banco de dados nosso que possa vazar. No seu computador e no caminho até os serviços que você conecta, o app protege seus dados assim:
 
-- **Criptografia em trânsito.** Toda requisição para Google, GitHub, Anthropic e YouTube usa HTTPS (TLS). Dados de usuário do Google nunca trafegam por conexão sem criptografia.
+- **Criptografia em trânsito.** Toda requisição para Google, GitHub, Anthropic, YouTube, LRCLIB, Open-Meteo e OpenStreetMap usa HTTPS (TLS). Dados de usuário do Google nunca trafegam por conexão sem criptografia.
 - **Criptografia em repouso.** Segredos (o refresh token do Google, o token do GitHub e as URLs de feeds de agenda privados) ficam só no Gerenciador de Credenciais do Windows, que os criptografa com a Proteção de Dados do Windows (DPAPI), vinculada à sua conta de usuário do Windows. Eles nunca são gravados em arquivos de configuração, logs ou qualquer outro arquivo de texto, e outros usuários do Windows no mesmo computador não conseguem lê-los.
 - **Login seguro.** O login do Google acontece na própria página do Google; o app nunca vê sua senha. Ele usa OAuth com PKCE (S256) e um valor `state` aleatório, e o navegador volta para um servidor de uso único em `127.0.0.1` (porta aleatória, acessível só do seu computador), que é fechado assim que o login termina ou após três minutos.
 - **Privilégio mínimo.** O app pede só o escopo somente leitura `calendar.readonly`, então não consegue alterar nem apagar nada na sua conta Google.
@@ -83,6 +83,16 @@ Para contar as issues abertas dos repositórios que você acompanha, o app chama
 
 Para tocar uma cópia sem som de um vídeo do YouTube que você está vendo no navegador, o app pesquisa no `youtube.com` o título e o artista da faixa atual. A política de privacidade do YouTube se aplica a essa requisição.
 
+### Letra sincronizada (LRCLIB)
+
+Quando você liga a **Letra sincronizada** (**Configurações → Módulos → Música**, desligada por padrão), o app busca a faixa atual no LRCLIB (`lrclib.net`), um banco de letras gratuito: ele envia o título, o artista, o álbum e a duração da faixa. Cada faixa é buscada uma vez por sessão. Os termos do próprio LRCLIB se aplicam a essa requisição.
+
+### Tempo (Open-Meteo)
+
+Quando você liga o módulo **Tempo** (desligado por padrão) e escolhe uma cidade, o app busca a previsão no Open-Meteo (`open-meteo.com`). A cidade é encontrada pelo nome que você digita (enviado ao serviço de busca de cidades do Open-Meteo), nunca pelo seu endereço IP; depois disso, só as coordenadas dela são enviadas, a cada 15 minutos, enquanto o módulo está ligado. A cidade escolhida fica no arquivo de configurações do app, no seu computador. Os termos do próprio Open-Meteo se aplicam a essas requisições.
+
+Se, em vez disso, você ligar **Usar a localização deste PC** (desligado por padrão), o app pergunta ao Windows onde o computador está, pelos serviços de localização do Windows, que você precisa permitir no próprio Windows (**Configurações → Privacidade e segurança → Localização**). A posição é arredondada em cerca de um quilômetro antes de ser usada, e só essas coordenadas arredondadas vão para o Open-Meteo. Para mostrar o nome do lugar, elas também são enviadas uma vez por lugar ao serviço Nominatim do OpenStreetMap (`nominatim.openstreetmap.org`); a política de uso do Nominatim e a política de privacidade da OpenStreetMap Foundation se aplicam a essa requisição. O app não guarda a posição.
+
 ### Atualizações
 
 O app verifica no GitHub Releases se há versões novas. No canal de atualização beta (**Configurações → Sobre**), ele antes pede à API do GitHub (`api.github.com`) a lista de versões, para achar o pré-lançamento mais novo. O GitHub vê uma requisição de download comum (como o seu endereço IP), como em qualquer site.
@@ -97,7 +107,7 @@ O app escuta em `127.0.0.1:5199`, acessível só do seu próprio computador, par
 
 ## Serviços de terceiros
 
-Quando o app fala com Google, Spotify, GitHub, Anthropic ou YouTube, essas empresas processam a requisição sob suas próprias políticas de privacidade. Nós não temos acesso a esses dados.
+Quando o app fala com Google, Spotify, GitHub, Anthropic, YouTube, LRCLIB, Open-Meteo ou OpenStreetMap, essas empresas processam a requisição sob suas próprias políticas de privacidade. Nós não temos acesso a esses dados.
 
 ## Apagando seus dados
 
