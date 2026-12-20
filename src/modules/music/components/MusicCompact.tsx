@@ -2,11 +2,16 @@ import { AnimatePresence, motion } from "motion/react";
 import { Marquee } from "../../../components/Marquee";
 import { cn } from "../../../core/cn";
 import { formatTime, type MusicState, useLivePosition } from "../hooks/useMusic";
+import type { LyricLine } from "../lyrics";
 import { Artwork } from "./Artwork";
+import { CurrentLyric } from "./CurrentLyric";
 import { Visualizer } from "./Visualizer";
 
-/** Left slot of the compact pill: artwork + title over a dimmed artist line. */
-export function MusicCompactLeft({ music }: { music: MusicState }) {
+/** Left slot of the compact pill: artwork + title over the lyric line being sung, or the artist. */
+export function MusicCompactLeft({ music, lines = null }: { music: MusicState; lines?: LyricLine[] | null }) {
+	const artist = music.artist && (
+		<Marquee text={music.artist} className="text-[10.5px]/[1.25] font-medium text-text-dim" />
+	);
 	return (
 		<>
 			<Artwork src={music.thumbnail} size={24} radius={7} trackKey={music.title} />
@@ -20,7 +25,12 @@ export function MusicCompactLeft({ music }: { music: MusicState }) {
 					transition={{ duration: 0.25 }}
 				>
 					<Marquee text={music.title} className="text-[12.5px]/[1.25] font-semibold text-text" />
-					{music.artist && <Marquee text={music.artist} className="text-[10.5px]/[1.25] font-medium text-text-dim" />}
+					<CurrentLyric
+						music={music}
+						lines={lines}
+						fallback={artist}
+						className="text-[10.5px]/[1.25] font-medium text-text"
+					/>
 				</motion.div>
 			</AnimatePresence>
 		</>

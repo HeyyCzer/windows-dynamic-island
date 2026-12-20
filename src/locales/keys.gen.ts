@@ -118,6 +118,8 @@ export type MessageKey =
 	| "music.autoExpand.desc"
 	| "music.visualizer.label"
 	| "music.visualizer.desc"
+	| "music.lyrics.label"
+	| "music.lyrics.desc"
 	| "music.video.label"
 	| "music.video.desc"
 	| "music.pin"

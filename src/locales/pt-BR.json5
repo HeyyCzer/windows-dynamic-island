@@ -195,6 +195,10 @@
       label: "Visualizador de áudio",
       desc: "Barras animadas no ritmo da música.",
     },
+    lyrics: {
+      label: "Letra sincronizada",
+      desc: "Mostra na ilha a linha que está sendo cantada. O título, o artista e o álbum da faixa são buscados no LRCLIB (lrclib.net).",
+    },
     video: {
       label: "Vídeo do YouTube na ilha",
       desc: "Toca sem som o vídeo do YouTube do navegador no lugar da capa. Pesquisa cada faixa no youtube.com.",

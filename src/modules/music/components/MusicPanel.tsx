@@ -5,9 +5,11 @@ import { useT } from "../../../core/i18n";
 import { useSetting } from "../../../core/settings";
 import { formatTime, type MusicState, musicAction, useLivePosition } from "../hooks/useMusic";
 import { closePip, openPip, usePipOpen } from "../hooks/usePip";
+import type { LyricLine } from "../lyrics";
 import { musicSettings } from "../settings";
 import { Artwork } from "./Artwork";
 import { Controls } from "./Controls";
+import { CurrentLyric } from "./CurrentLyric";
 import { Visualizer } from "./Visualizer";
 import { VolumeSliders } from "./VolumeSliders";
 import { useMirrorVideo, YouTubeMirror } from "./YouTubeMirror";
@@ -17,10 +19,13 @@ export function MusicPanel({
 	music,
 	accent,
 	showVisualizer = true,
+	lines = null,
 }: {
 	music: MusicState | undefined;
 	accent: string;
 	showVisualizer?: boolean;
+	/** Synced lyrics: the line being sung takes the subtitle's place. */
+	lines?: LyricLine[] | null;
 }) {
 	const position = useLivePosition(music);
 	const t = useT();
@@ -102,7 +107,12 @@ export function MusicPanel({
 						>
 							<Marquee text={music.title} className="text-[17px]/[1.3] font-[650] tracking-[-0.01em]" />
 						</button>
-						<Marquee text={subtitle} className="text-[13.5px]/[1.35] text-text-dim" />
+						<CurrentLyric
+							music={music}
+							lines={lines}
+							fallback={<Marquee text={subtitle} className="text-[13.5px]/[1.35] text-text-dim" />}
+							className="text-[13.5px]/[1.35] font-medium text-text"
+						/>
 					</div>
 					{showVisualizer && (
 						<Visualizer playing={music.playing} color={accent} height={30} barWidth={4.5} className="mt-1" />

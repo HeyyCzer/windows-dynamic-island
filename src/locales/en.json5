@@ -213,6 +213,10 @@
       label: "Audio visualizer",
       desc: "Animated bars that follow the music.",
     },
+    lyrics: {
+      label: "Synced lyrics",
+      desc: "Shows the line being sung in the island. The track's title, artist and album are looked up on LRCLIB (lrclib.net).",
+    },
     video: {
       label: "YouTube video in the island",
       desc: "Plays the browser's YouTube video muted in place of the artwork. Searches youtube.com for each track.",

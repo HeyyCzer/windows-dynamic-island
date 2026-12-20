@@ -7,6 +7,7 @@
 
 mod focus;
 mod level;
+mod lyrics;
 mod smtc;
 pub mod spotify;
 pub mod volume;
@@ -69,6 +70,7 @@ pub struct MusicState {
 pub struct MusicProvider {
     playing: Arc<AtomicBool>,
     spotify: Arc<spotify::Spotify>,
+    lyrics: lyrics::Lyrics,
 }
 
 impl Provider for MusicProvider {
@@ -87,6 +89,9 @@ impl Provider for MusicProvider {
     }
 
     fn action(&self, action: &str, payload: Value) -> Result<Value, String> {
+        if action == "lyrics" {
+            return self.lyrics.get(&payload);
+        }
         if action == "volume" {
             let app_id = payload["appId"].as_str().unwrap_or_default();
             // Spotify with no mixer entry here plays on another device.

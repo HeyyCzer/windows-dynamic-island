@@ -207,6 +207,10 @@
       label: "音频可视化频谱",
       desc: "随音乐律动的动画音频条。",
     },
+    lyrics: {
+      label: "同步歌词",
+      desc: "在灵动岛中显示正在演唱的歌词。会在 LRCLIB（lrclib.net）上查询歌曲的标题、艺人和专辑。",
+    },
     video: {
       label: "在灵动岛中播放 YouTube 视频",
       desc: "在封面位置静音播放浏览器中的 YouTube 视频。每首曲目会自动搜索 youtube.com。",

@@ -13,6 +13,13 @@ export const musicSettings = {
 		description: "music.visualizer.desc",
 		default: true,
 	},
+	// Off by default: it sends the track's title, artist and album to LRCLIB.
+	lyrics: {
+		key: "music.lyrics",
+		label: "music.lyrics.label",
+		description: "music.lyrics.desc",
+		default: false,
+	},
 	// Read by the backend too (`smtc.rs`): off means no YouTube lookups at all.
 	video: {
 		key: "music.video.label",

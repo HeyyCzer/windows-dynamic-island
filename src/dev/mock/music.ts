@@ -104,6 +104,8 @@ export const music = defineMock({
 			next: () => playTrack(track + 1),
 			previous: () => playTrack(track - 1),
 			seek: (ms) => state.set((s) => ({ ...s, positionMs: Number(ms), positionAt: Date.now() })),
+			// Placeholder lines every 4 s (never real lyrics), with a break in the middle.
+			lyrics: () => ({ synced: sampleLrc(state.get().durationMs) }),
 			volume: (change) => {
 				const { target, level, muted } = change as { target: "system" | "app"; level?: number; muted?: boolean };
 				const key = target === "system" ? "volume" : "appVolume";
@@ -115,3 +117,16 @@ export const music = defineMock({
 		},
 	},
 });
+
+/** An LRC text of numbered sample lines, so the synced-lyrics UI can be previewed. */
+function sampleLrc(durationMs: number) {
+	const stamp = (ms: number) => {
+		const s = ms / 1000;
+		return `[${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(2).padStart(5, "0")}]`;
+	};
+	const lines: string[] = [];
+	for (let ms = 2000, n = 1; ms < durationMs; ms += 4000, n++) {
+		lines.push(n % 9 === 0 ? stamp(ms) : `${stamp(ms)}Sample lyric line ${n}, in time with the track`);
+	}
+	return lines.join("\n");
+}
