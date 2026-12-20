@@ -1,6 +1,22 @@
 import { createStore } from "../../core/island";
 import type { GithubKind, GithubRepo } from "./types";
 
+const SEEN_KEY = "github.seenAt";
+
+/**
+ * When the user last opened the island (ms): news from before that no longer
+ * makes the bubble pulse. Kept in localStorage, so it survives a restart
+ * (there's none under `bun test`, which imports this through the module).
+ */
+const storage = globalThis.localStorage as Storage | undefined;
+export const githubSeenAt = createStore<number>(Number(storage?.getItem(SEEN_KEY)) || 0);
+
+export function markGithubSeen() {
+	const now = Date.now();
+	githubSeenAt.set(now);
+	storage?.setItem(SEEN_KEY, String(now));
+}
+
 /** What the panel shows: the open list, and the repos unfolded in it. Read by `useView` for the panel's height. */
 export const githubView = createStore<{ kind: GithubKind; expanded: string[] }>({ kind: "issues", expanded: [] });
 

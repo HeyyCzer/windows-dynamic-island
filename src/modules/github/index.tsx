@@ -16,7 +16,7 @@ import { GithubSettings } from "./components/GithubSettings";
 import { freshNews } from "./repo";
 import { githubSettings } from "./settings";
 import type { GithubState } from "./types";
-import { githubView, listHeight } from "./view";
+import { githubSeenAt, githubView, listHeight } from "./view";
 
 /** Header above the list, and paddings. */
 const CHROME = 70;
@@ -35,6 +35,7 @@ export const githubModule: IslandModule = {
 		const settings = useSettings();
 		const showBubble = useSetting(githubSettings.showBubble);
 		const { kind, expanded } = githubView.use();
+		const seenAt = githubSeenAt.use();
 		const now = useNow(60_000, !!state?.news.length);
 
 		const repos = state?.repos ?? [];
@@ -47,7 +48,8 @@ export const githubModule: IslandModule = {
 			active: false,
 			priority: 0,
 			icon: <GitHubIcon size={16} />,
-			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={!!newest} /> : undefined,
+			ambient:
+				showBubble && loaded ? <GithubBubble count={total} fresh={!!newest && newest.seenAt > seenAt} /> : undefined,
 			expanded: <GithubPanel state={state} news={news} />,
 			expandedSize: { width: 560, height: CHROME + Math.min(listHeight(repos, kind, expanded), MAX_LIST) },
 			alert: newest ? { content: <GithubAlert news={newest} />, width: 420, opensOnHover: true } : undefined,

@@ -1,9 +1,17 @@
+import { useEffect } from "react";
 import { GitHubIcon } from "../../../components/icons";
 import { cn } from "../../../core/cn";
+import { useIsland } from "../../../core/island";
 import { formatCount } from "../repo";
+import { markGithubSeen } from "../view";
 
 /** Side bubble: GitHub mark + total open issues. */
 export function GithubBubble({ count, fresh }: { count: number; fresh: boolean }) {
+	// Once the island is opened, the news counts as seen: the badge stops pulsing.
+	const open = useIsland().mode === "expanded";
+	useEffect(() => {
+		if (open && fresh) markGithubSeen();
+	}, [open, fresh]);
 	return (
 		<>
 			<GitHubIcon size={19} />
