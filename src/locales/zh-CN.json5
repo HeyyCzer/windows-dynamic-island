@@ -260,6 +260,60 @@
   },
 
   // 喝水提醒模块
+  weather: {
+    title: "天气",
+    today: "今天",
+    view: {
+      hours: "逐小时",
+      days: "7 天",
+    },
+    device: {
+      label: "使用这台电脑的位置",
+      desc: "由 Windows 提供电脑的位置（精确到约一公里），OpenStreetMap 只查询一次地名。",
+      here: "位置",
+      locating: "正在获取电脑位置…",
+      off: "Windows 的定位已关闭",
+      openSettings: "打开定位设置",
+      unnamed: "你的位置",
+    },
+    noCity: "尚未选择城市",
+    pickCity: "在设置中选择",
+    loading: "正在获取天气…",
+    error: "无法获取天气",
+    stale: "未更新",
+    range: "{max} / {min}",
+    feelsLike: "体感 {t}",
+    rainAt: "{hour} 有雨",
+    sky: {
+      clear: "晴",
+      partly: "多云间晴",
+      cloudy: "阴",
+      fog: "雾",
+      drizzle: "毛毛雨",
+      rain: "雨",
+      snow: "雪",
+      storm: "雷暴",
+    },
+    showBubble: {
+      label: "显示温度气泡",
+      desc: "在灵动岛旁显示天气和温度。",
+    },
+    rainAlert: {
+      label: "下雨前提醒",
+      desc: "未来两小时可能下雨时，灵动岛会显示简短提醒。",
+    },
+    location: {
+      label: "城市",
+      desc: "按名称搜索城市。只会每 15 分钟把它的坐标发送到 Open-Meteo（open-meteo.com）。",
+      placeholder: "搜索城市",
+      none: "没有找到该名称的城市。",
+    },
+    units: {
+      label: "温度单位",
+      desc: "摄氏或华氏。",
+    },
+  },
+
   hydration: {
     title: "喝水提醒",
     reminder: "该喝水了",

@@ -1,6 +1,9 @@
 import { emitLocal } from "../../core/bridge";
 import { changed, defineMock, provider } from "./kit";
 
+/** The settings window, as another tab: changes reach the island through `localStorage`. */
+const openSettings = () => window.open(`${location.pathname}#settings`, "island-settings");
+
 const shortcuts = provider("shortcuts", {
 	ask: { keys: "Ctrl+Alt+Space", taken: null },
 	find: { keys: "Ctrl+Alt+F", taken: null },
@@ -38,5 +41,7 @@ export const system = defineMock({
 		{ kind: "button", label: "Find shortcut", run: () => emitLocal("island://find", null) },
 		{ kind: "button", label: "PiP returned", run: () => emitLocal("pip://return", null) },
 		{ kind: "button", label: "Recenter", run: () => emitLocal("island://recenter", null) },
+		{ kind: "button", label: "Open settings", run: openSettings },
 	],
+	commands: { open_settings: openSettings },
 });

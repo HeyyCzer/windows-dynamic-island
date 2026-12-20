@@ -48,12 +48,17 @@ export function startSettings(): Promise<void> {
 
 async function load() {
 	if (!isTauri) {
-		try {
-			values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");
-		} catch {
-			values = {};
-		}
-		notify();
+		const read = () => {
+			try {
+				values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");
+			} catch {
+				values = {};
+			}
+			notify();
+		};
+		read();
+		// The settings page open in another tab (the preview's settings window) changed something.
+		window.addEventListener("storage", (e) => e.key === LOCAL_KEY && read());
 		return;
 	}
 	await listen<Values>("settings://changed", (e) => {

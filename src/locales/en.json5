@@ -266,6 +266,60 @@
   },
 
   // Hydration reminder module
+  weather: {
+    title: "Weather",
+    today: "Today",
+    view: {
+      hours: "Hours",
+      days: "7 days",
+    },
+    device: {
+      label: "Use this PC's location",
+      desc: "Windows tells where the PC is (rounded to about a kilometer). OpenStreetMap names the place once.",
+      here: "Location",
+      locating: "Finding where this PC is…",
+      off: "Location is off in Windows",
+      openSettings: "Open location settings",
+      unnamed: "Your location",
+    },
+    noCity: "No city yet",
+    pickCity: "Pick one in Settings",
+    loading: "Getting the weather…",
+    error: "Couldn't get the weather",
+    stale: "not updated",
+    range: "{max} / {min}",
+    feelsLike: "feels like {t}",
+    rainAt: "Rain at {hour}",
+    sky: {
+      clear: "Clear",
+      partly: "Partly cloudy",
+      cloudy: "Cloudy",
+      fog: "Fog",
+      drizzle: "Drizzle",
+      rain: "Rain",
+      snow: "Snow",
+      storm: "Thunderstorm",
+    },
+    showBubble: {
+      label: "Show the temperature bubble",
+      desc: "The sky and temperature beside the island.",
+    },
+    rainAlert: {
+      label: "Warn before rain",
+      desc: "The island shows a short alert when rain is likely in the next two hours.",
+    },
+    location: {
+      label: "City",
+      desc: "Search for your city by name. Only its coordinates are sent to Open-Meteo (open-meteo.com), every 15 minutes.",
+      placeholder: "Search for a city",
+      none: "No city found with that name.",
+    },
+    units: {
+      label: "Temperature unit",
+      desc: "Celsius or Fahrenheit.",
+    },
+  },
+
   hydration: {
     title: "Hydration reminder",
     reminder: "Time to hydrate",

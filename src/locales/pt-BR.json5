@@ -245,6 +245,60 @@
   },
 
   // Módulo de lembrete de hidratação
+  weather: {
+    title: "Tempo",
+    today: "Hoje",
+    view: {
+      hours: "Horas",
+      days: "7 dias",
+    },
+    device: {
+      label: "Usar a localização deste PC",
+      desc: "O Windows diz onde o PC está (arredondado em cerca de um quilômetro). O OpenStreetMap dá o nome do lugar, uma vez.",
+      here: "Localização",
+      locating: "Descobrindo onde o PC está…",
+      off: "A localização está desligada no Windows",
+      openSettings: "Abrir configurações de localização",
+      unnamed: "Sua localização",
+    },
+    noCity: "Nenhuma cidade ainda",
+    pickCity: "Escolha uma nas Configurações",
+    loading: "Buscando o tempo…",
+    error: "Não deu para buscar o tempo",
+    stale: "desatualizado",
+    range: "{max} / {min}",
+    feelsLike: "sensação de {t}",
+    rainAt: "Chuva às {hour}",
+    sky: {
+      clear: "Céu limpo",
+      partly: "Parcialmente nublado",
+      cloudy: "Nublado",
+      fog: "Neblina",
+      drizzle: "Garoa",
+      rain: "Chuva",
+      snow: "Neve",
+      storm: "Tempestade",
+    },
+    showBubble: {
+      label: "Exibir bolha com a temperatura",
+      desc: "O céu e a temperatura ao lado da ilha.",
+    },
+    rainAlert: {
+      label: "Avisar antes da chuva",
+      desc: "A ilha mostra um aviso curto quando a chuva é provável nas próximas duas horas.",
+    },
+    location: {
+      label: "Cidade",
+      desc: "Busque sua cidade pelo nome. Só as coordenadas dela vão para o Open-Meteo (open-meteo.com), a cada 15 minutos.",
+      placeholder: "Buscar cidade",
+      none: "Nenhuma cidade com esse nome.",
+    },
+    units: {
+      label: "Unidade de temperatura",
+      desc: "Celsius ou Fahrenheit.",
+    },
+  },
+
   hydration: {
     title: "Lembrete de hidratação",
     reminder: "Hora de se hidratar",

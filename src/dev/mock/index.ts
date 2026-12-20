@@ -19,6 +19,7 @@ import { notifications } from "./notifications";
 import { pluginsMock } from "./plugins";
 import { shelf } from "./shelf";
 import { system } from "./system";
+import { weather } from "./weather";
 
 /** In DevTools order. */
 export const mocks: Mock[] = [
@@ -35,6 +36,7 @@ export const mocks: Mock[] = [
 	github,
 	calendarMock,
 	monitor,
+	weather,
 	pluginsMock,
 ];
 
