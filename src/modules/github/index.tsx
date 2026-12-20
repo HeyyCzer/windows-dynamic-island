@@ -9,6 +9,7 @@ import { useProvider } from "../../core/bridge";
 import { useSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { useNow } from "../ai-agents/common/format";
+import { GithubAlert } from "./components/GithubAlert";
 import { GithubBubble } from "./components/GithubBubble";
 import { GithubPanel } from "./components/GithubPanel";
 import { GithubSettings } from "./components/GithubSettings";
@@ -49,6 +50,7 @@ export const githubModule: IslandModule = {
 			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={!!newest} /> : undefined,
 			expanded: <GithubPanel state={state} news={news} />,
 			expandedSize: { width: 560, height: CHROME + Math.min(listHeight(repos, kind, expanded), MAX_LIST) },
+			alert: newest ? { content: <GithubAlert news={newest} />, width: 420, opensOnHover: true } : undefined,
 			activityKey: newest ? `${newest.kind}:${newest.repo}:${newest.item.id}` : undefined,
 		};
 	},

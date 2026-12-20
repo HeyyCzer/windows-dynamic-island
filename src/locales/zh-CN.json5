@@ -380,6 +380,11 @@
   // AI 智能体模块
   agents: {
     title: "AI 智能体",
+    alert: {
+      // {agent}: agent name (Claude, Codex)
+      done: "{agent} 已完成",
+      waiting: "{agent} 正在等你",
+    },
     approveInIsland: {
       label: "在灵动岛中审批权限请求",
       desc: "直接在灵动岛中允许或拒绝 Claude Code 请求的权限。终端或 VS Code 中的审批同样继续有效。",
@@ -452,6 +457,13 @@
   // GitHub 模块
   github: {
     title: "GitHub",
+    // One-line alert; {repo}: owner/name
+    alert: {
+      issues: "{repo} 有新议题",
+      pulls: "{repo} 有新拉取请求",
+      commits: "{repo} 有新提交",
+      releases: "{repo} 发布了新版本",
+    },
     refresh: "刷新",
     loading: "正在更新…",
     // {time}: 相对时间，例如 "5 min ago"
@@ -860,6 +872,7 @@
     clear: "清空记录",
     copy: "再次复制",
     copiedAgain: "已复制！",
+    screenshotCopied: "已复制截图",
     ask: "就此内容向 Claude 提问",
     keep: "保存到暂存架",
     kept: "已暂存",

@@ -14,6 +14,7 @@ import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { ActivityAlert } from "./components/ActivityAlert";
 import { ActivityCard } from "./components/ActivityCard";
 import { ActivityCompactLeft, ActivityCompactRight } from "./components/ActivityCompact";
 import { ApiSettings } from "./components/ApiSettings";
@@ -84,6 +85,10 @@ export const activitiesModule: IslandModule = {
 			expandedSize: alert
 				? { width: 560, height: alert.progress != null || alert.subtitle ? 128 : 104 }
 				: { width: 560, height: 40 + Math.min(Math.max(ongoing.length, 1), MAX_ROWS) * ROW },
+			// The peek is one line; hovering it opens the card.
+			alert: alert?.expand
+				? { content: <ActivityAlert activity={alert} />, width: 420, opensOnHover: true }
+				: undefined,
 			// Alerts that ask for it (notifications, low battery, "Claude answered") open the island.
 			activityKey: alert?.expand ? `${alert.id}:${alert.updatedAt}` : undefined,
 		};

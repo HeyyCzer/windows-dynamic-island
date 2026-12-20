@@ -11,6 +11,7 @@ import { useT } from "../../core/i18n";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { useNow } from "../ai-agents/common/format";
+import { ClipboardAlert } from "./components/ClipboardAlert";
 import { ClipboardCompactLeft, ClipboardCompactRight } from "./components/ClipboardCompact";
 import { ClipboardPanel } from "./components/ClipboardPanel";
 import { clipboardSettings } from "./settings";
@@ -69,6 +70,9 @@ export const clipboardModule: IslandModule = {
 			},
 			expanded: <ClipboardPanel state={state} hero={hero} />,
 			expandedSize: { width: 560, height: 46 + (hero ? 124 : 0) + rows * ROW },
+			alert: latest?.screenshot
+				? { content: <ClipboardAlert item={latest} />, width: 380, opensOnHover: true }
+				: undefined,
 			activityKey:
 				peekOnScreenshot && latest?.screenshot && !latest.quiet ? `shot:${latest.id}:${latest.copiedAt}` : undefined,
 		};

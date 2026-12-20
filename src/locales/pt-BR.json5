@@ -365,6 +365,11 @@
   // Módulo AI Agents
   agents: {
     title: "AI Agents",
+    alert: {
+      // {agent}: agent name (Claude, Codex)
+      done: "{agent} terminou",
+      waiting: "{agent} está esperando você",
+    },
     approveInIsland: {
       label: "Responder pedidos de permissão na ilha",
       desc: "Permita ou negue o que o Claude Code pede direto na ilha. Responder no terminal ou no VS Code continua funcionando.",
@@ -430,6 +435,13 @@
   // Módulo GitHub
   github: {
     title: "GitHub",
+    // One-line alert; {repo}: owner/name
+    alert: {
+      issues: "Issue nova em {repo}",
+      pulls: "Pull request novo em {repo}",
+      commits: "Commit novo em {repo}",
+      releases: "Release nova de {repo}",
+    },
     refresh: "Atualizar",
     loading: "Atualizando…",
     updated: "Atualizado {time}",
@@ -814,6 +826,7 @@
     ask: "Perguntar ao Claude sobre isto",
     keep: "Guardar na prateleira",
     kept: "Na prateleira",
+    screenshotCopied: "Print copiado",
     short: {
       copy: "Copiar",
       ask: "Perguntar ao Claude",

@@ -386,6 +386,11 @@
   // AI Agents module (agent-agnostic UI)
   agents: {
     title: "AI Agents",
+    alert: {
+      // {agent}: agent name (Claude, Codex)
+      done: "{agent} finished",
+      waiting: "{agent} is waiting for you",
+    },
     approveInIsland: {
       label: "Answer permission requests in the island",
       desc: "Allow or deny what Claude Code asks for right in the island. Answering in the terminal or VS Code keeps working.",
@@ -458,6 +463,13 @@
   // GitHub module
   github: {
     title: "GitHub",
+    // One-line alert; {repo}: owner/name
+    alert: {
+      issues: "New issue in {repo}",
+      pulls: "New pull request in {repo}",
+      commits: "New commit in {repo}",
+      releases: "New release of {repo}",
+    },
     refresh: "Refresh",
     loading: "Updating…",
     // {time}: relative time, e.g. "5 min ago"
@@ -868,6 +880,7 @@
     clear: "Clear",
     copy: "Copy again",
     copiedAgain: "Copied!",
+    screenshotCopied: "Screenshot copied",
     ask: "Ask Claude about this",
     keep: "Keep on the shelf",
     kept: "On the shelf",

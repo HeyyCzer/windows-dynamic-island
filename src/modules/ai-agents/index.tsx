@@ -16,6 +16,7 @@ import type { IslandModule, ModuleView } from "../../core/types";
 import { antigravityAgent } from "./antigravity";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
+import { AgentStatusAlert, PermissionAlert } from "./common/components/AgentAlert";
 import { AgentCompactLeft, AgentCompactRight } from "./common/components/AgentCompact";
 import { AgentsPanel } from "./common/components/AgentsPanel";
 import { AgentsSettings } from "./common/components/AgentsSettings";
@@ -86,13 +87,25 @@ export const aiAgentsModule: IslandModule = {
 			.slice(0, 4);
 
 		const primary = pickPrimary(visible, snapshots);
-		const asking = sessions.some((s) => s.session.permission && s.agent.decide);
+		const askingAll = sessions.filter((s) => s.session.permission && s.agent.decide);
+		const asking = askingAll.length > 0;
+		// What the one-line alert says: a permission to answer comes first.
+		const alertOf = (): ModuleView["alert"] => {
+			if (asking) return { content: <PermissionAlert item={askingAll[0]} more={askingAll.length - 1} />, width: 500 };
+			if (!hot || hot.session.status === "working" || hot.session.status === "idle") return undefined;
+			return { content: <AgentStatusAlert item={hot} />, width: 400, opensOnHover: true };
+		};
 
 		return {
 			active: !!hot,
 			priority: hot ? PRIORITY[hot.session.status] : 0,
 			// A permission to answer: opening the island goes straight to it.
 			attention: asking,
+			// It stays as a one-line alert until answered (here or in the terminal).
+			forceExpanded: asking && peekOnWaiting,
+			// Lets it through quiet hours when the user allows that.
+			blocking: asking,
+			alert: alertOf(),
 			icon: <StatusGlyph agent={hot?.agent ?? primary} status={hot?.session.status ?? "idle"} size={18} />,
 			compact: hot && {
 				left: <AgentCompactLeft hot={hot} busyCount={busyCount} />,

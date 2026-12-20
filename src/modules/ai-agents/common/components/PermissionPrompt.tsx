@@ -4,19 +4,10 @@ import { formatAgo } from "../format";
 import type { AgentSessionRef, PermissionDecision } from "../types";
 import { StatusGlyph } from "./StatusGlyph";
 
-/**
- * A permission request answered from the island: what the agent wants to do
- * and Allow / Always / Deny. Answering in the terminal or the editor still
- * works; the request then just goes away.
- */
-export function PermissionPrompt({ item, now, more }: { item: AgentSessionRef; now: number; more: number }) {
-	const t = useT();
-	const { agent, session } = item;
-	// biome-ignore lint/style/noNonNullAssertion: only rendered for sessions with a pending permission
-	const request = session.permission!;
+/** Answers a session's permission request; `busy` is the decision on its way. */
+export function useDecide({ agent, session }: AgentSessionRef) {
 	const [busy, setBusy] = useState<PermissionDecision | null>(null);
 	const [error, setError] = useState<string | null>(null);
-
 	const decide = async (decision: PermissionDecision) => {
 		if (!agent.decide) return;
 		setBusy(decision);
@@ -28,6 +19,20 @@ export function PermissionPrompt({ item, now, more }: { item: AgentSessionRef; n
 			setBusy(null);
 		}
 	};
+	return { busy, error, decide };
+}
+
+/**
+ * A permission request answered from the island: what the agent wants to do
+ * and Allow / Always / Deny. Answering in the terminal or the editor still
+ * works; the request then just goes away.
+ */
+export function PermissionPrompt({ item, now, more }: { item: AgentSessionRef; now: number; more: number }) {
+	const t = useT();
+	const { agent, session } = item;
+	// biome-ignore lint/style/noNonNullAssertion: only rendered for sessions with a pending permission
+	const request = session.permission!;
+	const { busy, error, decide } = useDecide(item);
 
 	return (
 		<div
