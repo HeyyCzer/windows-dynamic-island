@@ -11,7 +11,15 @@ import { useT } from "../../core/i18n";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { ClaudeIcon } from "../ai-agents/claude/ClaudeIcon";
 import { AskPanel, statusText } from "./components/AskPanel";
-import { ASK_PROVIDER, type AskState, CLAUDE_ORANGE, pendingAttachments } from "./store";
+import { AskToggle } from "./components/AskToggle";
+import {
+	AGENTS_MODULE,
+	ASK_PROVIDER,
+	type AskState,
+	CLAUDE_ORANGE,
+	pendingAttachments,
+	useAgentsEnabled,
+} from "./store";
 
 export const askModule: IslandModule = {
 	id: "ask",
@@ -28,6 +36,8 @@ export const askModule: IslandModule = {
 		const t = useT();
 		const running = !!state?.running;
 		const messages = state?.messages.length ?? 0;
+		// With the AI Agents tab around, the chat is a page of it (a toggle swaps the two).
+		const inAgents = useAgentsEnabled();
 
 		const glyph = (size: number) => (
 			<motion.span
@@ -61,6 +71,8 @@ export const askModule: IslandModule = {
 						width: 320,
 					}
 				: undefined,
+			partOf: inAgents ? AGENTS_MODULE : undefined,
+			tabBarExtra: inAgents ? <AskToggle chat /> : undefined,
 			expanded: <AskPanel state={state} />,
 			expandedSize: { width: 560, height: messages ? 340 : attachments.length ? 190 : 150 },
 		};

@@ -13,6 +13,8 @@ import { SparklesIcon } from "lucide-react";
  */
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { AskToggle } from "../ask/components/AskToggle";
+import { useAskEnabled } from "../ask/store";
 import { antigravityAgent } from "./antigravity";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
@@ -52,6 +54,7 @@ export const aiAgentsModule: IslandModule = {
 		const peekOnWaiting = useSetting(agentSettings.peekOnWaiting);
 		const peekOnDone = useSetting(agentSettings.peekOnDone);
 		const peekOnLimitsReset = useSetting(agentSettings.peekOnLimitsReset);
+		const askEnabled = useAskEnabled();
 		const peekOn: Partial<Record<AgentStatus, boolean>> = {
 			waiting: peekOnWaiting,
 			done: peekOnDone,
@@ -112,6 +115,7 @@ export const aiAgentsModule: IslandModule = {
 				right: <AgentCompactRight hot={hot} />,
 				width: 340,
 			},
+			tabBarExtra: askEnabled ? <AskToggle chat={false} /> : undefined,
 			expanded: <AgentsPanel agents={visible} snapshots={snapshots} sessions={recent} />,
 			expandedSize: asking
 				? { width: 620, height: PERMISSION_PROMPT + Math.max(1, recent.length) * 30 }

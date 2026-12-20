@@ -810,6 +810,13 @@
   // Ask Claude 模块
   ask: {
     title: "Ask Claude",
+    // Button in the AI Agents tab that swaps the summary and the chat
+    toggle: {
+      chat: "问 Claude",
+      chatShort: "提问",
+      summary: "返回智能体概览",
+      summaryShort: "概览",
+    },
     hint: "快速提问与辅助解答。Claude 直接在此回复，使用您的 Claude Code 登录身份。",
     // {keys}: 例如 Ctrl+Alt+Space
     hotkey: "全局快捷键 {keys} 随时唤出。",
@@ -865,6 +872,7 @@
   // 剪贴板模块
   clipboard: {
     title: "剪贴板",
+    screenshotCopied: "已复制截图",
     copied: "已复制",
     screenshot: "截图",
     // {w}, {h}: 像素尺寸
@@ -878,7 +886,6 @@
     clear: "清空记录",
     copy: "再次复制",
     copiedAgain: "已复制！",
-    screenshotCopied: "已复制截图",
     ask: "就此内容向 Claude 提问",
     keep: "保存到暂存架",
     kept: "已暂存",

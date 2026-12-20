@@ -91,8 +91,15 @@ export function Island() {
 	useTauriEvent("island://find", requestFindFocus);
 
 	const api: IslandApi = useMemo(
-		() => ({ mode, tab: ctl.tab, expand: ctl.expand, collapse: ctl.collapse, keepOpen: ctl.keepOpen }),
-		[mode, ctl.tab, ctl.expand, ctl.collapse, ctl.keepOpen],
+		() => ({
+			mode,
+			tab: ctl.tab,
+			expand: ctl.expand,
+			setTab: ctl.setTab,
+			collapse: ctl.collapse,
+			keepOpen: ctl.keepOpen,
+		}),
+		[mode, ctl.tab, ctl.expand, ctl.setTab, ctl.collapse, ctl.keepOpen],
 	);
 
 	// What plugins may ask of the island (`island.expand` / `collapse`).

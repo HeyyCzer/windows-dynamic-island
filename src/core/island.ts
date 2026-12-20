@@ -11,6 +11,8 @@ export interface IslandApi {
 	tab: string | null;
 	/** Open the island on a module's tab (or the current one). */
 	expand: (moduleId?: string) => void;
+	/** Switch the open island to another module's page (the island may shrink away from the pointer). */
+	setTab: (moduleId: string) => void;
 	/** Collapse now, even with the pointer inside. */
 	collapse: () => void;
 	/**
@@ -24,6 +26,7 @@ export const IslandContext = createContext<IslandApi>({
 	mode: "idle",
 	tab: null,
 	expand: () => {},
+	setTab: () => {},
 	collapse: () => {},
 	keepOpen: () => {},
 });

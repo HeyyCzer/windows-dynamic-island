@@ -27,10 +27,14 @@ export interface AskState {
 }
 
 export const ASK_PROVIDER = "ask";
+/** The tab "Ask Claude" is a page of, when that module is on. */
+export const AGENTS_MODULE = "ai-agents";
 
 /** "Ask Claude" is turned on: other modules offer to send it things. */
 export const useAskEnabled = () => useSetting(moduleEnabled({ id: ASK_PROVIDER, title: "ask.title" }));
 export const CLAUDE_ORANGE = "#D97757";
+/** The AI Agents module is on: "Ask Claude" lives in its tab. */
+export const useAgentsEnabled = () => useSetting(moduleEnabled({ id: AGENTS_MODULE, title: "agents.title" }));
 
 /** Goes with the next question (screenshots, dropped files, shelf items). */
 export const pendingAttachments = createStore<Attachment[]>([]);

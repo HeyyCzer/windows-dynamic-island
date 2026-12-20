@@ -97,7 +97,10 @@ export function useIslandController(modules: IslandModule[]) {
 			? peekId
 			: (openTab ?? primary?.module.id ?? entries.find((e) => !e.view.hidden)?.module.id ?? null));
 	const focused = entries.find((e) => e.module.id === focusedId);
-	const tabs = tabBar(entries, settings, focusedId);
+	// A page of another tab (see `ModuleView.partOf`) lights up that tab.
+	const host = focused?.view.partOf;
+	const barId = host && entries.some((e) => e.module.id === host) ? host : focusedId;
+	const tabs = tabBar(entries, settings, barId);
 
 	/** A tab picked by the user: the island may shrink away from the pointer. */
 	const selectTab = useCallback(
@@ -144,7 +147,7 @@ export function useIslandController(modules: IslandModule[]) {
 	const onWheel = useWheelTabs(
 		mode === "expanded",
 		tabs.map((e) => e.module.id),
-		focusedId,
+		barId,
 		selectTab,
 	);
 
@@ -157,6 +160,8 @@ export function useIslandController(modules: IslandModule[]) {
 		secondary,
 		focused,
 		tab: focusedId,
+		/** The tab bar's highlighted tab: the focused module, or the tab it's a page of. */
+		barTab: barId,
 		setTab: selectTab,
 		expand,
 		peek,
@@ -297,9 +302,9 @@ function tabBar(entries: ModuleEntry[], settings: Settings, focusedId: string | 
 	const pinnedAlways = readSetting(settings, layoutSettings.pinnedAlways);
 	return entries.filter(
 		(e) =>
-			pinnedAlways.includes(e.module.id) ||
-			(!e.view.hidden && (pinned.includes(e.module.id) || e.view.active)) ||
-			e.module.id === focusedId,
+			e.module.id === focusedId ||
+			(!e.view.partOf && pinnedAlways.includes(e.module.id)) ||
+			(!e.view.hidden && !e.view.partOf && (pinned.includes(e.module.id) || e.view.active)),
 	);
 }
 

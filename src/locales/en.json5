@@ -818,6 +818,13 @@
   // Ask Claude module
   ask: {
     title: "Ask Claude",
+    // Button in the AI Agents tab that swaps the summary and the chat
+    toggle: {
+      chat: "Ask Claude",
+      chatShort: "Ask",
+      summary: "Back to the agents' summary",
+      summaryShort: "Summary",
+    },
     hint: "Questions and quick help. Claude answers right here, with your Claude Code login.",
     // {keys}: e.g. Ctrl+Alt+Space
     hotkey: "{keys} opens it from anywhere.",
@@ -873,6 +880,7 @@
   // Clipboard module
   clipboard: {
     title: "Clipboard",
+    screenshotCopied: "Screenshot copied",
     copied: "Copied",
     screenshot: "Screenshot",
     // {w}, {h}: size in pixels
@@ -886,7 +894,6 @@
     clear: "Clear",
     copy: "Copy again",
     copiedAgain: "Copied!",
-    screenshotCopied: "Screenshot copied",
     ask: "Ask Claude about this",
     keep: "Keep on the shelf",
     kept: "On the shelf",

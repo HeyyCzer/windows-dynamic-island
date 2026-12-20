@@ -39,11 +39,11 @@ export function islandContent(ctl: IslandController, look: Appearance, v: Varian
 		const tabs =
 			mode === "expanded" &&
 			(look.pageDots ? (
-				<PageDots entries={ctl.tabs} current={ctl.tab} onSelect={ctl.setTab} transition={v.shellSpring} />
+				<PageDots entries={ctl.tabs} current={ctl.barTab} onSelect={ctl.setTab} transition={v.shellSpring} />
 			) : (
 				<Tabs
 					entries={ctl.tabs}
-					current={ctl.tab}
+					current={ctl.barTab}
 					onSelect={ctl.setTab}
 					iconsOnly={windows}
 					bottom={v.tabsAtBottom}

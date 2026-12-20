@@ -49,6 +49,11 @@ export interface ModuleView {
 	 * compact island, peek, or be opened by `expand(id)`.
 	 */
 	hidden?: boolean;
+	/**
+	 * Shown as a page of another module's tab (its id): it stays out of the
+	 * tab bar, and while it's open that module's tab is the highlighted one.
+	 */
+	partOf?: string;
 	/** Color of the module's tab ring in the Windows Island style. */
 	accent?: string;
 	/**

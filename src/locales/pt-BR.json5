@@ -771,6 +771,13 @@
 
   ask: {
     title: "Pergunte ao Claude",
+    // Button in the AI Agents tab that swaps the summary and the chat
+    toggle: {
+      chat: "Perguntar ao Claude",
+      chatShort: "Perguntar",
+      summary: "Voltar ao resumo dos agentes",
+      summaryShort: "Resumo",
+    },
     hint: "Tire dúvidas ou peça uma ajuda rápida. O Claude responde aqui mesmo, com o seu login do Claude Code.",
     hotkey: "{keys} abre esta caixa de qualquer lugar.",
     placeholder: "Pergunte ao Claude…",
@@ -819,6 +826,7 @@
 
   clipboard: {
     title: "Área de transferência",
+    screenshotCopied: "Print copiado",
     copied: "Copiado",
     screenshot: "Captura de tela",
     picture: "Imagem {w}×{h}",
@@ -832,7 +840,6 @@
     ask: "Perguntar ao Claude sobre isto",
     keep: "Guardar na prateleira",
     kept: "Na prateleira",
-    screenshotCopied: "Print copiado",
     short: {
       copy: "Copiar",
       ask: "Perguntar ao Claude",
