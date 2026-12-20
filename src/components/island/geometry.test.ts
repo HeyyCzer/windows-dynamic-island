@@ -33,6 +33,17 @@ describe("placement", () => {
 	const windows = { style: "windows", tabsPosition: "bottom", idleClock: true } as Appearance;
 	const docked = variantOf(windows, { taskbar: true, band: 48 });
 
+	test("at rest without the clock, the floating island is a line against the top edge", () => {
+		const bare = { style: "windows", tabsPosition: "bottom", idleClock: false } as Appearance;
+		const top = variantOf(bare);
+		const g = geometry(top, bare, "idle", undefined, undefined);
+		expect(g.height).toBeLessThanOrEqual(6);
+		expect(top.edge + shiftY(top, g, "idle")).toBe(2);
+		// With the clock it keeps its floating pill.
+		const clock = geometry(top, windows, "idle", undefined, undefined);
+		expect(shiftY(top, clock, "idle")).toBe(0);
+	});
+
 	test("in the taskbar the compact island is centered in the band", () => {
 		expect(docked.docked).toBe(true);
 		expect(docked.edge * 2 + docked.compact.height).toBe(48);

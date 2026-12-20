@@ -8,6 +8,8 @@ export interface Geo {
 	height: number;
 	radius: number;
 	ear: number;
+	/** Sits right against the top edge (a sliver), like the tucked island. */
+	flush?: boolean;
 }
 
 /** Everything that differs between the two looks (see `IslandStyle`). */
@@ -54,8 +56,8 @@ const WINDOWS: Variant = {
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
 };
-/** Windows Island at rest without the clock: a small, empty pill. */
-const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };
+/** Windows Island at rest without the clock: just a thin line at the top edge, to show it's there. */
+const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 5, radius: 2.5, ear: 0, flush: true };
 
 /**
  * In the taskbar the resting island is drawn like the taskbar's own buttons
@@ -116,7 +118,7 @@ export function shiftY(v: Variant, g: Geo, mode: IslandMode): number {
 		return lift ? -lift : 0;
 	}
 	if (mode === "hidden") return -g.height - 12 - v.edge;
-	if (mode === "tucked") return Math.min(0, TUCKED_EDGE - v.edge);
+	if (mode === "tucked" || g.flush) return Math.min(0, TUCKED_EDGE - v.edge);
 	return 0;
 }
 

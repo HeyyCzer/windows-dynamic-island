@@ -700,7 +700,7 @@
     },
     idleClock: {
       label: "Relógio em repouso",
-      desc: "Mostra a hora na ilha quando não há mais nada acontecendo.",
+      desc: "Mostra a hora na ilha quando não há mais nada acontecendo. Desligado, a ilha em repouso vira só uma linha fina no topo da tela.",
     },
     hide: {
       label: "Ocultar a ilha",

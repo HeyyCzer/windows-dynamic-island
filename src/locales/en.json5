@@ -740,7 +740,7 @@
     },
     idleClock: {
       label: "Clock at rest",
-      desc: "Shows the time in the island when nothing else is going on.",
+      desc: "Shows the time in the island when nothing else is going on. Off, the resting island is just a thin line at the top of the screen.",
     },
     hide: {
       label: "Hide the island",
