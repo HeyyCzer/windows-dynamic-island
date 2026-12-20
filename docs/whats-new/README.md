@@ -56,3 +56,12 @@ it by the time users update. An absolute `https://` URL is used as is.
 
 Prefer a short `.mp4`/`.webm` over a GIF: same loop, a fraction of the size.
 Media that fails to load (offline) is left out.
+
+Images and clips show at 16:9 and are cropped to fill it, so make them 16:9
+(e.g. 1280×720): a wide strip gets zoomed in and cut off.
+
+## Before tagging
+
+`bun run v` / `bun run beta` warn (without stopping) when the new version has no
+note, no pt-BR translation, or a note pointing at a media file that isn't in
+this folder. Run the same check any time with `bun scripts/check-whats-new.ts`.
