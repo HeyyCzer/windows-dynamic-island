@@ -237,10 +237,20 @@ mod imp {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Mutex, MutexGuard};
+
     use super::*;
+
+    /// Both tests flip the global `OUTGOING` flag. Run in parallel, one saw the
+    /// other's drag in progress and failed now and then: they take turns.
+    fn exclusive() -> MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     #[test]
     fn own_drag_is_not_taken_as_incoming() {
+        let _turn = exclusive();
         assert!(incoming(true));
         assert!(!incoming(false));
         outgoing(
@@ -259,6 +269,7 @@ mod tests {
     /// drag and the desktop below it showed the "no" cursor.
     #[test]
     fn own_drag_passes_through_the_window_first() {
+        let _turn = exclusive();
         let steps = std::cell::RefCell::new(Vec::new());
         outgoing(
             || steps.borrow_mut().push(("pass through", is_outgoing())),
