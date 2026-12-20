@@ -278,6 +278,20 @@
     reset: "Restart",
     minutes: "{n} min",
     custom: "Custom",
+    drink: "Drank",
+    cups: "{n} of {goal} glasses",
+    left: "{amount} to go",
+    goalDone: "goal reached",
+    glass: "Glass {n}",
+    glasses: "{n} glasses",
+    goal: {
+      label: "Daily goal",
+      desc: "How many glasses to drink in a day. The count starts over at midnight.",
+    },
+    cupSize: {
+      label: "Glass size",
+      desc: "How much one glass holds, to show how much is left.",
+    },
     autoStart: {
       label: "Start automatically",
       desc: "Starts a new timer whenever the island opens.",

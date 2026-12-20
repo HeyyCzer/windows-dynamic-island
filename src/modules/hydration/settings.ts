@@ -31,3 +31,19 @@ export const hydrationSnooze: SettingDef<number> = {
 	description: "hydration.snooze.desc",
 	default: 10,
 };
+
+/** Glasses to drink in a day. */
+export const hydrationGoal: SettingDef<number> = {
+	key: "hydration.goalCups",
+	label: "hydration.goal.label",
+	description: "hydration.goal.desc",
+	default: 8,
+};
+
+/** Size of one glass, in ml. */
+export const hydrationCupMl: SettingDef<number> = {
+	key: "hydration.cupMl",
+	label: "hydration.cupSize.label",
+	description: "hydration.cupSize.desc",
+	default: 250,
+};

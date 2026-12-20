@@ -272,6 +272,20 @@
     reset: "重新开始",
     minutes: "{n} 分钟",
     custom: "自定义",
+    drink: "喝了",
+    cups: "{n}/{goal} 杯",
+    left: "还差 {amount}",
+    goalDone: "已达成目标",
+    glass: "第 {n} 杯",
+    glasses: "{n} 杯",
+    goal: {
+      label: "每日目标",
+      desc: "每天要喝几杯水。午夜后重新计数。",
+    },
+    cupSize: {
+      label: "杯子容量",
+      desc: "一杯的容量，用来显示还差多少。",
+    },
     autoStart: {
       label: "自动开始计时",
       desc: "每次灵动岛启动时自动开始新的喝水倒计时。",

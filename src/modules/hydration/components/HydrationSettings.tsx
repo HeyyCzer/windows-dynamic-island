@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Divider, Row } from "../../../components/ui/card";
 import { NumberField, Select } from "../../../components/ui/form";
-import { useT } from "../../../core/i18n";
+import { useLocale, useT } from "../../../core/i18n";
 import { setSetting, useSetting } from "../../../core/settings";
-import { hydrationInterval, hydrationSnooze } from "../settings";
+import { hydrationCupMl, hydrationGoal, hydrationInterval, hydrationSnooze } from "../settings";
 
 const INTERVALS = [15, 30, 45, 60, 90, 120];
 const SNOOZES = [5, 10, 15, 30];
+const GOALS = [4, 6, 8, 10, 12, 14, 16];
+const CUP_SIZES = [150, 200, 250, 300, 350, 500];
 const CUSTOM = "custom";
 const MAX_MINUTES = 1440;
 
@@ -15,8 +17,32 @@ export function HydrationSettings() {
 	const t = useT();
 	const interval = useSetting(hydrationInterval);
 	const snooze = useSetting(hydrationSnooze);
+	const goal = useSetting(hydrationGoal);
+	const cupMl = useSetting(hydrationCupMl);
+	const liters = new Intl.NumberFormat(useLocale(), { maximumFractionDigits: 2 });
 	return (
 		<>
+			<Row label={t("hydration.goal.label")} desc={t("hydration.goal.desc")}>
+				<Select<number>
+					value={goal}
+					aria-label={t("hydration.goal.label")}
+					onChange={(v) => setSetting(hydrationGoal, v)}
+					options={withCurrent(GOALS, goal).map((n) => ({
+						value: n,
+						label: `${t("hydration.glasses", { n })} (${liters.format((n * cupMl) / 1000)} L)`,
+					}))}
+				/>
+			</Row>
+			<Divider />
+			<Row label={t("hydration.cupSize.label")} desc={t("hydration.cupSize.desc")}>
+				<Select<number>
+					value={cupMl}
+					aria-label={t("hydration.cupSize.label")}
+					onChange={(v) => setSetting(hydrationCupMl, v)}
+					options={withCurrent(CUP_SIZES, cupMl).map((ml) => ({ value: ml, label: `${ml} ml` }))}
+				/>
+			</Row>
+			<Divider />
 			<DurationRow
 				label={t("hydration.interval.label")}
 				description={t("hydration.interval.desc")}
@@ -34,6 +60,11 @@ export function HydrationSettings() {
 			/>
 		</>
 	);
+}
+
+/** The presets, plus a saved value that isn't one of them, in order. */
+function withCurrent(options: number[], current: number) {
+	return options.includes(current) ? options : [...options, current].sort((a, b) => a - b);
 }
 
 /** A preset picker that also accepts any whole number of minutes. */

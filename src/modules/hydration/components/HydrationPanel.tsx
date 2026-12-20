@@ -2,6 +2,7 @@ import { DropletIcon } from "lucide-react";
 import { SectionLabel } from "../../../components/ui/text";
 import { useT } from "../../../core/i18n";
 import { useNow } from "../../ai-agents/common/format";
+import { Cups, useCupsLabel } from "./Cups";
 
 const button =
 	"h-8 rounded-2xl px-3.25 text-[12px] font-bold transition-[filter,background] duration-150 hover:brightness-114";
@@ -25,6 +26,10 @@ export function HydrationPanel({
 	onStart,
 	onResume,
 	onPause,
+	count,
+	goal,
+	cupMl,
+	onSetCups,
 }: {
 	deadline: number | null;
 	pausedRemaining: number | null;
@@ -34,8 +39,13 @@ export function HydrationPanel({
 	onStart: () => void;
 	onResume: () => void;
 	onPause: () => void;
+	count: number;
+	goal: number;
+	cupMl: number;
+	onSetCups: (count: number) => void;
 }) {
 	const t = useT();
+	const cupsLabel = useCupsLabel(count, goal, cupMl);
 	const now = useNow(1000, !!deadline && !due);
 	const running = !!deadline && !due;
 	const paused = pausedRemaining !== null;
@@ -61,8 +71,9 @@ export function HydrationPanel({
 							? remainingLabel(deadline, now)
 							: (pausedLabel ?? t("hydration.paused"))}
 				</strong>
-				<span className="truncate text-[12px] text-text-dim">
-					{due ? t("hydration.message") : paused ? t("hydration.pausedStatus") : t("hydration.status")}
+				<span className="mt-0.5 flex min-w-0 items-center gap-2.5">
+					<Cups count={count} goal={goal} onSet={onSetCups} />
+					<span className="truncate text-[12px] text-text-dim">{cupsLabel}</span>
 				</span>
 			</div>
 			<div className="flex flex-none gap-1.75">

@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../core/i18n";
 import { moduleEnabled, useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { HydrationAlert } from "./components/HydrationAlert";
 import { HydrationBubble } from "./components/HydrationBubble";
 import { HydrationPanel } from "./components/HydrationPanel";
 import { HydrationSettings } from "./components/HydrationSettings";
-import { hydrationInterval, hydrationSettings, hydrationSnooze } from "./settings";
+import { useCups } from "./cups";
+import { hydrationCupMl, hydrationGoal, hydrationInterval, hydrationSettings, hydrationSnooze } from "./settings";
 
 const MINUTE = 60_000;
 
@@ -101,6 +103,13 @@ export const hydrationModule: IslandModule = {
 		const interval = useSetting(hydrationInterval);
 		const snooze = useSetting(hydrationSnooze);
 		const timer = useHydrationTimer(interval, snooze, autoStart, enabled);
+		const goal = useSetting(hydrationGoal);
+		const cupMl = useSetting(hydrationCupMl);
+		const [cups, setCups] = useCups();
+		const drink = () => {
+			setCups(cups + 1);
+			timer.confirm();
+		};
 
 		return {
 			active: timer.due,
@@ -125,14 +134,25 @@ export const hydrationModule: IslandModule = {
 					deadline={timer.deadline}
 					pausedRemaining={timer.pausedRemaining}
 					due={timer.due}
-					onConfirm={timer.confirm}
+					onConfirm={drink}
 					onSnooze={timer.snooze}
 					onStart={timer.start}
 					onResume={timer.resume}
 					onPause={timer.pause}
+					count={cups}
+					goal={goal}
+					cupMl={cupMl}
+					onSetCups={setCups}
 				/>
 			),
-			expandedSize: { width: 560, height: 128 },
+			alert: timer.due
+				? {
+						content: <HydrationAlert count={cups} goal={goal} onSnooze={timer.snooze} onDrink={drink} />,
+						width: 430,
+						height: 60,
+					}
+				: undefined,
+			expandedSize: { width: 600, height: 128 },
 			// This changes exactly once per reminder and lets the shared controller
 			// expand the module without changing any other island interaction.
 			activityKey: timer.due ? `due:${timer.deadline}` : undefined,

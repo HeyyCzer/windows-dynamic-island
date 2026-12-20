@@ -257,6 +257,20 @@
     reset: "Reiniciar",
     minutes: "{n} min",
     custom: "Personalizado",
+    drink: "Bebi",
+    cups: "{n} de {goal} copos",
+    left: "faltam {amount}",
+    goalDone: "meta batida",
+    glass: "Copo {n}",
+    glasses: "{n} copos",
+    goal: {
+      label: "Meta do dia",
+      desc: "Quantos copos beber por dia. A contagem recomeça à meia-noite.",
+    },
+    cupSize: {
+      label: "Tamanho do copo",
+      desc: "Quanto cabe em um copo, para mostrar quanto falta.",
+    },
     autoStart: {
       label: "Iniciar automaticamente",
       desc: "Inicia um novo timer quando a ilha é aberta.",
