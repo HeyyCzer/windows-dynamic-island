@@ -43,12 +43,22 @@ export function useIslandController(modules: IslandModule[]) {
 
 	// Required actions (such as a hydration reminder at zero) take precedence
 	// over ordinary attention requests when deciding which tab opens.
-	const forcedId = entries.find((e) => e.view.forceExpanded)?.module.id ?? null;
+	const forced = entries.find((e) => e.view.forceExpanded);
+	const forcedId = forced?.module.id ?? null;
 	const attentionId = forcedId ?? entries.find((e) => e.view.attention)?.module.id ?? null;
 	const tabMemory = useTabMemory(attentionId);
-	const { peekId, peek, endPeek } = usePeek(entries);
+	const { peekId, peekFull, peek, endPeek, hold: holdPeek } = usePeek(entries);
+	const peeking = entries.find((e) => e.module.id === peekId);
+	const peekAlert = peekFull ? undefined : peeking?.view.alert;
+	// A one-line alert takes the place of the panel; a forced one wins over a peek.
+	const alert = forced ? forced.view.alert : peekAlert;
+	const alertId = alert ? (forcedId ?? peekId) : null;
+	useEndPeekWithAlert(peekId, !!peekAlert, endPeek);
+	const settling = useAlertSettling(alertId);
 	const hover = useIslandHover({
-		expandOnHover: openTrigger(settings) === "hover",
+		// Over an alert the pointer is on its way to a button: the panel opens on click only.
+		// Right after one is answered, the island shrinks under the pointer: that isn't a hover either.
+		expandOnHover: openTrigger(settings) === "hover" && (!alert || !!alert.opensOnHover) && !settling,
 		collapseOnLeave: readSetting(settings, behaviorSettings.closeOn) === "leave",
 		onOpen: tabMemory.onIslandOpen,
 		onClose: tabMemory.onIslandClose,
@@ -60,6 +70,7 @@ export function useIslandController(modules: IslandModule[]) {
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, behaviorSettings.hideInFullscreen),
 		expanded: hover.open,
+		alert: alertId !== null,
 		forceExpanded,
 		peeking: peekId !== null,
 		// Out of the way of the app in front, unless something waits on the user.
@@ -72,7 +83,7 @@ export function useIslandController(modules: IslandModule[]) {
 	const openTab = tab === LAUNCHER || entries.some((e) => e.module.id === tab) ? tab : null;
 	const focusedId =
 		forcedId ??
-		(mode === "peek"
+		(mode === "peek" || mode === "alert"
 			? peekId
 			: (openTab ?? primary?.module.id ?? entries.find((e) => !e.view.hidden)?.module.id ?? null));
 	const focused = entries.find((e) => e.module.id === focusedId);
@@ -102,7 +113,7 @@ export function useIslandController(modules: IslandModule[]) {
 	}, [endPeek, hover.collapse]);
 
 	// The pinned video went back to the island: show the player for a moment.
-	useTauriEvent("pip://return", () => peek("music"));
+	useTauriEvent("pip://return", () => peek("music", { full: true }));
 	// Global shortcuts (`core/shortcuts.ts`) open "Ask Claude" and "Find on screen".
 	const enabled = (id: string) => entries.some((e) => e.module.id === id);
 	useTauriEvent("island://ask", () => enabled("ask") && expand("ask"));
@@ -112,8 +123,9 @@ export function useIslandController(modules: IslandModule[]) {
 		(inside: boolean) => {
 			reveal.onPointer(inside);
 			hover.onPointer(inside);
+			holdPeek(inside);
 		},
-		[reveal.onPointer, hover.onPointer],
+		[reveal.onPointer, hover.onPointer, holdPeek],
 	);
 	useTauriEvent<boolean>("island://hover", onPointer);
 	useTauriEvent("island://press-outside", hover.onPressOutside);
@@ -190,6 +202,36 @@ function useBusiest(entries: ModuleEntry[]) {
 	return { primary: fresh(active[0]), secondary: fresh(active[1]) };
 }
 
+/**
+ * A peek that showed an alert ends with it: once the reminder is answered,
+ * the full panel must not take its place for the rest of the peek.
+ */
+function useEndPeekWithAlert(peekId: string | null, hasAlert: boolean, endPeek: () => void) {
+	const had = useRef(false);
+	useEffect(() => {
+		if (had.current && !hasAlert && peekId) endPeek();
+		had.current = hasAlert;
+	}, [peekId, hasAlert, endPeek]);
+}
+
+/** After an alert goes away, hovering doesn't open the island for this long (ms). */
+const ALERT_SETTLE_MS = 900;
+
+/** True for a moment after an alert goes away (answered, snoozed, or ran out). */
+function useAlertSettling(alertId: string | null) {
+	const [settling, setSettling] = useState(false);
+	const prev = useRef(alertId);
+	useEffect(() => {
+		const ended = prev.current !== null && alertId === null;
+		prev.current = alertId;
+		if (!ended) return;
+		setSettling(true);
+		const t = window.setTimeout(() => setSettling(false), ALERT_SETTLE_MS);
+		return () => window.clearTimeout(t);
+	}, [alertId]);
+	return settling;
+}
+
 /** Browser preview: a press on the page but off the island counts as outside. */
 function usePressOutsideInBrowser(onPressOutside: () => void) {
 	const latest = useRef(onPressOutside);
@@ -214,10 +256,11 @@ function useFullscreen() {
 	return fullscreen;
 }
 
-function islandMode(s: {
+export function islandMode(s: {
 	swallowed: boolean;
 	hidden: boolean;
 	expanded: boolean;
+	alert: boolean;
 	forceExpanded: boolean;
 	peeking: boolean;
 	tucked: boolean;
@@ -225,7 +268,9 @@ function islandMode(s: {
 }): IslandMode {
 	if (s.swallowed) return "swallowed";
 	if (s.hidden) return "hidden";
-	if (s.expanded || s.forceExpanded) return "expanded";
+	if (s.expanded) return "expanded";
+	if (s.alert) return "alert";
+	if (s.forceExpanded) return "expanded";
 	if (s.peeking) return "peek";
 	if (s.tucked) return "tucked";
 	if (s.busy) return "compact";

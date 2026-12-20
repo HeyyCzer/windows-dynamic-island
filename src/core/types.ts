@@ -25,6 +25,14 @@ export interface ModuleView {
 	 * module's tab.
 	 */
 	ambient?: ReactNode;
+	/**
+	 * One-line alert shown instead of the full panel when this module peeks or
+	 * waits on the user (`forceExpanded`): no tab bar, sized to its content.
+	 * Hovering it doesn't open the panel (its buttons stay put under the
+	 * pointer); a click on its background does. The content fills the whole
+	 * row, so it brings its own icon, text and buttons.
+	 */
+	alert?: ModuleAlert;
 	/** Full panel shown on hover / peek. */
 	expanded: ReactNode;
 	/** Panel size in px (default 560×190). */
@@ -95,4 +103,18 @@ export interface ModuleEntry {
  * `hidden`: a fullscreen app is in front. `swallowed`: hidden in the tray's black hole.
  * `tucked`: shrunk to a sliver, out of the way of the app in front (see `useCovered`).
  */
-export type IslandMode = "hidden" | "swallowed" | "tucked" | "idle" | "compact" | "peek" | "expanded";
+export type IslandMode = "hidden" | "swallowed" | "tucked" | "idle" | "compact" | "alert" | "peek" | "expanded";
+
+/** See {@link ModuleView.alert}. */
+export interface ModuleAlert {
+	content: ReactNode;
+	/** Width in px (default {@link ALERT_SIZE}). */
+	width?: number;
+	/** Height in px (default {@link ALERT_SIZE}). */
+	height?: number;
+	/** Nothing to click in it (just news): hovering opens the full panel, as on the resting island. */
+	opensOnHover?: boolean;
+}
+
+/** Default size of an alert (px). */
+export const ALERT_SIZE = { width: 420, height: 60 };

@@ -1,6 +1,6 @@
 import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
-import type { IslandMode, ModuleEntry } from "../../core/types";
+import { ALERT_SIZE, type IslandMode, type ModuleEntry } from "../../core/types";
 import type { Dock } from "../../core/useDock";
 
 export interface Geo {
@@ -129,6 +129,12 @@ export function geometry(
 			return look.style === "windows" && !look.idleClock ? WINDOWS_BARE_IDLE : v.idle;
 		case "compact":
 			return { ...v.compact, width: primary?.view.compact?.width ?? v.compact.width };
+		case "alert": {
+			// `bigSize` is the alert's own size here. A pill, except in the taskbar, which keeps its flyout corners.
+			const { width, height } = { ...ALERT_SIZE, ...bigSize };
+			const h = Math.min(height, MAX_HEIGHT);
+			return { ...v.compact, width, height: h, radius: v.docked ? v.expanded.radius : h / 2 };
+		}
 		case "peek":
 		case "expanded": {
 			const size = bigSize ?? v.expanded;

@@ -27,6 +27,13 @@ export function islandContent(ctl: IslandController, look: Appearance, v: Varian
 		};
 	}
 
+	if (mode === "alert" && focused?.view.alert) {
+		return {
+			key: `alert:${focused.module.id}`,
+			node: <div className="flex h-full items-center gap-3 px-3">{focused.view.alert.content}</div>,
+		};
+	}
+
 	if ((mode === "expanded" || mode === "peek") && (focused || ctl.launcher)) {
 		const tabs = mode === "expanded" && (
 			<Tabs

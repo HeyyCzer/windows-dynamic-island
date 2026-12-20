@@ -60,3 +60,24 @@ describe("placement", () => {
 		expect(shiftY(v, geometry(v, look, "tucked", undefined, undefined), "tucked")).toBe(0);
 	});
 });
+
+describe("alert", () => {
+	test("an alert is a one-line pill of its own size, without the tab bar", () => {
+		const g = geometry(v, look, "alert", { width: 430, height: 56 }, undefined);
+		expect(g).toMatchObject({ width: 430, height: 56, radius: 28 });
+	});
+
+	test("an alert without a size uses the default", () => {
+		const g = geometry(v, look, "alert", undefined, undefined);
+		expect(g.width).toBe(420);
+		expect(g.height).toBe(60);
+	});
+
+	test("in the taskbar an alert keeps the flyout's corners", () => {
+		const windows = { style: "windows", tabsPosition: "bottom", idleClock: true } as Appearance;
+		const docked = variantOf(windows, { taskbar: true, band: 48 });
+		expect(geometry(docked, windows, "alert", { width: 420, height: 60 }, undefined).radius).toBe(
+			docked.expanded.radius,
+		);
+	});
+});

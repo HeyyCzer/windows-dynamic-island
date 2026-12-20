@@ -2,25 +2,56 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ModuleEntry } from "./types";
 
 const PEEK_DURATION = 3800;
+/** After the pointer leaves a held peek, it stays this long before closing. */
+const PEEK_LINGER = 1500;
 
 /**
  * Briefly shows a module when it reports new activity (its `activityKey`
- * changes), or on demand with `peek`.
+ * changes), or on demand with `peek`. While the pointer is over the island
+ * (`hold`), the peek doesn't run out, so its buttons can be reached.
  */
 export function usePeek(entries: ModuleEntry[]) {
 	const [peekId, setPeekId] = useState<string | null>(null);
+	/** The peek shows the full panel even if the module has an alert. */
+	const [full, setFull] = useState(false);
 	const timer = useRef<number | undefined>(undefined);
+	const held = useRef(false);
+	const current = useRef<string | null>(null);
 
-	const peek = useCallback((moduleId: string) => {
-		setPeekId(moduleId);
+	const schedule = useCallback((ms: number) => {
 		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(() => setPeekId(null), PEEK_DURATION);
+		timer.current = window.setTimeout(() => {
+			current.current = null;
+			setPeekId(null);
+		}, ms);
 	}, []);
+
+	const peek = useCallback(
+		(moduleId: string, options?: { full?: boolean }) => {
+			current.current = moduleId;
+			setPeekId(moduleId);
+			setFull(!!options?.full);
+			if (held.current) window.clearTimeout(timer.current);
+			else schedule(PEEK_DURATION);
+		},
+		[schedule],
+	);
 
 	const endPeek = useCallback(() => {
 		window.clearTimeout(timer.current);
+		current.current = null;
 		setPeekId(null);
 	}, []);
+
+	const hold = useCallback(
+		(on: boolean) => {
+			held.current = on;
+			if (!current.current) return;
+			if (on) window.clearTimeout(timer.current);
+			else schedule(PEEK_LINGER);
+		},
+		[schedule],
+	);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -36,5 +67,5 @@ export function usePeek(entries: ModuleEntry[]) {
 		}
 	}, [keySignature]);
 
-	return { peekId, peek, endPeek };
+	return { peekId, peekFull: full, peek, endPeek, hold };
 }
