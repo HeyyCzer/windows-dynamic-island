@@ -160,7 +160,7 @@ pub fn handle_hook(ctx: &Ctx, v: &Value) {
     }
     ctx.publish();
     if let Some(alert) = alert {
-        sounds::play(ctx.hub.app(), alert, false);
+        sounds::play(ctx.hub.app(), alert, None);
     }
 
     // A session starting or a turn ending is when the plan usage moves.

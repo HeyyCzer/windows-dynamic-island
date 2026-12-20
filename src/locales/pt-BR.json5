@@ -20,6 +20,8 @@
     general: "Geral",
     minimize: "Minimizar",
     close: "Fechar",
+    // A sound's volume slider
+    soundVolume: "Volume",
     module: {
       label: "Mostrar na ilha",
       desc: "Desative para esconder este módulo completamente.",

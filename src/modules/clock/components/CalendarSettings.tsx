@@ -7,6 +7,7 @@ import { command, providerAction, useProvider } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
 import { setSetting, useSetting } from "../../../core/settings";
+import { SoundVolume } from "../../../settings/components/SoundVolume";
 import { Toggle } from "../../../settings/components/Toggle";
 import {
 	calendarSettings,
@@ -15,6 +16,7 @@ import {
 	leadList,
 	remindMinutes,
 	remindSound,
+	remindSoundVolume,
 } from "../settings";
 import { CALENDAR_PROVIDER, type CalendarState } from "../types";
 
@@ -108,14 +110,22 @@ function Reminder() {
 					</li>
 				))}
 			</ul>
-			{[
-				{ def: eventReminders, value: own },
-				{ def: remindSound, value: sound },
-			].map(({ def, value }) => (
-				<Row as="label" label={t(def.label)} desc={def.description && t(def.description)} key={def.key}>
-					<Toggle checked={value} disabled={!remind} onChange={(v) => setSetting(def, v)} />
-				</Row>
-			))}
+			<Row
+				as="label"
+				label={t(eventReminders.label)}
+				desc={eventReminders.description && t(eventReminders.description)}
+			>
+				<Toggle checked={own} disabled={!remind} onChange={(v) => setSetting(eventReminders, v)} />
+			</Row>
+			<Row label={t(remindSound.label)} desc={remindSound.description && t(remindSound.description)}>
+				<div className="flex flex-none items-center gap-3">
+					<SoundVolume
+						def={remindSoundVolume}
+						onPreview={(volume) => providerAction(CALENDAR_PROVIDER, "chime", { volume })}
+					/>
+					<Toggle checked={sound} disabled={!remind} onChange={(v) => setSetting(remindSound, v)} />
+				</div>
+			</Row>
 		</Block>
 	);
 }

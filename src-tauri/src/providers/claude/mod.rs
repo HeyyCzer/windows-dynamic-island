@@ -378,12 +378,14 @@ impl Provider for ClaudeProvider {
                 permissions::decide(&ctx, id, decision)?;
                 return Ok(Value::Null);
             }
+            // `{ kind, volume? }`: the volume slider's level while it's being saved.
             "testSound" => {
-                let alert = payload
+                let alert = payload["kind"]
                     .as_str()
                     .and_then(sounds::Alert::parse)
                     .ok_or("bad sound")?;
-                sounds::play(ctx.hub.app(), alert, true);
+                let volume = payload["volume"].as_f64().map(crate::sound::percent);
+                sounds::play(ctx.hub.app(), alert, Some(volume));
                 return Ok(Value::Null);
             }
             // Windows' "Open" dialog; the frontend saves the path.

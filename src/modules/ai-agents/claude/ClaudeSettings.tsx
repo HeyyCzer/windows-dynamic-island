@@ -5,6 +5,7 @@ import { Chip, Chips } from "../../../components/ui/text";
 import { providerAction, useProvider } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
 import { setSetting, useSetting } from "../../../core/settings";
+import { SoundVolume } from "../../../settings/components/SoundVolume";
 import { Toggle } from "../../../settings/components/Toggle";
 import { claudeSounds } from "../settings";
 
@@ -76,13 +77,15 @@ function Integration() {
 	);
 }
 
-/** A sound on/off, the file it plays, a picker and a preview. */
+/** A sound on/off, the file it plays, a picker, its volume and a preview. */
 function SoundRow({ kind }: { kind: keyof typeof claudeSounds }) {
 	const t = useT();
 	const defs = claudeSounds[kind];
 	const enabled = useSetting(defs.enabled);
 	const file = useSetting(defs.file);
 	const name = file ? file.split(/[\\/]/).pop() : t("claude.sound.default");
+
+	const test = (volume?: number) => providerAction("claude", "testSound", { kind, volume });
 
 	const pick = async () => {
 		const path = await providerAction<string | null>("claude", "pickSound");
@@ -96,7 +99,7 @@ function SoundRow({ kind }: { kind: keyof typeof claudeSounds }) {
 				<span title={file ?? undefined}>
 					{name}
 					{" · "}
-					<LinkButton tone="text" onClick={() => providerAction("claude", "testSound", kind)}>
+					<LinkButton tone="text" onClick={() => test()}>
 						{t("claude.sound.test")}
 					</LinkButton>
 					{" · "}
@@ -114,7 +117,10 @@ function SoundRow({ kind }: { kind: keyof typeof claudeSounds }) {
 				</span>
 			}
 		>
-			<Toggle checked={enabled} onChange={(v) => setSetting(defs.enabled, v)} />
+			<div className="flex flex-none items-center gap-3">
+				<SoundVolume def={defs.volume} onPreview={test} />
+				<Toggle checked={enabled} onChange={(v) => setSetting(defs.enabled, v)} />
+			</div>
 		</Row>
 	);
 }

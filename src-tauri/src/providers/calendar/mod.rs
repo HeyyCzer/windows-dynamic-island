@@ -286,7 +286,15 @@ impl Provider for CalendarProvider {
         match action {
             "refresh" => self.wake(Wake::Refresh),
             // Windows' calendar reminder sound (Settings → Sound → Calendar Reminder).
-            "chime" => crate::sound::system("Notification.Reminder"),
+            // `{ volume? }` from the settings' slider; else the saved volume.
+            "chime" => {
+                let hub = self.hub.get().ok_or("not started")?;
+                let volume = payload["volume"].as_f64().map_or_else(
+                    || crate::sound::volume(hub.app(), "calendar.remindSoundVolume"),
+                    crate::sound::percent,
+                );
+                crate::sound::system("Notification.Reminder", volume);
+            }
             "connectGoogle" => return self.connect_google(),
             "cancelConnect" => self.cancel.store(true, Ordering::SeqCst),
             "disconnectGoogle" => {

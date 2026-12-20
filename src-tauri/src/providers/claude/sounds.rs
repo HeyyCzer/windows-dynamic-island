@@ -1,6 +1,6 @@
 //! Sounds for when a session finishes its turn or asks for permission
 //! (settings `agents.sound*`, off by default). Each plays the file the user
-//! picked, or the one shipped with the app.
+//! picked, or the one shipped with the app, at the volume set for it.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -31,10 +31,18 @@ impl Alert {
     }
 
     /// Mirrors `agentSettings` in `src/modules/ai-agents/settings.ts`.
-    fn keys(self) -> (&'static str, &'static str) {
+    fn keys(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Alert::Done => ("agents.soundDone", "agents.soundDoneFile"),
-            Alert::Permission => ("agents.soundPermission", "agents.soundPermissionFile"),
+            Alert::Done => (
+                "agents.soundDone",
+                "agents.soundDoneFile",
+                "agents.soundDoneVolume",
+            ),
+            Alert::Permission => (
+                "agents.soundPermission",
+                "agents.soundPermissionFile",
+                "agents.soundPermissionVolume",
+            ),
         }
     }
 
@@ -54,11 +62,12 @@ impl Alert {
 
 static LAST: Mutex<[u64; 2]> = Mutex::new([0, 0]);
 
-/// Plays `alert` if its setting is on (always when `test`).
-pub fn play(app: &AppHandle, alert: Alert, test: bool) {
+/// Plays `alert` if its setting is on. `test` plays it regardless, at the given
+/// volume if any (else the saved one).
+pub fn play(app: &AppHandle, alert: Alert, test: Option<Option<u32>>) {
     let settings = app.state::<Settings>();
-    let (enabled_key, file_key) = alert.keys();
-    if !test {
+    let (enabled_key, file_key, volume_key) = alert.keys();
+    if test.is_none() {
         if settings.get(enabled_key).and_then(|v| v.as_bool()) != Some(true) {
             return;
         }
@@ -76,6 +85,9 @@ pub fn play(app: &AppHandle, alert: Alert, test: bool) {
         .filter(|p| p.is_file());
     let (name, bytes) = alert.bundled();
     if let Some(path) = custom.or_else(|| sound::bundled(app, name, bytes)) {
-        sound::file(&path);
+        let volume = test
+            .flatten()
+            .unwrap_or_else(|| sound::volume(app, volume_key));
+        sound::file(&path, volume);
     }
 }

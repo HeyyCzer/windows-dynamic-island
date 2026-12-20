@@ -1,4 +1,5 @@
 import type { SettingDef } from "../../core/settings";
+import { soundVolume } from "../../settings/components/SoundVolume";
 
 export const calendarSettings = {
 	remind: {
@@ -24,6 +25,9 @@ export const remindSound: SettingDef = {
 	description: "calendar.remindSound.desc",
 	default: false,
 };
+
+/** How loud `remindSound` plays; also read by the backend (`providers/calendar`). */
+export const remindSoundVolume = soundVolume("calendar.remindSoundVolume", "calendar.remindSound.label");
 
 /** Minutes before an event its reminders go off (a single number in older versions). */
 export const remindMinutes: SettingDef<number[] | number> = {

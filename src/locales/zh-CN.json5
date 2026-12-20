@@ -22,6 +22,8 @@
     general: "常规",
     minimize: "最小化",
     close: "关闭",
+    // A sound's volume slider
+    soundVolume: "音量",
     module: {
       label: "在灵动岛中显示",
       desc: "关闭以完全隐藏此模块。",
