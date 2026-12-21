@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { tabWindow } from "./tabWindow";
+import { fitCount, tabWindow } from "./tabWindow";
 
 describe("tabWindow", () => {
 	test("few tabs never scroll", () => {
@@ -40,5 +40,28 @@ describe("tabWindow", () => {
 
 	test("a module removed while scrolled clamps the window", () => {
 		expect(tabWindow(4, 7, 6, 6)).toBe(1);
+	});
+});
+
+describe("fitCount", () => {
+	// Icon tabs: 32px wide, 4px apart, 20px peek.
+	test("every tab when they all fit", () => {
+		expect(fitCount(500, 32, 32, 4, 20, 12)).toBe(12);
+		expect(fitCount(428, 32, 32, 4, 20, 12)).toBe(12);
+	});
+
+	test("as many as fit beside the peeks when some must hide", () => {
+		// 427px: 12 tabs need 428. Less 40 of peeks: 32 + 10 * 36 = 392 fits, 11 would be 428.
+		expect(fitCount(427, 32, 32, 4, 20, 12)).toBe(10);
+	});
+
+	test("the open tab's name takes room", () => {
+		// 300 - 40 - 120 = 140 left: 3 more icon tabs.
+		expect(fitCount(300, 120, 32, 4, 20, 12)).toBe(4);
+	});
+
+	test("at least one tab, at most all of them", () => {
+		expect(fitCount(10, 32, 32, 4, 20, 12)).toBe(1);
+		expect(fitCount(1000, 32, 32, 4, 20, 3)).toBe(3);
 	});
 });

@@ -1,12 +1,12 @@
 import { LayoutGridIcon, PinIcon, SettingsIcon } from "lucide-react";
 import { motion, type Transition } from "motion/react";
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { tv } from "tailwind-variants";
 import { command } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import type { ModuleEntry } from "../../core/types";
 import { LAUNCHER } from "../../core/useIslandController";
-import { MAX_VISIBLE_TABS, tabWindow } from "./tabWindow";
+import { fitCount, MAX_VISIBLE_TABS, tabWindow } from "./tabWindow";
 
 /**
  * How much of the next tab shows, cut off, past an edge that hides more tabs,
@@ -22,6 +22,34 @@ function edgeMask(left: boolean, right: boolean, fade: number) {
 	const from = left ? `transparent 0, #000 ${fade}px` : "#000 0";
 	const to = right ? `#000 calc(100% - ${fade}px), transparent 100%` : "#000 100%";
 	return `linear-gradient(to right, ${from}, ${to})`;
+}
+
+/** A gap or margin in px; `auto` (the launcher pushed right) takes only leftover room, so it counts as 0. */
+function px(el: Element, prop: "column-gap" | "margin-left" | "padding-left" | "padding-right") {
+	const value = el.computedStyleMap?.().get(prop);
+	return value instanceof CSSUnitValue ? value.value : 0;
+}
+
+/**
+ * How many module tabs fit in the bar: its width, less the buttons beside the
+ * strip (launcher, `extra`, gear; the pin sits in the padding). Null until laid out.
+ */
+function fitTabs(
+	base: HTMLElement | null,
+	clip: HTMLElement | null,
+	row: HTMLElement | null,
+	total: number,
+	peek: number,
+) {
+	if (!base || !clip || !row?.children.length) return null;
+	const gap = px(base, "column-gap");
+	let room = base.clientWidth - px(base, "padding-left") - px(base, "padding-right");
+	for (const el of base.children) {
+		if (el === clip || !(el instanceof HTMLElement) || getComputedStyle(el).position === "absolute") continue;
+		room -= el.offsetWidth + px(el, "margin-left") + gap;
+	}
+	const widths = [...row.children].map((el) => (el as HTMLElement).offsetWidth);
+	return fitCount(room, Math.max(...widths), Math.min(...widths), px(row, "column-gap"), peek, total);
 }
 
 const tabs = tv({
@@ -95,18 +123,35 @@ export function Tabs({
 	const edge = iconsOnly ? EDGE.icons : EDGE.text;
 	const pill = <motion.span layoutId="tab-pill" className={s.pill()} transition={transition} />;
 
+	// As many tabs as the bar has room for (see `fitTabs`); a guess until it's measured.
+	const baseRef = useRef<HTMLDivElement>(null);
+	const clipRef = useRef<HTMLDivElement>(null);
+	const rowRef = useRef<HTMLDivElement>(null);
+	const [size, setSize] = useState(MAX_VISIBLE_TABS);
+	const [, remeasure] = useReducer((n: number) => n + 1, 0);
+	useEffect(() => {
+		const base = baseRef.current;
+		if (!base) return;
+		const observer = new ResizeObserver(remeasure);
+		observer.observe(base);
+		return () => observer.disconnect();
+	}, []);
+	// Every render: the room shifts with the open module's `extra`, the widths with the selection.
+	useLayoutEffect(() => {
+		const fit = fitTabs(baseRef.current, clipRef.current, rowRef.current, entries.length, edge.peek);
+		if (fit !== null) setSize(fit);
+	});
+
 	// Too many modules: show a window of them that slides along with the selection.
 	const selectedIndex = entries.findIndex((e) => e.module.id === current);
-	const [win, setWin] = useState(() => ({ start: tabWindow(0, entries.length, selectedIndex), current }));
-	const start = tabWindow(win.start, entries.length, win.current === current ? -1 : selectedIndex);
+	const [win, setWin] = useState(() => ({ start: tabWindow(0, entries.length, selectedIndex, size), current }));
+	const start = tabWindow(win.start, entries.length, win.current === current ? -1 : selectedIndex, size);
 	if (start !== win.start || win.current !== current) setWin({ start, current });
-	const end = Math.min(start + MAX_VISIBLE_TABS, entries.length);
+	const end = Math.min(start + size, entries.length);
 	const hiddenLeft = start > 0;
 	const hiddenRight = end < entries.length;
 
 	// Where the window sits in the row, measured: the open tab is wider (its name shows).
-	const clipRef = useRef<HTMLDivElement>(null);
-	const rowRef = useRef<HTMLDivElement>(null);
 	const [frame, setFrame] = useState<{ left: number; width: number } | null>(null);
 	useLayoutEffect(() => {
 		const items = rowRef.current?.children;
@@ -132,7 +177,7 @@ export function Tabs({
 	}, [target]);
 
 	return (
-		<div className={s.base()}>
+		<div ref={baseRef} className={s.base()}>
 			<div
 				ref={clipRef}
 				className={s.clip()}

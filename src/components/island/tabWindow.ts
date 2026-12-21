@@ -1,5 +1,17 @@
-/** Module tabs shown at once; the rest slide in as the selection nears an edge. */
+/** Module tabs shown at once until the bar is measured (see `fitCount`); the rest slide in as the selection nears an edge. */
 export const MAX_VISIBLE_TABS = 6;
+
+/**
+ * How many tabs fit in `room` px: the widest (the open one, with its name)
+ * plus the rest at `tab` px, `gap` apart. When some must hide, `peek` px of
+ * the next one shows past each edge.
+ */
+export function fitCount(room: number, widest: number, tab: number, gap: number, peek: number, total: number): number {
+	const width = (n: number) => widest + (n - 1) * (tab + gap);
+	if (width(total) <= room) return total;
+	const n = Math.floor((room - 2 * peek - widest) / (tab + gap)) + 1;
+	return Math.min(Math.max(n, 1), total);
+}
 /** Tabs kept visible past the selected one, on each side, while more are hidden. */
 const MARGIN = 2;
 
