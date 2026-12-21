@@ -41,9 +41,8 @@ The GitHub release is free. The Microsoft Store version is paid: buy it if you w
 **Position**: hanging from the top of the screen, or sitting in the **taskbar** (from its left end) and opening upward. In the taskbar it's never in the way of the app in front, and you can drag it left or right on either one.
 
 <p align="center">
-  <img src="docs/screenshots/taskbar-compact.png" width="505" alt="The island in the taskbar: weather and GitHub bubbles, a Claude Code session at work and the current track" />
-  <br />
-  <img src="docs/screenshots/taskbar-glass.png" width="560" alt="The island opened upward from the taskbar, with frosted glass over the desktop" />
+  <img src="docs/screenshots/taskbar-closed.png" width="445" alt="The island closed in the taskbar, left of the Start button: weather and GitHub bubbles and a Claude Code session at work" />
+  <img src="docs/screenshots/taskbar-open.png" width="445" alt="The island opened upward from the taskbar on the clock and calendar, with frosted glass over the wallpaper" />
   <br />
   <sub>In the taskbar, closed and open, with frosted glass</sub>
 </p>

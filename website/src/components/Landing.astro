@@ -10,7 +10,8 @@ import agents from "../../../docs/screenshots/agents.png";
 import alerts from "../../../docs/screenshots/alert-github.png";
 import music from "../../../docs/screenshots/music.png";
 import weather from "../../../docs/screenshots/weather.png";
-import taskbar from "../../../docs/screenshots/taskbar-glass.png";
+import taskbarClosed from "../../../docs/screenshots/taskbar-closed.png";
+import taskbarOpen from "../../../docs/screenshots/taskbar-open.png";
 import ask from "../../../docs/screenshots/ask.png";
 import launcher from "../../../docs/screenshots/launcher.png";
 import plugins from "../../../docs/screenshots/plugins.png";
@@ -27,16 +28,23 @@ interface Props {
 const { lang } = Astro.props;
 const t = strings[lang];
 
+const shot = (f: { title: string; body: string; alt: string }, src: typeof agents) => ({ ...f, shots: [{ src, alt: f.alt }] });
 const features = [
-  { ...t.features.agents, src: agents },
-  { ...t.features.alerts, src: alerts },
-  { ...t.features.music, src: music },
-  { ...t.features.weather, src: weather },
-  { ...t.features.taskbar, src: taskbar },
-  { ...t.features.ask, src: ask },
-  { ...t.features.launcher, src: launcher },
-  { ...t.features.plugins, src: plugins },
-  { ...t.features.shelf, src: shelf },
+  shot(t.features.agents, agents),
+  shot(t.features.alerts, alerts),
+  shot(t.features.music, music),
+  shot(t.features.weather, weather),
+  {
+    ...t.features.taskbar,
+    shots: [
+      { src: taskbarClosed, alt: t.features.taskbar.altClosed },
+      { src: taskbarOpen, alt: t.features.taskbar.alt },
+    ],
+  },
+  shot(t.features.ask, ask),
+  shot(t.features.launcher, launcher),
+  shot(t.features.plugins, plugins),
+  shot(t.features.shelf, shelf),
 ];
 const looks = [lookDynamic, lookClassic, lookMono, lookAurora];
 ---
@@ -72,7 +80,11 @@ const looks = [lookDynamic, lookClassic, lookMono, lookAurora];
               <h2>{f.title}</h2>
               <p>{f.body}</p>
             </div>
-            <Image class="shot" src={f.src} quality={90} alt={f.alt} widths={[640, f.src.width]} sizes="(max-width: 860px) 100vw, 620px" />
+            <div class="shots">
+              {f.shots.map((s) => (
+                <Image class="shot" src={s.src} quality={90} alt={s.alt} widths={[640, s.src.width]} sizes="(max-width: 860px) 100vw, 620px" />
+              ))}
+            </div>
           </article>
         ))
       }
@@ -247,6 +259,11 @@ const looks = [lookDynamic, lookClassic, lookMono, lookAurora];
     max-width: 40ch;
     margin: 16px 0 0;
     color: var(--text-dim);
+  }
+
+  .shots {
+    display: grid;
+    gap: 16px;
   }
 
   .shot {

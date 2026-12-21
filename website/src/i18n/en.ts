@@ -82,6 +82,7 @@ const en = {
       title: "At the top, or in the taskbar",
       body: "Hang it from the top of the screen, or sit it in the taskbar, where it opens upward and is never in the way. Turn on frosted glass and it blurs the desktop behind it.",
       alt: "The island opened upward from the taskbar on the clock and calendar, with frosted glass",
+      altClosed: "The island closed in the taskbar, left of the Start button: weather and GitHub bubbles and a Claude Code session thinking",
     },
     ask: {
       title: "Ask Claude from anywhere",

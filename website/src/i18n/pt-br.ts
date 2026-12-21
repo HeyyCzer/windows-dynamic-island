@@ -82,6 +82,7 @@ const ptBr: Strings = {
       title: "No topo, ou na barra de tarefas",
       body: "Pendure no topo da tela, ou coloque na barra de tarefas, onde ela abre para cima e nunca atrapalha. Ligue o vidro fosco e ela desfoca a área de trabalho por trás.",
       alt: "A ilha aberta para cima a partir da barra de tarefas, no relógio e calendário, com vidro fosco",
+      altClosed: "A ilha fechada na barra de tarefas, à esquerda do botão Iniciar: bolhas do tempo e do GitHub e uma sessão do Claude Code pensando",
     },
     ask: {
       title: "Pergunte ao Claude de qualquer lugar",
