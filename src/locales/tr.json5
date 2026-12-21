@@ -1,0 +1,1247 @@
+// Turkish. See en.json5 for the notes on this format.
+{
+  language: {
+    // Shown in the language picker, written in the language itself.
+    name: "Türkçe",
+  },
+
+  // Settings window
+  settings: {
+    // Sidebar: the module list under "Modules"
+    nav: {
+      fold: "Modülleri gizle",
+      unfold: "Modülleri göster",
+    },
+    subtitle: "Ayarlar",
+    // Sidebar groups
+    section: {
+      app: "Uygulama",
+      island: "Ada",
+    },
+    general: "Genel",
+    minimize: "Simge durumuna küçült",
+    close: "Kapat",
+    // A sound's volume slider
+    soundVolume: "Ses düzeyi",
+    module: {
+      label: "Adada göster",
+      desc: "Bu modülü tamamen gizlemek için kapatın.",
+    },
+    autostart: {
+      label: "Windows ile başlat",
+      appOnly: "Yalnızca uygulamada kullanılabilir.",
+      disabledByUser: "Görev Yöneticisi'nde kapatılmış. Başlangıç uygulamaları altından yeniden açın.",
+    },
+    language: {
+      label: "Dil",
+      desc: "Varsayılan olarak sistem dilinizi kullanır.",
+      // {language}: the detected system language's name
+      auto: "Sistem ({language})",
+    },
+    hideInFullscreen: {
+      label: "Tam ekranda gizle",
+      desc: "Bir oyun, video veya uygulama tam ekrandayken adayı gizler.",
+    },
+    monitor: {
+      label: "Monitör",
+      desc: "Adanın bulunduğu ekran. Otomatik seçeneği Windows'ta ayarlanan birincil monitörü izler.",
+      // {name}: the primary monitor's name
+      auto: "Otomatik ({name})",
+      // {n}: the monitor's number, for monitors without a model name
+      generic: "Monitör {n}",
+      primary: "birincil",
+      missing: "Bağlantısı kesilen monitör (birincil kullanılıyor)",
+    },
+    avoidMaximized: {
+      label: "Tam ekran uygulamalardan kaçın",
+      desc: "Tam ekran bir uygulama (oyun, video, sunum) adayı gizleyecekken adayı başka bir monitöre taşır.",
+    },
+    placement: {
+      label: "Konum",
+      desc: "Ekranın üst kenarından sarkar veya görev çubuğunda (sol uçta) durur ve yukarı doğru açılır.",
+      top: "Ekranın üstü",
+      taskbar: "Görev çubuğu",
+    },
+    tuck: {
+      label: "Yoldan çekil",
+      desc: "Öndeki uygulama altına uzandığında (örneğin ekranı kaplayan bir tarayıcının sekmeleri) adayı ince bir çizgiye küçültür. Geri getirmek için çizginin üzerine gelin.",
+      taskbarOnly: "Yalnızca ekranın üstünde: görev çubuğunda ada hiçbir zaman engel olmaz.",
+    },
+    returnToCenter: {
+      label: "Merkeze dön",
+      desc: "Adayı sola veya sağa sürükleyin. Kapalıyken bıraktığınız yerde kalır.",
+    },
+    returnDelay: {
+      label: "Dönüş gecikmesi",
+      desc: "Sürüklenen adanın yerine (ortaya veya görev çubuğunun sol ucuna) kaymadan önce bekleyeceği saniye.",
+    },
+    about: {
+      title: "Hakkında",
+      // {version}: the app version, e.g. 1.2.3
+      version: "Sürüm {version}",
+      source: "Kaynak kodu",
+      license: "Lisans",
+      updates: {
+        label: "Güncellemeler",
+        idle: "Yeni bir sürüm çıkıp çıkmadığını denetleyin.",
+        checking: "Denetleniyor…",
+        latest: "En güncel sürümü kullanıyorsunuz.",
+        // {version}: the new version, e.g. 1.2.3
+        ready: "Sürüm {version} yüklenmeye hazır.",
+        dev: "Geliştirme derlemeleri güncellenmez.",
+        portable: "Taşınabilir sürüm kendi kendini güncellemez. Yeni sürümü GitHub üzerinden indirin.",
+        store: "Güncellemeler Microsoft Store üzerinden gelir.",
+        error: "Güncellemeler denetlenemedi.",
+        check: "Denetle",
+        install: "Yeniden başlat ve güncelle",
+      },
+      mode: {
+        label: "Yeni sürüm çıktığında",
+        desc: "Uygulama kendi başına yeni bir sürüm bulduğunda ne yapacağını belirler.",
+        auto: "Otomatik olarak yükle",
+        autoDesc: "Yeni sürümleri çıkar çıkmaz yükler. Uygulama birkaç saniyeliğine kendi kendine yeniden başlar.",
+        download: "İndir ve sor",
+        downloadDesc: "Yeni sürümleri arka planda indirir, ardından sistem tepsisi menüsünde ve burada sunar.",
+        notify: "Yalnızca beni bilgilendir",
+        notifyDesc: "Yeni sürümleri sistem tepsisi menüsünde ve burada sunar; siz seçmedikçe hiçbir şey indirilmez.",
+        off: "Hiç denetleme",
+        offDesc: "Kendi başına hiçbir zaman yeni sürüm aramaz. Yine de buradan denetleyebilirsiniz.",
+      },
+      channel: {
+        label: "Güncelleme kanalı",
+        desc: "Beta kanalı yeni sürümleri kararlı olmadan önce erken alır. Kararlı kanala dönüldüğünde, daha yeni bir kararlı sürüm çıkana kadar beta kalır.",
+        stable: "Kararlı",
+        beta: "Beta",
+      },
+    },
+  },
+
+  // Rendered by the backend (src-tauri/src/i18n.rs)
+  tray: {
+    // {version}: the new version, e.g. 1.2.3
+    update: "v{version} sürümüne güncellemek için yeniden başlat",
+    settings: "Ayarlar…",
+    whatsNew: "Yenilikler",
+    autostart: "Windows ile başlat",
+    recenter: "Yeniden ortala",
+    quit: "Çıkış",
+    hide: "Adayı gizle",
+    show: "Adayı göster",
+    hiddenTooltip: "Island for Windows (gizli): göstermek için tıklayın",
+  },
+  window: {
+    settings: "Island for Windows — Ayarlar",
+    whatsNew: "Island for Windows — Yenilikler",
+  },
+
+  // "What's new" window: release notes shown after an update
+  whatsNew: {
+    title: "Yenilikler",
+    // {version}: a version, e.g. 1.2.3
+    version: "Sürüm {version}",
+    // Badge on releases the user hasn't seen yet
+    unseen: "Yeni",
+    close: "Anladım",
+    watch: "YouTube'da izle",
+    empty: "Henüz sürüm notu yok.",
+    about: {
+      label: "Yenilikler",
+      desc: "Bu sürüm ve önceki sürümler için sürüm notları.",
+      open: "Aç",
+    },
+    showAfterUpdate: {
+      label: "Güncellemelerden sonra yenilikleri göster",
+      desc: "Uygulama her güncellendiğinde sürüm notlarını bir kez açar.",
+    },
+  },
+
+  // Island chrome
+  island: {
+    settings: "Ayarlar",
+    pin: "Açık sabitle",
+    unpin: "Sabitlemeyi kaldır",
+  },
+
+  // Settings' Behavior page: how the island opens and closes
+  behavior: {
+    title: "Davranış",
+    quiet: {
+      label: "Sessiz saatler",
+      desc: "Hiçbir şey adayı kendi başına açmaz. Görünecek olanlar bekler ve sessiz saatler bitince en sonuncusu gösterilir.",
+      add: "Saat aralığı ekle",
+      remove: "Bu aralığı kaldır",
+      when: "Başlangıç",
+      to: "–",
+      start: "Sessiz saatler başlangıcı",
+      end: "Sessiz saatler bitişi",
+      allowBlocking: {
+        label: "İzin isteklerini yine de göster",
+        desc: "İzninizi bekleyen bir ajan yine de görünür.",
+      },
+    },
+    openOn: {
+      label: "Adayı açma",
+      desc: "Adanın ne zaman genişleyeceğini belirler.",
+      hover: "Üzerine gelindiğinde",
+      click: "Tıklandığında",
+    },
+    closeOn: {
+      label: "Adayı kapatma",
+      desc: "Adanın ne zaman daralacağını belirler. Sabitlendiğinde (sekme çubuğundaki iğne) her iki durumda da açık kalır.",
+      leave: "İmleç ayrıldığında",
+      clickOutside: "Dışarıya tıklandığında",
+    },
+  },
+
+  // Modules page of the settings: every module, its tab order and on/off
+  modules: {
+    title: "Modüller",
+    desc: "Sekmeleri yeniden sıralamak için sürükleyin. Sekme çubuğundaki modüller her zaman tek tık uzağınızdadır; diğerleri başlatıcıda (ızgara düğmesi) yer alır ve meşgul olanlar yine de çubukta görünür. Ayarları için bir modüle tıklayın.",
+    open: "Ayarları aç",
+  },
+
+  // Tabs of the open island: tab bar and launcher
+  layout: {
+    launcher: "Tüm modüller",
+    pinned: "Sekme çubuğunda",
+    drag: "Yeniden sıralamak için sürükleyin",
+    place: "Modül sekmesinin yeri",
+    placeDesc: "Her zaman başlatıcıda (ızgara düğmesi) da bulunur.",
+    inBar: "Boş değilse çubukta",
+    inBarAlways: "Her zaman çubukta",
+    inLauncher: "Yalnızca başlatıcıda",
+  },
+
+  // Music module
+  music: {
+    title: "Müzik",
+    nothingPlaying: "Çalan bir şey yok",
+    autoExpand: {
+      label: "Parça değiştiğinde genişlet",
+      desc: "Yeni bir parça başladığında kapak görselini ve başlığı birkaç saniye gösterir.",
+    },
+    visualizer: {
+      label: "Ses görselleştirici",
+      desc: "Müziği izleyen hareketli çubuklar.",
+    },
+    lyrics: {
+      label: "Eşzamanlı şarkı sözleri",
+      desc: "Adada o an söylenen satırı gösterir. Parça adı, sanatçı ve albüm LRCLIB (lrclib.net) üzerinde aranır.",
+    },
+    video: {
+      label: "Adada YouTube videosu",
+      desc: "Kapak görseli yerine tarayıcıdaki YouTube videosunu sessiz olarak oynatır. Her parça için youtube.com üzerinde arama yapar.",
+    },
+    // YouTube video mirrored in the island / pinned to its own window
+    pin: "Sabitle",
+    pinned: "Video sabitlendi · geri getir",
+    unpin: "Videoyu adaya geri getir",
+    backToIsland: "Adaya dön",
+    // Volume sliders: the player's and the whole computer's
+    computer: "Bilgisayar",
+    volume: "{name} ses düzeyi",
+    mute: "{name} sesini kapat",
+    unmute: "{name} sesini aç",
+    // Spotify Connect: volume of the device Spotify plays on elsewhere
+    spotify: {
+      title: "Diğer cihazlarda Spotify",
+      none: "Spotify başka bir cihazda (telefon, hoparlör, başka bir PC) çalarken ses düzeyini değiştirmek için hesabınızı bağlayın. Spotify Premium gerekir.",
+      connected: "Bağlandı. Spotify başka bir cihazda çalarken ses düzeyi dişli simgesinin yanında görünür.",
+      revoked: "Spotify artık bu oturumu kabul etmiyor. Yeniden bağlanın.",
+      waiting: "Oturum açmayı tarayıcıda tamamlayın…",
+      connect: "Bağlan",
+      cancel: "İptal",
+      disconnect: "Bağlantıyı kes",
+      noClient: "Oturum açmak için kendi Spotify uygulamanız (ücretsiz) gerekir.",
+      clientHow: "Spotify for Developers → Create app: Web API seçeneğini işaretleyin, Redirect URI olarak {redirect} ekleyin ve ardından Client ID değerini buraya yapıştırın.",
+      clientOpen: "Spotify for Developers'ı aç",
+      clientId: "Client ID",
+      clientSave: "Kaydet",
+      clientRemove: "Kayıtlı Client ID'yi kaldır",
+      browserDone: "Bağlandı! Bu sekmeyi kapatıp adaya dönebilirsiniz.",
+      browserDenied: "Erişim izni verilmedi. Bu sekmeyi kapatabilirsiniz.",
+      error: {
+        premium: "Spotify reddetti: bir cihazın ses düzeyini değiştirmek için Premium gerekir ve hesabın uygulamanın panosunda User Management altında listelenmesi gerekir.",
+        noDevice: "Bu hesapta çalan bir cihaz yok.",
+        unauthorized: "Spotify artık bu oturumu kabul etmiyor. Yeniden bağlanın.",
+        network: "Spotify'a ulaşılamadı.",
+        http: "Spotify hata döndürdü. Yeniden deneyin.",
+        rateLimited: "Spotify'a çok fazla istek gönderildi. Biraz bekleyin.",
+        invalid: "Bu geçerli bir Client ID değil (32 harf ve rakam).",
+        timeout: "Oturum açma çok uzun sürdü. Yeniden deneyin.",
+        denied: "Erişim izni verilmedi.",
+        portBusy: "43821 portu başka bir uygulama tarafından kullanılıyor, bu yüzden oturum açma yanıtı alınamadı.",
+        noClient: "Önce bir Client ID kaydedin.",
+      },
+    },
+  },
+
+  // Hydration reminder module
+  weather: {
+    title: "Hava durumu",
+    today: "Bugün",
+    view: {
+      hours: "Saatlik",
+      days: "7 günlük",
+    },
+    device: {
+      label: "Bu bilgisayarın konumunu kullan",
+      desc: "Windows bilgisayarın konumunu bildirir (yaklaşık bir kilometreye yuvarlanır). OpenStreetMap yeri bir kez adlandırır.",
+      here: "Konum",
+      locating: "Bilgisayarın konumu bulunuyor…",
+      off: "Windows'ta konum kapalı",
+      openSettings: "Konum ayarlarını aç",
+      unnamed: "Konumunuz",
+    },
+    noCity: "Henüz şehir seçilmedi",
+    pickCity: "Ayarlardan seçin",
+    loading: "Hava durumu alınıyor…",
+    error: "Hava durumu alınamadı",
+    stale: "güncellenmedi",
+    range: "{max} / {min}",
+    feelsLike: "hissedilen {t}",
+    rainAt: "Yağmur: {hour}",
+    sky: {
+      clear: "Açık",
+      partly: "Parçalı bulutlu",
+      cloudy: "Bulutlu",
+      fog: "Sisli",
+      drizzle: "Çiseleyen yağmur",
+      rain: "Yağmurlu",
+      snow: "Karlı",
+      storm: "Gök gürültülü",
+    },
+    showBubble: {
+      label: "Sıcaklık balonunu göster",
+      desc: "Adanın yanında gökyüzü ve sıcaklık.",
+    },
+    rainAlert: {
+      label: "Yağmurdan önce uyar",
+      desc: "Önümüzdeki iki saat içinde yağmur olasılığı yüksekse ada kısa bir uyarı gösterir.",
+    },
+    location: {
+      label: "Şehir",
+      desc: "Şehrinizi adına göre arayın. Open-Meteo (open-meteo.com) hizmetine her 15 dakikada bir yalnızca koordinatları gönderilir.",
+      placeholder: "Şehir ara",
+      none: "Bu adda bir şehir bulunamadı.",
+    },
+    units: {
+      label: "Sıcaklık birimi",
+      desc: "Celsius veya Fahrenheit.",
+    },
+  },
+
+  hydration: {
+    title: "Su içme hatırlatıcısı",
+    reminder: "Su içme zamanı",
+    titleDue: "Biraz su için",
+    message: "Kısa bir mola zinde kalmanıza yardımcı olur.",
+    next: "Sonraki su hatırlatıcısı",
+    status: "Sonraki hatırlatıcı için geri sayım sürüyor.",
+    paused: "Hatırlatıcı duraklatıldı",
+    pausedStatus: "Devam edene kadar kalan süre korunur.",
+    confirm: "Su içtim",
+    pause: "Duraklat",
+    start: "Zamanlayıcıyı başlat",
+    resume: "Devam et",
+    reset: "Yeniden başlat",
+    minutes: "{n} dk",
+    custom: "Özel",
+    drink: "İçtim",
+    cups: "{n} / {goal} bardak",
+    left: "{amount} kaldı",
+    goalDone: "hedefe ulaşıldı",
+    glass: "Bardak {n}",
+    glasses: "{n} bardak",
+    goal: {
+      label: "Günlük hedef",
+      desc: "Günde kaç bardak su içileceği. Sayaç gece yarısı sıfırlanır.",
+    },
+    cupSize: {
+      label: "Bardak boyutu",
+      desc: "Ne kadar kaldığını göstermek için bir bardağın hacmi.",
+    },
+    autoStart: {
+      label: "Otomatik başlat",
+      desc: "Ada her açıldığında yeni bir zamanlayıcı başlatır.",
+    },
+    showBubble: {
+      label: "Geri sayım balonunu göster",
+      desc: "Adanın yanında kalan süreyi gösterir.",
+    },
+    interval: {
+      label: "Hatırlatma aralığı",
+      desc: "Su içme hatırlatıcıları arasında ne kadar bekleneceği.",
+    },
+    snooze: {
+      label: "Erteleme süresi",
+      desc: "Ertele seçildikten sonra ne kadar bekleneceği.",
+      action: "Ertele",
+    },
+  },
+
+  // AI Agents module (agent-agnostic UI)
+  agents: {
+    title: "Yapay Zekâ Ajanları",
+    alert: {
+      // {agent}: agent name (Claude, Codex)
+      done: "{agent} işini bitirdi",
+      waiting: "{agent} sizi bekliyor",
+    },
+    approveInIsland: {
+      label: "İzin isteklerini adada yanıtla",
+      desc: "Claude Code isteklerini doğrudan adadan onaylayın veya reddedin. Terminalde veya VS Code'da yanıtlamak da çalışmaya devam eder.",
+    },
+    permission: {
+      // {project}: session's project folder, {tool}: tool name (Bash, Edit…)
+      title: "{project} şu aracı kullanmak istiyor: {tool}",
+      // {tool}: tool name
+      compact: "{tool} için izin verilsin mi?",
+      allow: "İzin ver",
+      always: "Her zaman izin ver",
+      // {rule}: the permission rules that get saved, e.g. "Bash(npm test)"
+      alwaysTitle: "Şunun için bir daha sorma: {rule}",
+      deny: "Reddet",
+      // {n}: other requests waiting
+      more: "+{n} bekliyor",
+      hint: "veya Claude Code'da yanıtlayın",
+    },
+    peekOnWaiting: {
+      label: "Bir ajan ilginizi beklediğinde genişlet",
+      desc: "Yanıtınızı bekleyen bir izin isteği veya soru.",
+    },
+    peekOnDone: {
+      label: "Bir ajan bitirdiğinde genişlet",
+    },
+    peekOnLimitsReset: {
+      label: "Limit sıfırlandığında genişlet",
+      desc: "Planın istek limiti sıfırlanıp yeniden kullanılabilir olduğunda.",
+    },
+    status: {
+      working: "Çalışıyor",
+      waiting: "Sizi bekliyor",
+      done: "Tamamlandı",
+      limitsReset: "Limitler sıfırlandı, yeniden kullanabilirsiniz!",
+    },
+    now: "Şimdi",
+    openProject: "VS Code'da aç",
+    // 7-day usage from the local transcripts
+    usage: {
+      today: "Bugün",
+      todayShort: "bugün",
+      week: "7 gün",
+      last5h: "Son 5 sa",
+      // {n}: count
+      response: "{n} yanıt",
+      responses: "{n} yanıt",
+    },
+    noSessions: "Yakın tarihli oturum yok",
+    contextUsed: "Kullanılan bağlam",
+    noLimits: "Henüz limit verisi yok",
+    tokensToday: "Bugünkü token",
+    tokens: {
+      input: "Giriş",
+      output: "Çıkış",
+      cacheRead: "Önbellek okuma",
+      cacheWrite: "Önbellek yazma",
+    },
+    limit: {
+      fiveHour: "Oturum · 5 sa",
+      sevenDay: "Hafta · 7 gün",
+      // {time}: e.g. "2h 14m"
+      resetsIn: "{time} içinde sıfırlanır",
+    },
+    setup: {
+      busy: "Etkinleştiriliyor…",
+      failed: "Başarısız — yeniden deneyin",
+    },
+  },
+
+  // GitHub module
+  github: {
+    title: "GitHub",
+    // One-line alert; {repo}: owner/name
+    alert: {
+      issues: "{repo} deposunda yeni issue",
+      pulls: "{repo} deposunda yeni pull request",
+      commits: "{repo} deposunda yeni commit",
+      releases: "{repo} için yeni sürüm",
+    },
+    refresh: "Yenile",
+    loading: "Güncelleniyor…",
+    // {time}: relative time, e.g. "5 min ago"
+    updated: "{time} güncellendi",
+    // {time}: clock time, e.g. 14:05
+    rateLimited: "{time} saatine kadar hız sınırı",
+    empty: "Henüz depo yok",
+    addInSettings: "Ayarlardan ekleyin",
+    newItem: "Yeni",
+    openOnGithub: "GitHub'da aç",
+    filtered: "Filtrelendi",
+    noIssues: "Açık issue yok",
+    noPulls: "Açık pull request yok",
+    noCommits: "Henüz commit yok",
+    noReleases: "Henüz sürüm yok",
+    tab: {
+      issues: "Issue'lar",
+      pulls: "PR'lar",
+      commits: "Commit'ler",
+      releases: "Sürümler",
+    },
+    showBubble: {
+      label: "Yan balon",
+      desc: "Adanın yanında toplam açık issue sayısını gösterir.",
+    },
+    notify: {
+      title: "Bildirimler",
+      desc: "Yeni bir şey göründüğünde adayı birkaç saniye genişletir. Her depo bunları kendi seçeneklerinde geçersiz kılabilir.",
+      issues: {
+        label: "Yeni issue'da bildir",
+        desc: "Biri yeni bir issue açtığında adayı birkaç saniye genişletir.",
+      },
+      pulls: {
+        label: "Yeni pull request'te bildir",
+        desc: "Biri yeni bir pull request açtığında adayı birkaç saniye genişletir.",
+      },
+      commits: {
+        label: "Yeni commit'te bildir",
+        desc: "Biri varsayılan dala gönderim yaptığında adayı birkaç saniye genişletir.",
+      },
+      releases: {
+        label: "Yeni sürümde bildir",
+        desc: "Yeni bir sürüm yayımlandığında adayı birkaç saniye genişletir.",
+      },
+    },
+    poll: {
+      label: "Denetleme sıklığı",
+      desc: "Her deponun ne sıklıkla sorgulanacağı. Daha kısa aralıklar GitHub hız sınırını daha hızlı tüketir (hesap olmadan saatte 60 istek).",
+      // {n}: number of minutes / hours
+      minutes: "{n} dk",
+      hours: "{n} sa",
+    },
+    repo: {
+      options: "Seçenekler",
+      poll: "Denetleme sıklığı",
+      notify: "Bildirim türleri",
+      // {value}: the module-wide interval, e.g. "5 min"
+      default: "Varsayılan ({value})",
+      filters: "Filtreler",
+      filtersDesc: "Issue ve pull request listesini (ve sayılarını) daraltır; yazar filtresi commit'leri de kapsar. Etiketler virgülle ayrılır ve tümü eşleşmelidir.",
+      reset: "Varsayılanlara sıfırla",
+    },
+    filter: {
+      assignee: "Atanan",
+      assigneeHint: "kullanıcı, @me, none",
+      author: "Yazar",
+      authorHint: "kullanıcı, @me",
+      labels: "Etiketler",
+      labelsHint: "bug, ui",
+    },
+    error: {
+      notFound: "Bulunamadı veya erişim yok",
+      unauthorized: "Token GitHub tarafından reddedildi",
+      rateLimited: "Hız sınırına ulaşıldı",
+      network: "Çevrimdışı",
+      http: "GitHub hatası",
+    },
+    repos: {
+      title: "Depolar",
+      desc: "sahip/depo yazın veya bir GitHub bağlantısı yapıştırın.",
+      placeholder: "sahip/depo",
+      add: "Ekle",
+      remove: "Kaldır",
+      invalid: "sahip/depo biçimini veya bir github.com bağlantısını kullanın.",
+      duplicate: "Zaten eklendi.",
+    },
+    account: {
+      title: "GitHub hesabı",
+      // {login}: GitHub username
+      token: "Token ile {login} olarak oturum açıldı.",
+      gh: "GitHub CLI oturumu kullanılıyor ({login}).",
+      none: "Oturum açılmadı: yalnızca herkese açık depolar, daha düşük hız sınırıyla. GitHub CLI oturumu otomatik olarak algılanır.",
+      rejected: "Kayıtlı token GitHub tarafından reddedildi.",
+      placeholder: "Kişisel erişim token'ı",
+      save: "Kaydet",
+      remove: "Token'ı kaldır",
+      stored: "Windows Kimlik Bilgileri Yöneticisi'nde saklanır, ayar dosyasında asla saklanmaz.",
+      create: "Token oluştur",
+    },
+  },
+
+  // Relative time
+  time: {
+    now: "şimdi",
+    minutesAgo: "{n} dk önce",
+    hoursAgo: "{n} sa önce",
+    daysAgo: "{n} gün önce",
+    lessThanMinute: "< 1 dk",
+  },
+
+  // Claude Code agent
+  claude: {
+    sound: {
+      done: "Claude bitirdiğinde ses",
+      permission: "Claude izin istediğinde ses",
+      default: "Varsayılan ses",
+      test: "Oynat",
+      choose: "Dosya seç…",
+      reset: "Varsayılanı kullan",
+    },
+    limitsHint: {
+      loading: "Plan limitleri yükleniyor…",
+    },
+    setup: {
+      message: "Claude Code hook'ları ile canlı durum ve plan limitleri (önce settings.json yedeklenir).",
+      serverDown: "Yerel sunucu kullanılamıyor (47823 portu kullanımda mı?).",
+      action: "Entegrasyonu etkinleştir",
+      outdated: "İzin isteklerini adadan yanıtlamak için entegrasyonu güncelleyin.",
+      update: "Entegrasyonu güncelle",
+    },
+    integration: {
+      title: "Entegrasyon",
+      // {file}: path of Claude Code's settings file
+      desc: "Canlı durum için HTTP hook'ları + plan limitleri için statusline. Mevcut statusline çalışmaya devam eder. Her değişiklikte {file} dosyasının yedeği alınır.",
+      enable: "Etkinleştir",
+      remove: "Kaldır",
+      server: "Yerel sunucu :47823",
+      permissions: "İzinler",
+      restart: "Hook'ların yüklenmesi için açık olan Claude Code oturumları yeniden başlatılmalıdır.",
+    },
+  },
+
+  // OpenAI Codex agent
+  codex: {
+    limitsHint: "Plan limitleri Codex'in bir sonraki yanıtından sonra görünür.",
+    // {time}: window length, e.g. "5h" or "7d"
+    limitWindow: "Pencere · {time}",
+    integration: {
+      title: "Entegrasyon",
+      // {dir}: folder Codex keeps its sessions in
+      desc: "Canlı durum, token ve plan limitleri {dir} klasöründeki Codex oturumlarından okunur (CLI, IDE uzantısı ve uygulama). Kurulum gerekmez.",
+      found: "Codex bulundu",
+      missing: "Bu bilgisayarda Codex bulunamadı",
+    },
+  },
+
+  antigravity: {
+    notRunning: "Plan kotasını görmek için Antigravity uygulamasını açın ve oturum açın.",
+    launch: "Antigravity'yi aç",
+    serviceUnavailable: "Antigravity başlatılıyor veya kotası okunamadı. Otomatik olarak yeniden deneniyor.",
+    metricsUnavailable: "Antigravity kotasını paylaşır ancak token veya oturum istatistiği paylaşmaz.",
+    window: {
+      fiveHour: "5 sa",
+      weekly: "Haftalık",
+      quota: "Kota",
+    },
+    integration: {
+      title: "Entegrasyon",
+      desc: "Plan kotası çalışan uygulamadan okunur. Yalnızca bu kuruluma ait işlemler incelenir.",
+      choose: "Göz at…",
+      found: "Antigravity bulundu",
+      missing: "Bu yolda Antigravity bulunamadı",
+    },
+  },
+
+  // What a Claude session is doing. Kinds come from
+  // src-tauri/src/providers/claude/activity.rs; {arg} is a file name,
+  // command, search pattern…
+  activity: {
+    thinking: "Düşünüyor…",
+    run: "Çalıştırılıyor: {arg}",
+    read: "Okunuyor: {arg}",
+    edit: "Düzenleniyor: {arg}",
+    write: "Yazılıyor: {arg}",
+    grep: "Aranıyor: “{arg}”",
+    glob: "Bulunuyor: {arg}",
+    webSearch: "Web'de aranıyor: “{arg}”",
+    webFetch: "Okunuyor: {arg}",
+    subagent: "Alt ajan: {arg}",
+    todos: "Görevler güncelleniyor",
+    skill: "Skill: {arg}",
+    question: "Yanıtınız bekleniyor",
+    plan: "Plan hazır",
+    tool: "{arg}",
+    message: "{arg}",
+    done: "Tamamlandı",
+    failed: "Başarısız",
+    interrupted: "Kesildi",
+    // {what}: one of the activities above
+    permission: "İzin: {what}",
+  },
+  // Appearance page (settings): island style and rim
+  appearance: {
+    title: "Görünüm",
+    tabStyle: {
+      label: "Modül değiştirme",
+      desc: "Açık adanın sekme çubuğu veya yalnızca sayfa noktaları (fare tekerleği ile geçiş yapın).",
+      tabs: "Sekmeler",
+      dots: "Sayfa noktaları",
+    },
+    style: {
+      label: "Stil",
+      desc: "Adanın ekranınızda nasıl görüneceği.",
+      dynamic: "Çentik",
+      dynamicDesc: "Üst kenardan çentik gibi sarkar, adları olan sekmeler içerir.",
+      windows: "Windows Island",
+      windowsDesc: "Boşta saat gösteren yüzen kapsül, renkli kenarlık ve ayarlanabilir modül değiştirici konumu.",
+    },
+    windowsOnly: "Windows Island stilinde kullanılabilir.",
+    taskbarStyle: "Görev çubuğunda ada her zaman Windows Island stilini kullanır.",
+    tabsPosition: {
+      label: "Modül değiştirici konumu",
+      desc: "Genişletilmiş adada modül simgelerinin nerede görüneceğini seçin.",
+      top: "Üst",
+      bottom: "Alt",
+    },
+    border: {
+      label: "Kenarlık",
+      desc: "Ada siyah kalır; yalnızca kenarının rengi değişir.",
+    },
+    preset: {
+      none: "Klasik",
+      intelligence: "Apple Intelligence",
+      aurora: "Aurora",
+      sunset: "Gün batımı",
+      ocean: "Okyanus",
+      claude: "Claude",
+      neon: "Neon",
+      mono: "Gümüş",
+      custom: "Özel",
+    },
+    custom: {
+      label: "Özel renkler",
+      start: "Başlangıç rengi",
+      end: "Bitiş rengi",
+    },
+    thickness: {
+      label: "Kalınlık",
+      "1": "İnce",
+      "2": "Orta",
+      "3": "Kalın",
+    },
+    animate: {
+      label: "Hareketli degrade",
+      desc: "Renkler adanın etrafında yavaşça döner. Biraz daha fazla CPU kullanır.",
+    },
+    glow: {
+      label: "Parıltı",
+      desc: "Kenarlık renginde yumuşak bir hale.",
+    },
+    glass: {
+      label: "Buzlu cam",
+      desc: "Ada yarı saydam olur ve arkasındaki masaüstünü bulanıklaştırır.",
+      off: "Kapalı",
+      subtle: "Hafif",
+      moderate: "Orta",
+      strong: "Güçlü",
+    },
+    idleClock: {
+      label: "Boşta saat",
+      desc: "Başka bir şey olmadığında adada saati gösterir. Kapalıyken boşta duran ada ekranın üstünde yalnızca ince bir çizgidir.",
+    },
+    hide: {
+      label: "Adayı gizle",
+      desc: "Yeniden başlattıktan sonra bile siz geri getirene kadar gizli tutar. Sistem tepsisi simgesine tıklamak da aynı işi yapar.",
+    },
+  },
+
+  // Live activities module (local API + system alerts)
+  activities: {
+    title: "Canlı Etkinlikler",
+    empty: "Şu anda olan bir şey yok",
+    volume: {
+      label: "Ses düzeyi",
+      desc: "Ses düzeyi değiştiğinde seviye çubuğu gösterir.",
+    },
+    battery: {
+      label: "Pil",
+      desc: "Şarj cihazının takılıp çıkarılması ve düşük pil uyarıları (%20, %10, %5).",
+    },
+    bluetooth: {
+      label: "Bluetooth kulaklıklar",
+      desc: "Bağlandığında ad ve pil düzeyi, pili azaldığında uyarı gösterir.",
+    },
+    api: {
+      label: "Diğer uygulamalar",
+      desc: "Betikler ve uygulamalar tarafından yerel API üzerinden gönderilen bildirimler ve canlı etkinlikler.",
+    },
+    server: {
+      title: "Yerel API",
+      desc: "Bu bilgisayardaki herhangi bir uygulama veya betik bildirimler ve canlı etkinlikler (indirmeler, zamanlayıcılar, derlemeler…) gösterebilir.",
+      down: "Dinlemiyor (port kullanımda mı?)",
+      routes: "Uç noktalar: POST /notify, POST /activity, DELETE /activity/{id}, GET /status. Portu değiştirmek için DYNAMIC_ISLAND_PORT ayarlayın.",
+    },
+  },
+
+  // Windows notifications module
+  notifications: {
+    title: "Bildirimler",
+    clear: "Temizle",
+    empty: "Bildirim yok",
+    // {app}: the app that sent it
+    open: "{app} uygulamasını aç",
+    access: {
+      title: "Windows bildirimleri",
+      noIdentity: "Windows yalnızca kayıtlı uygulamaların bildirimleri okumasına izin verir. Etkinleştirmek adayı bir kez kaydeder ve yeniden başlatır.",
+      denied: "Erişim Windows Ayarlar → Gizlilik → Bildirimler altında engellenmiş.",
+      allowed: "WhatsApp, Teams, Outlook… yeni bildirimleri adada görünür.",
+      unavailable: "Bu sistemde bildirim erişimi kullanılamıyor.",
+      enable: "Etkinleştir",
+      enabling: "Etkinleştiriliyor…",
+      on: "Açık",
+      openPrivacy: "Ayarları aç",
+      how: "Kayıt imzalı olmadığı için Windows Geliştirici Modu (Ayarlar → Sistem → Geliştiriciler için) gerekir.",
+      openDeveloper: "Geliştirici ayarlarını aç",
+    },
+  },
+
+  // Global shortcuts (settings page of the module they open)
+  shortcuts: {
+    title: "Klavye kısayolları",
+    label: "Klavye kısayolu",
+    ask: "Claude'a Sor'u aç",
+    find: "Ekranda bul'u aç",
+    desc: "Her yerden çalışır. Tıklayın ve yeni tuşlara basın; Esc iptal eder.",
+    press: "Tuşlara basın…",
+    off: "Kapalı",
+    reset: "Varsayılan",
+    disable: "Kapat",
+    // {keys}: e.g. Ctrl+Alt+F
+    taken: "{keys} başka bir uygulama tarafından kullanılıyor. Başka tuşlar seçin.",
+    // {keys}: e.g. Ctrl+Alt+F; {action}: the other shortcut's name
+    duplicate: "{keys} zaten \"{action}\" için atanmış.",
+  },
+
+  // Ask Claude module
+  ask: {
+    title: "Claude'a Sor",
+    // Switch on the AI Agents settings page
+    enable: {
+      label: "Claude'a Sor",
+      desc: "Ajanların özetinin yanında, adanın içinde Claude ile sohbet edin.",
+    },
+    // Button in the AI Agents tab that swaps the summary and the chat
+    toggle: {
+      chat: "Claude'a Sor",
+      chatShort: "Sor",
+      summary: "Ajanların özetine dön",
+      summaryShort: "Özet",
+    },
+    hint: "Sorular ve hızlı yardım. Claude, Claude Code oturumunuzla doğrudan burada yanıtlar.",
+    // {keys}: e.g. Ctrl+Alt+Space
+    hotkey: "{keys} her yerden açar.",
+    placeholder: "Claude'a sor…",
+    send: "Gönder (Enter)",
+    stop: "Yanıtı durdur",
+    new: "Yeni sohbet",
+    copy: "Yanıtı kopyala",
+    copied: "Kopyalandı ✓",
+    remove: "Kaldır",
+    screenshot: "Kullandığınız pencerenin ekran görüntüsünü ekle",
+    notFound: "Bu bilgisayarda Claude Code bulunamadı. Claude Code CLI veya VS Code uzantısını yükleyip yeniden deneyin.",
+    answered: "Claude yanıtladı",
+    // {title}: window title
+    screenOf: "Ekran: {title}",
+    wholeScreen: "Tüm ekran",
+    defaultImage: "Burada ne görüyorsun?",
+    defaultFile: "Bu dosyaya bir göz at.",
+    // {error}: what went wrong
+    attachmentFailed: "Ek okunamadı: {error}",
+    startFailed: "Claude Code başlatılamadı: {error}",
+    noAnswer: "Claude Code yanıt vermeden sonlandı.",
+    interrupted: "Yanıt kesildi.",
+    // {tools}: tool names
+    denied: "(Şu araçlar için izin gerekir: {tools}. Bunun için Claude Code uygulamasını açın.)",
+    status: {
+      thinking: "Düşünüyor…",
+      writing: "Yazıyor…",
+      webSearch: "Web'de aranıyor…",
+      webFetch: "Sayfa okunuyor…",
+      read: "Dosya okunuyor…",
+      search: "Dosyalar aranıyor…",
+      // {tool}: tool name
+      tool: "Kullanılıyor: {tool}…",
+    },
+  },
+
+  // Shelf module
+  shelf: {
+    title: "Raf",
+    empty: "Dosyaları burada tutun, sonra istediğiniz yere sürükleyin.",
+    hint: "Kullanmak için dışarı sürükleyin · açmak için çift tıklayın",
+    drop: "Burada tutmak için bırakın",
+    clear: "Temizle",
+    ask: "Bunu Claude'a sor",
+    remove: "Raftan kaldır",
+    removeOnDrag: {
+      label: "Dışarı sürüklendikten sonra kaldır",
+      desc: "Bir öğe başka bir uygulamaya bırakıldığında raftan kaldırır. Dosyanın kendisi yerinde kalır.",
+    },
+  },
+
+  // Clipboard module
+  clipboard: {
+    title: "Pano",
+    screenshotCopied: "Ekran görüntüsü kopyalandı",
+    copied: "Kopyalandı",
+    screenshot: "Ekran görüntüsü",
+    // {w}, {h}: size in pixels
+    picture: "Görsel {w}×{h}",
+    // {n}: number of files
+    files: "{n} dosya",
+    // {n}: number of characters
+    chars: "{n} karakter",
+    empty: "Bir şey kopyaladığınızda burada görünür.",
+    hint: "Yeniden kopyalamak için tıklayın · görselleri ve dosyaları dışarı sürükleyin",
+    clear: "Temizle",
+    copy: "Yeniden kopyala",
+    copiedAgain: "Kopyalandı!",
+    ask: "Bunu Claude'a sor",
+    keep: "Rafta tut",
+    kept: "Rafta",
+    // Short button labels next to a fresh picture
+    short: {
+      copy: "Kopyala",
+      ask: "Claude'a sor",
+      keep: "Tut",
+    },
+    open: "Aç",
+    remove: "Kaldır",
+    // File name for a picture saved from the clipboard (a date follows)
+    fileName: "Pano",
+    privacy: "Metin yalnızca bellekte tutulur ve ada kapandığında silinir. Parola yöneticilerinin kopyaladıkları hiçbir zaman okunmaz.",
+    showOnCopy: {
+      label: "Kopyalananı göster",
+      desc: "Ada, az önce kopyaladığınız içeriği kısa bir süre gösterir.",
+    },
+    peekOnScreenshot: {
+      label: "Ekran görüntülerinde aç",
+      desc: "Ekran görüntüsü aldığınızda (Win+Shift+S, Print Screen…) adayı görselle açar.",
+    },
+  },
+
+  // Find on screen module (src-tauri/src/providers/find)
+  find: {
+    title: "Ekranda bul",
+    placeholder: "Ekranda bul…",
+    // {n}: the current match; {total}: how many there are
+    counter: "{n} / {total}",
+    prev: "Önceki (Shift+Enter)",
+    next: "Sonraki (Enter)",
+    rescan: "Ekranı yeniden oku",
+    reading: "Ekran okunuyor…",
+    none: "Ekranda bulunamadı. Ekran değiştiyse yeniden okuyun (↻).",
+    hint: "Enter: sonraki · Shift+Enter: önceki · Esc: kapat",
+    // {keys}: the global shortcut, e.g. "Ctrl+Alt+F"
+    hotkey: "{keys} her yerden açar",
+    failed: "Ekran okunamadı. Yeniden deneyin (↻).",
+    noOcr: "Windows'ta dilleriniz için metin tanıma yok. Ayarlar → Saat ve dil → Dil ve bölge bölümünden ekleyin.",
+    moveCursor: {
+      label: "Fareyi her eşleşmeye götür",
+      desc: "Enter, fare imlecini tıklamaya hazır olarak sonraki eşleşmenin üzerine taşır.",
+    },
+  },
+
+  // System monitor module
+  monitor: {
+    title: "Sistem monitörü",
+    cpu: "CPU",
+    memory: "Bellek",
+    gpu: "GPU",
+    network: "Ağ",
+    // {used}, {total}: sizes like "9.8 GB"
+    memoryDetail: "{used} / {total}",
+    // {n}: logical processors
+    threads: "{n} iş parçacığı",
+    unavailable: "Kullanılamıyor",
+    loading: "Ölçülüyor…",
+    showBubble: {
+      label: "Yan balon",
+      desc: "Adanın yanında CPU ve bellek kullanımını gösterir.",
+    },
+    alerts: {
+      label: "Uyarılar",
+      desc: "CPU veya bellek 30 saniye boyunca tam dolduğunda uyarır ve buna hangi uygulamanın yol açtığını söyler.",
+    },
+  },
+
+  // Clock module
+  clock: {
+    title: "Saat ve takvim",
+    today: "Bugün",
+    prev: "Önceki ay",
+    next: "Sonraki ay",
+    // {n}: ISO week number
+    week: "Hafta {n}",
+  },
+
+  // Calendar: Google account and iCal links, shown by the clock module
+  // (src-tauri/src/providers/calendar)
+  calendar: {
+    allDay: "Tüm gün",
+    untitled: "(Başlıksız)",
+    // {n}: number of events not listed
+    more: "+{n} daha",
+    free: "Planlanmış etkinlik yok",
+    join: "Katıl",
+    now: "Şimdi",
+    remind: {
+      label: "Yaklaşan etkinlik uyarısı",
+      desc: "Sonraki etkinliği başlamadan önce adada, görüşmeye katılma düğmesiyle birlikte gösterir.",
+    },
+    remindMinutes: {
+      label: "Uyarı zamanları",
+      desc: "Uyarının ne kadar erken görüneceği. Her zamanlamada ada yeniden açılır.",
+      atStart: "Başladığında",
+      // {n}: minutes
+      before: "{n} dk önce",
+      // {n}: hours
+      hoursBefore: "{n} sa önce",
+      // {n}: days
+      daysBefore: "{n} gün önce",
+      add: "Zaman ekle…",
+      remove: "Kaldır",
+    },
+    eventReminders: {
+      label: "Etkinliğin bildirimlerini izle",
+      desc: "Yukarıdaki zamanlar yerine, varsa her etkinlikte ayarlı bildirimleri kullanır.",
+    },
+    remindSound: {
+      label: "Ses çal",
+      desc: "Her uyarıda Windows'un takvim hatırlatıcı sesini çalar.",
+    },
+    google: {
+      title: "Google Takvim",
+      none: "Google takvimlerinizi görmek için oturum açın.",
+      // {account}: e-mail
+      connected: "{account} olarak bağlandı.",
+      revoked: "Google artık bu oturumu kabul etmiyor. Yeniden bağlanın.",
+      waiting: "Oturum açmayı tarayıcıda tamamlayın…",
+      connect: "Bağlan",
+      cancel: "İptal",
+      disconnect: "Bağlantıyı kes",
+      noClient: "Bu derlemede Google oturumu yapılandırılmamış. \"Masaüstü uygulaması\" türünde bir OAuth istemcisinin kimliğini ve gizli anahtarını yapıştırın.",
+      clientHow: "Google Cloud → APIs & Services: Google Calendar API'yi etkinleştirin, ardından Desktop app türünde bir OAuth client ID oluşturun.",
+      clientOpen: "Google Cloud'u aç",
+      clientId: "Client ID",
+      clientSecret: "Client secret",
+      clientSave: "Kaydet",
+      clientRemove: "Kayıtlı OAuth istemcisini kaldır",
+      browserDone: "Bağlandı! Bu sekmeyi kapatıp adaya dönebilirsiniz.",
+      browserDenied: "Erişim izni verilmedi. Bu sekmeyi kapatabilirsiniz.",
+    },
+    ics: {
+      title: "iCal bağlantıları",
+      desc: "Google Takvim: Ayarlar → takviminiz → \"iCal biçimindeki gizli adres\". Outlook ve iCloud bağlantıları da çalışır. Windows Kimlik Bilgileri Yöneticisi'nde saklanır; birkaç saat geriden gelebilir.",
+      placeholder: "https://…/basic.ics",
+      add: "Ekle",
+      remove: "Kaldır",
+    },
+    calendars: {
+      title: "Takvimler",
+      desc: "Adada hangi takvimlerin görüneceğini seçin.",
+    },
+    error: {
+      unauthorized: "Erişim reddedildi",
+      notFound: "Bulunamadı",
+      invalid: "Takvim bağlantısı değil",
+      network: "Çevrimdışı",
+      http: "Sunucu hatası",
+      noClient: "OAuth istemcisi yok",
+      denied: "Erişim izni verilmedi",
+      timeout: "Oturum açma zaman aşımına uğradı",
+      duplicate: "Zaten eklendi",
+      tooMany: "Çok fazla bağlantı",
+    },
+  },
+
+  // Alerts raised by the backend (src-tauri/src/providers/activities)
+  system: {
+    volume: {
+      title: "Ses düzeyi",
+      muted: "Sessiz",
+    },
+    battery: {
+      charging: "Şarj oluyor",
+      onBattery: "Pilde",
+      low: "Düşük pil",
+      // {n}: percent
+      lowDetail: "%{n} kaldı. Şarj cihazını takın.",
+      left: "%{n} kaldı.",
+    },
+    bluetooth: {
+      connected: "Bağlandı",
+      // {n}: percent
+      connectedBattery: "Bağlandı · pil %{n}",
+      disconnected: "Bağlantı kesildi",
+      // {name}: device name
+      low: "{name}: düşük pil",
+    },
+    cpu: {
+      high: "CPU tam kullanımda",
+      // {app}: app name, {n}: its share of the whole CPU in percent
+      top: "{app} %{n} kullanıyor",
+      // {n}: percent
+      detail: "30 saniyedir %{n} düzeyinde",
+    },
+    memory: {
+      high: "Bellek neredeyse dolu",
+      // {app}: app name, {size}: e.g. "4.2 GB"
+      top: "{app} {size} kullanıyor",
+      // {used}, {total}: e.g. "15.1 GB"
+      detail: "{used} / {total} kullanımda",
+    },
+    // Decimal separator in the sizes above
+    decimal: ",",
+  },
+
+  // Settings → Plugins
+  plugins: {
+    title: "Eklentiler",
+    desc: "Adaya modüller, ayarlar ve kısayollar ekleyin. Eklentiler korumalı alanda çalışır ve yalnızca izin verdiklerinizi yapabilir.",
+    tabs: {
+      installed: "Yüklü",
+      marketplace: "Mağaza",
+      sources: "Kaynaklar",
+    },
+    enabled: {
+      label: "Aç",
+      desc: "Kapalıyken modülleri ve kısayolları siz yeniden açana kadar gizlenir.",
+    },
+    // {version}: e.g. 1.2.0
+    version: "v{version}",
+    dev: "Geliştirici",
+    background: {
+      persistent: "Arka planda çalışır",
+      persistentHint: "Açık olduğu sürece çalışmaya devam eder, bu yüzden daha fazla bellek kullanır.",
+      onDemand: "Bir olay olduğunda çalışır",
+      none: "Yok",
+    },
+    installed: {
+      empty: "Henüz eklenti yok. Mağazada bazılarını bulabilirsiniz.",
+    },
+    updates: {
+      // {count}: how many updates wait, e.g. 2
+      badge: "Eklenti güncellemeleri: {count}",
+      // {version}: the new version
+      chip: "{version} mevcut",
+      label: "Güncellemeler",
+      none: "Eklentileriniz güncel.",
+      // {count}: how many updates wait, e.g. 2
+      waiting: "Onayınızı bekleyen: {count}",
+      check: "Şimdi denetle",
+      checking: "Denetleniyor…",
+      approval: "Ek izin istiyor",
+      review: "İncele",
+      install: "Güncelle",
+      auto: {
+        label: "Eklentileri otomatik güncelle",
+        desc: "Yeni sürümleri kendi başına yükler. Yeni izin veya arka planda çalışma isteyenler burada onayınızı bekler.",
+      },
+    },
+    marketplace: {
+      empty: "Eklentilerini görmek için bir kaynak ekleyin.",
+      loading: "Yükleniyor…",
+      refresh: "Yenile",
+      install: "Yükle",
+      installing: "Yükleniyor…",
+      // {version}: the new version
+      update: "{version} sürümüne güncelle",
+      installed: "Yüklü",
+      incompatible: "Daha yeni bir uygulama sürümü gerekir",
+      // {author}: who made the plugin
+      by: "Geliştirici: {author}",
+      // {error}: what went wrong
+      error: "Bu kaynak okunamadı: {error}",
+    },
+    sources: {
+      confirm: {
+        // {source}: what the user typed, e.g. owner/repo
+        title: "{source} eklensin mi?",
+        body: "Bu kaynağı kontrol eden kişi size hangi eklenti ve güncellemelerin sunulacağına karar verir. Kaynakları veya eklentilerini incelemiyoruz ve bunlardan sorumlu değiliz. Yalnızca güvendiğiniz kişilerin kaynaklarını ekleyin.",
+        accept: "Kaynak ekle",
+      },
+      desc: "Kaynak bir GitHub deposu (sahip/depo veya bağlantısı) ya da bir island-plugins.json bağlantısıdır. Yalnızca güvendiğiniz kaynakları ekleyin.",
+      placeholder: "sahip/depo",
+      add: "Ekle",
+      adding: "Denetleniyor…",
+      remove: "Kaldır",
+      official: "Resmî",
+      empty: "Henüz kaynak yok.",
+    },
+    trust: {
+      title: "Üçüncü taraf eklentiler",
+      body: "Eklentiler ve kaynaklar Island for Windows tarafından değil, başkaları tarafından yapılır. Bunları incelemiyoruz; yaptıklarından veya verebilecekleri zararlardan sorumlu değiliz. Yalnızca güvendiğiniz kişilerden kaynak ekleyin ve eklenti yükleyin.",
+    },
+    confirm: {
+      persistent: "Açık olduğu sürece arka planda çalışmaya devam eder, bu da daha fazla bellek kullanır.",
+      // {name}: the plugin's name
+      install: "{name} yüklensin mi?",
+      update: "{name} güncellensin mi?",
+      permissions: "Şunları yapabilecek:",
+      none: "Kendi korumalı alanı dışında hiçbir şey istemez.",
+      warning: "Eklentiler Island for Windows tarafından değil, üçüncü taraflarca yapılır. Bunları incelemiyoruz ve yaptıklarından sorumlu değiliz. Yalnızca güvendiğiniz kişilerin eklentilerini yükleyin: bu izinlerin olanak tanıdığı her şeyi yapabilirler.",
+      // Marks a permission an update adds
+      new: "Yeni",
+      cancel: "İptal",
+      accept: "Yükle",
+    },
+    permission: {
+      // {host}: e.g. api.github.com
+      network: "{host} adresine bağlan",
+      clipboardRead: "Panonuzu oku",
+      clipboardWrite: "Panonuzu değiştir",
+      openUrl: "Tarayıcınızda bağlantıları aç",
+      // {path}: e.g. $HOME/.config/foo/**
+      fsRead: "{path} konumundaki dosyaları oku",
+      // {provider}: e.g. music
+      provider: "{provider} modülünün gördüklerini gör",
+      // {path}: e.g. $APPDATA/Spotify/Spotify.exe
+      launchExe: "{path} dosyasını çalıştır",
+      // {scheme}: e.g. spotify:
+      launchScheme: "{scheme} bağlantılarını açan uygulamayı başlat",
+      mediaControl: "Medyayı oynat, duraklat ve atla",
+    },
+    page: {
+      background: "Arka plan",
+      version: "Sürüm",
+      about: "Hakkında",
+      source: "Kaynak",
+      folder: "Klasör (geliştirici modu)",
+      author: "Yazar",
+      homepage: "Ana sayfa",
+      permissions: "İzinler",
+      modules: "Modüller",
+      settings: "Ayarlar",
+      shortcuts: "Kısayollar",
+      integrity: "Bütünlük",
+      verified: "Her dosya yüklenenle eşleşiyor",
+      unverified: "Geliştirici modunda denetlenmez",
+      uninstall: "Kaldır",
+      uninstallConfirm: "Kaldırmak için yeniden tıklayın",
+    },
+    problem: {
+      tampered: "Dosyaları yüklendikten sonra değişmiş, bu yüzden çalışmayacak. Yeniden yükleyin.",
+      // {error}: why
+      invalid: "Çalışamıyor: {error}",
+      // {error}: why
+      backend: "Arka ucu durdu: {error}. Yeniden denemek için Yeniden yükle düğmesine basın veya kapatıp açın.",
+    },
+    deprecated: "Eski biçim",
+    deprecatedHint: "Gelecek bir sürümde kaldırılacak eski arka plan betiği üzerine kurulu. Yazarının bunu güncellemesi gerekiyor.",
+    devMode: {
+      title: "Geliştirici modu",
+      desc: "plugin.json dosyasını içeren bir klasörden eklentiyi doğrudan yükleyin. Değişiklikler Yeniden yükle düğmesine bastığınızda görünür.",
+      placeholder: "Klasör yolu",
+      pick: "Seç…",
+      load: "Yükle",
+      reload: "Eklentileri yeniden yükle",
+      docs: "Eklenti nasıl yazılır",
+    },
+    module: {
+      // {name}: the plugin's name
+      from: "{name} eklentisi tarafından eklendi.",
+      open: "Eklenti ayarları",
+    },
+  },
+}
