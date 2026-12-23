@@ -32,7 +32,7 @@
 		"tailwind-variants": "^4.1.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.10",
+		"@biomejs/biome": "2.6.11",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tauri-apps/cli": "^2.13.1",
 		"@types/bun": "^1.4.5",
