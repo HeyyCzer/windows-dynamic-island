@@ -20,7 +20,7 @@
 		"version": "bun scripts/sync-cargo-version.ts && bun scripts/check-whats-new.ts"
 	},
 	"dependencies": {
-		"@base-ui/react": "^1.9.0",
+		"@base-ui/react": "^1.10.0",
 		"@tauri-apps/api": "~2.13.0",
 		"clsx": "^2.1.1",
 		"lucide-react": "^1.91.0",
